@@ -1,3 +1,156 @@
-# Database
+# Local database and semantic search
 
-Schema pending.
+The application uses one SQLite file for text memories and sqlite-vec vectors.
+`AppBuilder` injects `SqliteVectorDataAccess` into `AgentInteractor`; the default
+embedding provider is `LocalE5Embedding`, running multilingual E5 on the CPU.
+See the [shared data-access guide](../docs/data-access.md) for module boundaries,
+implemented contracts, and proposed integration conventions.
+
+## Setup
+
+Requirements: Java 11+, Maven, and Python 3.8+ for the one-time asset download.
+From the repository root:
+
+```sh
+python3 database/setup_local_search.py
+mvn -DlocalSearchTests=true test
+```
+
+The script downloads sqlite-vec **0.1.9** for the current platform and these
+files from `intfloat/multilingual-e5-small` revision
+`614241f622f53c4eeff9890bdc4f31cfecc418b3`:
+
+| Download | Local name | Approximate download size |
+| --- | --- | --- |
+| `onnx/model_qint8_avx512_vnni.onnx` | `model.onnx` | 118 MB |
+| `onnx/tokenizer.json` | `tokenizer.json` | 17 MB |
+| sqlite-vec loadable extension | `vec0.dylib`, `vec0.dll`, or `vec0.so` | Platform dependent; much smaller than the model |
+
+Files go to `database/local-search/`. Downloads use pinned SHA-256 checksums;
+model files already present with matching hashes are reused. Despite the upstream
+ONNX filename, this model was successfully tested through ONNX Runtime's CPU
+provider on macOS arm64 with Java 11. Do not replace it with arbitrary weights:
+tokenization, dimensions, prefixes, and index metadata must remain compatible.
+
+The setup script supports macOS arm64, Windows x64, Linux x64, and Linux arm64.
+Only macOS arm64 has been exercised here. Intel macOS is not supported by this
+setup: the selected DJL tokenizer artifact does not bundle its native library.
+A platform needs compatible native libraries for sqlite-vec, ONNX Runtime, and
+the tokenizer, not only a SQLite extension.
+
+After assets and Maven dependencies are installed, embedding and retrieval run
+locally without network access or a separate server. Python is not used by the
+application. DJL extracts the bundled tokenizer library into the local asset
+cache by default. Maven/runtime binaries require additional disk space beyond
+the model download. The existing chat-model API still needs its own configuration.
+
+## Configuration
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `SQLITE_DB_PATH` | `database/app.db` | Local SQLite file; parent directories are created. |
+| `LOCAL_SEARCH_DIR` | `database/local-search` | Directory containing the model, tokenizer, and extension. |
+
+System environment variables override root `.env` values. Blank values use
+the next source or the default. Paths are relative to the process working
+directory. Run the application from the repository root for default paths.
+For a different asset directory:
+
+```sh
+python3 database/setup_local_search.py --directory /absolute/path/local-search
+```
+
+Set `LOCAL_SEARCH_DIR` to the same directory. The setup script uses its explicit
+`--directory` argument, not `.env`. For integration tests with custom assets,
+pass `-DlocalSearchDir=/absolute/path/local-search` to Maven.
+
+Downloaded assets, caches, database files, and SQLite sidecars are ignored by
+Git at their default paths. Do not commit custom asset directories or database
+files. No database password or embedding API key is required.
+
+## Tables
+
+```sql
+CREATE TABLE IF NOT EXISTS memory (
+    id TEXT PRIMARY KEY NOT NULL,
+    content TEXT NOT NULL,
+    source TEXT
+);
+
+CREATE TABLE IF NOT EXISTS memory_embedding_config (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    model TEXT NOT NULL,
+    dimensions INTEGER NOT NULL
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS memory_vectors USING vec0(
+    memory_id TEXT PRIMARY KEY,
+    embedding FLOAT[384] distance_metric=cosine
+);
+```
+
+sqlite-vec manages additional internal shadow tables. Use the virtual table
+interface instead of editing these internal tables. The database needs the
+sqlite-vec extension loaded to operate on its vector table; the plain `memory`
+table can still be read with ordinary SQLite tools.
+
+The first memory operation creates tables and backfills existing text rows
+without vectors. A failed backfill can resume on the next attempt; each completed
+row remains indexed. Once initialized, an instance expects writes to go through
+`SqliteVectorDataAccess`. Updating text with another tool or `SqliteDataAccess`
+can leave existing vectors stale.
+
+Each `save` transaction updates one text row and its vector atomically. The Agent
+still saves the user message and assistant reply in two separate operations;
+the complete conversation turn is not one transaction. There is no automatic
+migration from an external MySQL/vector service, and no general migration framework.
+
+## Rebuilding an index
+
+Model ids and dimensions are checked before using an existing index. A mismatch
+fails instead of mixing incompatible vectors. When deliberately changing models,
+back up the database, stop the app, and load sqlite-vec in the maintenance
+connection. Drop only the derived tables:
+
+```sql
+DROP TABLE memory_vectors;
+DROP TABLE memory_embedding_config;
+```
+
+Keep `memory`. The next app operation rebuilds vectors from those text rows.
+This is a manual maintenance procedure; the application never drops these tables
+automatically. Rebuild after external text edits as well.
+
+## Scope and limits
+
+- Query text uses `query: `; stored text uses `passage: `, including Chinese.
+- Embeddings use attention-masked mean pooling, L2 normalization, and 384 dimensions.
+- Inputs are truncated at 512 tokens. Long-text chunking is not implemented.
+- Search returns at most 5 nearest memories by cosine distance. There is no
+  minimum relevance threshold, reranker, or promise that the first result is correct.
+- Cross-language tests retrieve English exam notes using Chinese questions and
+  Chinese dinner/weather notes using English questions. Food-shopping queries can
+  rank dinner above groceries, so the test also checks recall within the top 3.
+- Notes, tasks, events, and weather still have empty data-access interfaces/classes.
+  The old `MySql*DAO` names are placeholders, not active MySQL connections.
+
+## Tests
+
+```sh
+mvn test
+mvn -DlocalSearchTests=true test
+```
+
+The first command runs default tests, including text persistence and pooling.
+It skips the native sqlite-vec and real-model suites. The second command requires
+setup assets and additionally verifies vector replacement, backfill, reopen,
+model mismatch, failure behavior, and real Chinese/English retrieval. Tests use
+temporary databases and do not change the user's `app.db` or call the chat API.
+
+## Upstream references
+
+- [sqlite-vec](https://github.com/asg017/sqlite-vec) — pinned at 0.1.9; pre-v1 APIs may change.
+- [Multilingual E5 model card](https://huggingface.co/intfloat/multilingual-e5-small) — prefixes, pooling, normalization, and model license (MIT).
+- [ONNX Runtime Java](https://onnxruntime.ai/docs/get-started/with-java.html) — CPU inference; Maven dependency pinned at 1.22.0.
+- [DJL tokenizer](https://github.com/deepjavalibrary/djl/tree/v0.31.1/extensions/tokenizers) — pinned at 0.31.1.
+- [Xerial SQLite JDBC](https://github.com/xerial/sqlite-jdbc) — pinned at 3.47.1.0.
