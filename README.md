@@ -14,7 +14,7 @@ at the end of the term.
 
 ## Desktop Assistant
 
-A Java 11 Swing study app with three tabs:
+A Java 11 Swing study app with four tabs:
 
 - **Agent** — chat with OpenAI-, Gemini-, Claude- or DeepSeek-backed models.
   Responses stream in and are rendered as GitHub-flavored Markdown — tables,
@@ -25,6 +25,7 @@ A Java 11 Swing study app with three tabs:
 - **Todo** — the existing in-memory task list.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
+- **Weather** — Xweather forecasts by location and date.
 
 ### Notes
 
@@ -55,6 +56,30 @@ The Notes tab also has an **Agent** pane:
 - **Agent** and **Preview** toolbar toggles show/hide the agent and
   preview/changes panels; the agent pane also has its own close (`×`) button.
   Closing a panel gives the editor more room, and the toggle reopens it.
+
+### Weather
+
+The Weather page queries Xweather daily forecasts by location and date.
+
+Configure these environment variables in the environment used to run
+`app.Main`:
+
+- `XWEATHER_CLIENT_ID`
+- `XWEATHER_CLIENT_SECRET`
+
+The weather client reads environment variables directly and does not
+automatically load `.env` files.
+
+Example location: `toronto,on,ca`
+
+Enter a date in `YYYY-MM-DD` format within the available forecast.
+The result displays average temperature in Celsius and weather conditions.
+Historical weather is not implemented.
+
+The weather use case is available to the Agent module through
+`GetWeatherInputBoundary`. Agent tool integration is pending.
+
+Do not commit credentials.
 
 ### Local data
 

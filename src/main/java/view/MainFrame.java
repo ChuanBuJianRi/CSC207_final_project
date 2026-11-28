@@ -11,11 +11,12 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 
 public class MainFrame extends JFrame {
-    public MainFrame(AgentPanel agentPanel, TodoPanel todoPanel, NotesPanel notesPanel,
+    public MainFrame(WeatherPanel weatherPanel, AgentPanel agentPanel, TodoPanel todoPanel, NotesPanel notesPanel,
                      SettingsController settingsController) {
         super("Desktop Assistant");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Weather", weatherPanel);
         tabs.addTab("Agent", agentPanel);
         tabs.addTab("Todo", todoPanel);
         tabs.addTab("Notes", notesPanel);

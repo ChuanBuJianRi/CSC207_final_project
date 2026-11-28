@@ -6,6 +6,7 @@ import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
 import data_access.SqliteMemoryDAO;
 import data_access.SqliteNoteDAO;
+import data_access.XweatherWeatherClient;
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentPresenter;
 import interface_adapter.agent.AgentToolDispatcher;
@@ -23,6 +24,9 @@ import interface_adapter.settings.SettingsController;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
+import interface_adapter.weather.WeatherController;
+import interface_adapter.weather.WeatherPresenter;
+import interface_adapter.weather.WeatherViewModel;
 import use_case.agent.AgentInteractor;
 import use_case.agent.AgentToolExecutor;
 import use_case.notes.create_note.CreateNoteInteractor;
@@ -34,10 +38,13 @@ import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
+import use_case.weather.GetWeatherInputBoundary;
+import use_case.weather.GetWeatherInteractor;
 import view.AgentPanel;
 import view.MainFrame;
 import view.NotesPanel;
 import view.TodoPanel;
+import view.WeatherPanel;
 
 import java.util.List;
 
@@ -62,7 +69,18 @@ public class AppBuilder {
                 noteDataAccess, memoryDataAccess, openaiClient, defaultModel);
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
-        return new MainFrame(agentPanel, buildTodoPanel(), notes.panel, settingsController);
+        return new MainFrame(buildWeatherPanel(), agentPanel, buildTodoPanel(), notes.panel, settingsController);
+    }
+
+    private WeatherPanel buildWeatherPanel() {
+        WeatherViewModel viewModel = new WeatherViewModel();
+        WeatherPresenter presenter = new WeatherPresenter(viewModel);
+        GetWeatherInputBoundary interactor = new GetWeatherInteractor(
+                XweatherWeatherClient.fromEnvironment(),
+                presenter);
+
+        WeatherController controller = new WeatherController(interactor);
+        return new WeatherPanel(controller, viewModel);
     }
 
     private NotesModule buildNotesModule(SqliteNoteDAO noteDataAccess,
