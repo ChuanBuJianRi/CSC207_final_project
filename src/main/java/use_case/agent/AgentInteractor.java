@@ -77,7 +77,8 @@ public class AgentInteractor implements AgentInputBoundary {
         int toolRounds = 0;
         while (true) {
             OpenAiResponse response = openAiGateway.complete(
-                    new OpenAiRequest(model, messages, effort, tools));
+                    new OpenAiRequest(model, messages, effort, tools),
+                    agentOutputBoundary::prepareStreamChunk);
             if (!response.isSuccess()) {
                 agentOutputBoundary.prepareFailView(response.getErrorMessage());
                 return;

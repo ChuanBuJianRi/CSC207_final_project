@@ -17,25 +17,31 @@ at the end of the term.
 A Java 11 Swing study app with three tabs:
 
 - **Agent** — chat with OpenAI-, Gemini-, Claude- or DeepSeek-backed models.
-  The agent can list, read, create, update and delete the user's notes through
-  native tool calling.
+  Responses stream in and are rendered as GitHub-flavored Markdown — tables,
+  task lists, strikethrough, inserted text, autolinks, footnotes, images,
+  clickable links — with LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
+  `\[...\]`). The agent can list, read, create, update and delete the user's
+  notes through native tool calling.
 - **Todo** — the existing in-memory task list.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
 
 ### Notes
 
-Write Markdown in the left pane and see the rendered HTML in the right pane.
-Use the tag field for comma-separated tags, the search field for title/body
-search, and the tag dropdown to filter. Notes are saved explicitly with the
-Save button; unsaved edits are protected when switching notes.
+Write Markdown in the top pane and see the rendered HTML in the
+Preview/Changes pane below. The preview renders GitHub-flavored Markdown
+(tables, task lists, strikethrough, inserted text, autolinks, footnotes,
+images, clickable links) and LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
+`\[...\]`). Use the tag field for comma-separated tags, the search field for
+title/body search, and the tag dropdown to filter. Notes are saved explicitly
+with the Save button; unsaved edits are protected when switching notes.
 
 The Notes tab also has an **Agent** pane:
 
 - Quick actions: **Summarize**, **Rewrite**, **Generate tags**, **Continue**,
   **Explain**.
 - Free-form chat scoped to the open note; pick the model and effort in the
-  pane.
+  pane. Replies stream in and are rendered as Markdown.
 - Select text in the Markdown editor or rendered preview, then click
   **Quote to agent** to attach it to the next agent message.
 - While the agent works, a pulsing **Agent is working on this note...** banner
@@ -46,6 +52,9 @@ The Notes tab also has an **Agent** pane:
   **Preview** at any time to turn the diff view off.
 - Agent edits do not overwrite unsaved editor content; the tab shows a warning
   and keeps your text.
+- **Agent** and **Preview** toolbar toggles show/hide the agent and
+  preview/changes panels; the agent pane also has its own close (`×`) button.
+  Closing a panel gives the editor more room, and the toggle reopens it.
 
 ### Local data
 
@@ -58,8 +67,13 @@ Notes and agent chat memories are stored in one embedded SQLite database:
 
 ### Model configuration
 
-`OpenaiClient` reads the first nonblank value from the environment or a `.env`
-file in the working directory:
+Use the **Settings** button in the top bar to enter the API key and base URL.
+Saved values go to `data/settings.properties` (gitignored, written with
+owner-only permissions) and take precedence over environment variables and
+`.env` on the next start. The dialog also has a “Show key” toggle.
+
+Alternatively, `OpenaiClient` reads the first nonblank value from the
+environment or a `.env` file in the working directory:
 
 - API key: `OPENAI_ADAPTER_KEY` or `OPENAI_API_KEY`.
 - Base URL: `OPENAI_BASE_URL`, `SOL_MODEL_URL`, `OPUS_MODEL_URL`, or

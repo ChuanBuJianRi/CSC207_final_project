@@ -1,5 +1,6 @@
 package app;
 
+import data_access.AppSettings;
 import data_access.InMemoryTaskDAO;
 import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
@@ -18,6 +19,7 @@ import interface_adapter.notes.NotesToolCaptures;
 import interface_adapter.notes.NotesViewModel;
 import interface_adapter.notes.ReadNoteTool;
 import interface_adapter.notes.UpdateNoteTool;
+import interface_adapter.settings.SettingsController;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
@@ -46,15 +48,27 @@ public class AppBuilder {
         SqliteNoteDAO noteDataAccess = new SqliteNoteDAO(database);
         SqliteMemoryDAO memoryDataAccess = new SqliteMemoryDAO(database);
         OpenaiClient openaiClient = OpenaiClient.fromEnvironment();
+        AppSettings appSettings = AppSettings.load();
+        if (!appSettings.getApiKey().isBlank()) {
+            openaiClient.setApiKey(appSettings.getApiKey());
+        }
+        if (!appSettings.getBaseUrl().isBlank()) {
+            openaiClient.setBaseUrl(appSettings.getBaseUrl());
+        }
+        SettingsController settingsController = new SettingsController(openaiClient, appSettings);
+        String defaultModel = settingsController.getDefaultModel();
 
-        NotesModule notes = buildNotesModule(noteDataAccess, memoryDataAccess, openaiClient);
-        AgentPanel agentPanel = buildAgentPanel(memoryDataAccess, openaiClient, notes.dispatcher);
-        return new MainFrame(agentPanel, buildTodoPanel(), notes.panel);
+        NotesModule notes = buildNotesModule(
+                noteDataAccess, memoryDataAccess, openaiClient, defaultModel);
+        AgentPanel agentPanel = buildAgentPanel(
+                memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
+        return new MainFrame(agentPanel, buildTodoPanel(), notes.panel, settingsController);
     }
 
     private NotesModule buildNotesModule(SqliteNoteDAO noteDataAccess,
                                          SqliteMemoryDAO memoryDataAccess,
-                                         OpenaiClient openaiClient) {
+                                         OpenaiClient openaiClient,
+                                         String defaultModel) {
         NotesViewModel viewModel = new NotesViewModel();
         NotesPresenter presenter = new NotesPresenter(viewModel);
 
@@ -84,19 +98,21 @@ public class AppBuilder {
                 openaiClient, notesAgentPresenter, memoryDataAccess, dispatcher);
 
         NotesPanel panel = new NotesPanel(controller, viewModel,
-                new AgentController(notesAgentInteractor), notesAgentViewModel);
+                new AgentController(notesAgentInteractor), notesAgentViewModel,
+                defaultModel, null);
         panel.refresh();
         return new NotesModule(panel, dispatcher);
     }
 
     private AgentPanel buildAgentPanel(SqliteMemoryDAO memoryDataAccess,
                                        OpenaiClient openaiClient,
-                                       AgentToolDispatcher dispatcher) {
+                                       AgentToolDispatcher dispatcher,
+                                       String defaultModel) {
         AgentViewModel viewModel = new AgentViewModel();
         AgentPresenter presenter = new AgentPresenter(viewModel);
         AgentInteractor interactor = new AgentInteractor(
                 openaiClient, presenter, memoryDataAccess, dispatcher);
-        return new AgentPanel(new AgentController(interactor), viewModel);
+        return new AgentPanel(new AgentController(interactor), viewModel, defaultModel);
     }
 
     private TodoPanel buildTodoPanel() {

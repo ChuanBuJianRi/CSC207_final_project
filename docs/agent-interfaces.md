@@ -9,8 +9,9 @@ memories to the prompt, runs any requested tools, and saves the turn.
 AgentPanel -> AgentController -> AgentInputBoundary (AgentInteractor)
 AgentInteractor -> AgentDataAccessInterface   (findRelevant, save)
 AgentInteractor -> AgentToolRegistry          (getDefinitions, execute)
-AgentInteractor -> OpenAiGateway              (complete)
+AgentInteractor -> OpenAiGateway              (complete / stream)
 AgentInteractor -> AgentOutputBoundary (AgentPresenter) -> AgentViewModel -> AgentPanel
+                      ^ OpenAiStreamListener (chunks)
 ```
 
 `AppBuilder` creates every object. `AgentInteractor` depends only on the
@@ -74,6 +75,40 @@ user message.
 `toolCalls(content, calls)`, or `toolCalls(content, calls, rawContentJson)`.
 It exposes `isSuccess()`, `getContent()`, `getErrorMessage()`,
 `getToolCalls()`, `hasToolCalls()`, and `getRawAssistantContentJson()`.
+
+### Streaming
+
+`OpenAiGateway` also has:
+
+```java
+OpenAiResponse complete(OpenAiRequest request, OpenAiStreamListener listener);
+```
+
+`OpenAiClient` implements this with server-sent events:
+
+- OpenAI/DeepSeek: `stream: true`, `data:` deltas with `delta.content` and
+  `delta.tool_calls`; `[DONE]` ends the stream.
+- Gemini: `:streamGenerateContent?alt=sse`, `candidates[].content.parts[]`
+  text and `functionCall` parts.
+- Claude: `stream: true`, content-block start/delta events; text, thinking,
+  signature and tool-input deltas are accumulated; the raw assistant content
+  blocks are preserved for the next tool turn.
+
+`AgentInteractor` forwards chunks through
+`AgentOutputBoundary.prepareStreamChunk(...)`; `AgentPresenter` fires
+`AgentViewModel.STREAM_CHUNK`; both Swing panels append chunks on the EDT.
+`MarkdownTranscript` re-renders the assistant messages as GitHub-flavored
+Markdown with a short debounce and shows a streaming cursor, so headings,
+lists, tables, task lists, strikethrough, inserted text, autolinks, footnotes,
+images and code blocks appear formatted while text arrives. `MarkdownRenderer`
+also converts `$...$`, `$$...$$`, `\(...\)` and `\[...\]` LaTeX spans into
+JLaTeXMath images, and installs a confirmation-based handler for http(s) and
+mailto links. Formulas and formatting render in both agent transcripts and the
+Notes preview; raw HTML is escaped for safety. Gateways that only implement
+the old `complete(request)` method fall back to one chunk containing the full
+response. Tool calls are still accumulated and executed after the streamed
+round. The final response is not duplicated when the UI has already received
+the same streamed text.
 
 ### Tool types
 
@@ -176,6 +211,12 @@ then `.env`:
 | --- | --- |
 | API key | `OPENAI_ADAPTER_KEY`, `OPENAI_API_KEY` |
 | Base URL | `OPENAI_BASE_URL`, `SOL_MODEL_URL`, `OPUS_MODEL_URL`, `GEMINI_MODEL_URL` (default OpenAI) |
+
+The GUI **Settings** dialog updates the shared `OpenaiClient` at runtime and
+persists the values to `data/settings.properties` (gitignored, owner-only
+permissions where supported). Saved GUI values override environment/.env at
+startup; both agent panels use the same client, so a change applies to the
+next request without a restart.
 
 ## Tool calling details
 

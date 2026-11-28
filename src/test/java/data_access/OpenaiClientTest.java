@@ -10,8 +10,10 @@ import use_case.agent.OpenAiRequest;
 import use_case.agent.OpenAiResponse;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -237,6 +239,168 @@ public class OpenaiClientTest {
         }
     }
 
+    @Test
+    void openAiStreamsTextChunks() throws IOException {
+        AtomicReference<String> body = new AtomicReference<>();
+        List<String> lines = List.of(
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}",
+                "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}",
+                "data: [DONE]");
+        HttpServer server = startStreamingServer("/v1/chat/completions", lines, body);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", "test-key");
+            List<String> chunks = new ArrayList<>();
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("gpt-6.1-sol", "hi"), chunks::add);
+
+            assertTrue(response.isSuccess());
+            assertEquals("Hello", response.getContent());
+            assertEquals(List.of("Hel", "lo"), chunks);
+            assertTrue(body.get().contains("\"stream\":true"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void openAiStreamsToolCalls() throws IOException {
+        List<String> lines = List.of(
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\","
+                        + "\"function\":{\"name\":\"read_note\",\"arguments\":\"{\\\"id\\\":\"}}]}}]}",
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,"
+                        + "\"function\":{\"arguments\":\"\\\"1\\\"}\"}}]}}]}",
+                "data: [DONE]");
+        HttpServer server = startStreamingServer("/v1/chat/completions", lines, null);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", "test-key");
+            List<String> chunks = new ArrayList<>();
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("deepseek-chat", "read note 1"), chunks::add);
+
+            assertTrue(response.isSuccess());
+            assertTrue(response.hasToolCalls());
+            assertEquals("call_1", response.getToolCalls().get(0).getId());
+            assertEquals("read_note", response.getToolCalls().get(0).getName());
+            assertEquals("{\"id\":\"1\"}", response.getToolCalls().get(0).getArgumentsJson());
+            assertTrue(chunks.isEmpty());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void claudeStreamsToolCalls() throws IOException {
+        List<String> lines = List.of(
+                "data: {\"type\":\"content_block_start\",\"index\":0,"
+                        + "\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\","
+                        + "\"name\":\"read_note\"}}",
+                "data: {\"type\":\"content_block_delta\",\"index\":0,"
+                        + "\"delta\":{\"type\":\"input_json_delta\","
+                        + "\"partial_json\":\"{\\\"id\\\":\"}}",
+                "data: {\"type\":\"content_block_delta\",\"index\":0,"
+                        + "\"delta\":{\"type\":\"input_json_delta\","
+                        + "\"partial_json\":\"\\\"1\\\"}\"}}",
+                "data: {\"type\":\"content_block_stop\",\"index\":0}",
+                "data: {\"type\":\"message_stop\"}");
+        HttpServer server = startStreamingServer("/v1/messages", lines, null);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            List<String> chunks = new ArrayList<>();
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("claude-opus-5-5", "read note 1"), chunks::add);
+
+            assertTrue(response.isSuccess());
+            assertTrue(response.hasToolCalls());
+            assertEquals("toolu_1", response.getToolCalls().get(0).getId());
+            assertEquals("read_note", response.getToolCalls().get(0).getName());
+            assertEquals("{\"id\":\"1\"}", response.getToolCalls().get(0).getArgumentsJson());
+            assertFalse(response.getRawAssistantContentJson().isEmpty());
+            assertTrue(chunks.isEmpty());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void geminiStreamsFunctionCalls() throws IOException {
+        List<String> lines = List.of(
+                "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":"
+                        + "{\"name\":\"read_note\",\"args\":{\"id\":\"1\"}}}]}}]}");
+        HttpServer server = startStreamingServer("/v1beta/models", lines, null);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("gemini-3.8-flash", "read note 1"), chunk -> { });
+
+            assertTrue(response.isSuccess());
+            assertTrue(response.hasToolCalls());
+            assertEquals("read_note", response.getToolCalls().get(0).getName());
+            assertEquals("{\"id\":\"1\"}", response.getToolCalls().get(0).getArgumentsJson());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void geminiStreamsTextChunks() throws IOException {
+        List<String> lines = List.of(
+                "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hi\"}]}}]}",
+                "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"!\"}]}}]}");
+        HttpServer server = startStreamingServer("/v1beta/models", lines, null);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            List<String> chunks = new ArrayList<>();
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("gemini-3.8-flash", "hi"), chunks::add);
+
+            assertTrue(response.isSuccess());
+            assertEquals("Hi!", response.getContent());
+            assertEquals(List.of("Hi", "!"), chunks);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void claudeStreamsTextChunks() throws IOException {
+        List<String> lines = List.of(
+                "event: content_block_start",
+                "data: {\"type\":\"content_block_start\",\"index\":0,"
+                        + "\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+                "event: content_block_delta",
+                "data: {\"type\":\"content_block_delta\",\"index\":0,"
+                        + "\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}",
+                "event: content_block_stop",
+                "data: {\"type\":\"content_block_stop\",\"index\":0}",
+                "event: message_stop",
+                "data: {\"type\":\"message_stop\"}");
+        HttpServer server = startStreamingServer("/v1/messages", lines, null);
+        try {
+            OpenaiClient client = new OpenaiClient(
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            List<String> chunks = new ArrayList<>();
+
+            OpenAiResponse response = client.complete(
+                    new OpenAiRequest("claude-opus-5-5", "hi"), chunks::add);
+
+            assertTrue(response.isSuccess());
+            assertEquals("Hi", response.getContent());
+            assertEquals(List.of("Hi"), chunks);
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static AgentToolDefinition toolDefinition() {
         return new AgentToolDefinition("read_note", "Read a note.",
                 "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},"
@@ -258,6 +422,29 @@ public class OpenaiClientTest {
             byte[] response = responseJson.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, response.length);
             exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
+    private static HttpServer startStreamingServer(String context, List<String> lines,
+                                                   AtomicReference<String> body)
+            throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(context, exchange -> {
+            if (body != null) {
+                body.set(new String(exchange.getRequestBody().readAllBytes(),
+                        StandardCharsets.UTF_8));
+            }
+            exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, 0);
+            OutputStream output = exchange.getResponseBody();
+            for (String line : lines) {
+                output.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            output.close();
             exchange.close();
         });
         server.start();

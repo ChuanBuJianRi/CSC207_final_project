@@ -12,12 +12,14 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -37,7 +39,7 @@ public final class NotesAgentPanel extends JPanel {
     final JComboBox<String> effortBox = new JComboBox<>(AgentModels.EFFORT_LABELS);
     final JLabel contextLabel = new JLabel("No note selected.");
     final JLabel statusLabel = new JLabel(" ");
-    final JTextArea transcript = new JTextArea(12, 26);
+    final MarkdownTranscript transcript = new MarkdownTranscript();
     final JTextField input = new JTextField();
     final JButton sendButton = new JButton("Send");
     final JButton summarizeButton = new JButton("Summarize");
@@ -45,8 +47,10 @@ public final class NotesAgentPanel extends JPanel {
     final JButton tagsButton = new JButton("Generate tags");
     final JButton continueButton = new JButton("Continue");
     final JButton explainButton = new JButton("Explain");
+    final JButton closeButton = new JButton("×");
 
     private final List<String> pendingQuotes = new ArrayList<>();
+    private Runnable closeAction;
 
     private ActivityListener activityListener;
     private Note currentNote;
@@ -59,6 +63,11 @@ public final class NotesAgentPanel extends JPanel {
     }
 
     public NotesAgentPanel(AgentController agentController, AgentViewModel agentViewModel) {
+        this(agentController, agentViewModel, null);
+    }
+
+    public NotesAgentPanel(AgentController agentController, AgentViewModel agentViewModel,
+                           String defaultModel) {
         this.agentController = agentController;
         this.agentViewModel = agentViewModel;
         setLayout(new BorderLayout(0, 8));
@@ -84,14 +93,31 @@ public final class NotesAgentPanel extends JPanel {
                 "Explain this note.", explainPrompt(currentNote)));
         sendButton.addActionListener(event -> sendFreeForm());
         input.addActionListener(event -> sendFreeForm());
+        agentViewModel.addPropertyChangeListener(event -> {
+            if (AgentViewModel.STREAM_CHUNK.equals(event.getPropertyName())) {
+                String chunk = (String) event.getNewValue();
+                if (SwingUtilities.isEventDispatchThread()) {
+                    transcript.appendChunk(chunk);
+                } else {
+                    SwingUtilities.invokeLater(() -> transcript.appendChunk(chunk));
+                }
+            }
+        });
 
         modelBox.setEditable(true);
+        if (defaultModel != null && !defaultModel.isBlank()) {
+            modelBox.getEditor().setItem(defaultModel);
+        }
         effortBox.setSelectedIndex(1);
         updateControls();
     }
 
     public void setActivityListener(ActivityListener listener) {
         this.activityListener = listener;
+    }
+
+    public void setCloseAction(Runnable closeAction) {
+        this.closeAction = closeAction;
     }
 
     private void notifyActivity(boolean busy) {
@@ -107,7 +133,7 @@ public final class NotesAgentPanel extends JPanel {
         String previousId = currentNote == null ? null : currentNote.getId();
         String newId = note == null ? null : note.getId();
         if (!Objects.equals(previousId, newId)) {
-            transcript.setText("");
+            transcript.clear();
             pendingQuotes.clear();
         }
         this.currentNote = note;
@@ -127,8 +153,7 @@ public final class NotesAgentPanel extends JPanel {
             quote = quote.substring(0, MAX_QUOTE_CHARS) + "\n[quote truncated]";
         }
         pendingQuotes.add(quote);
-        String title = noteTitle == null || noteTitle.isBlank() ? "note" : noteTitle;
-        append("Quoted", "From \"" + title + "\":\n" + quote);
+        transcript.addQuotedMessage(noteTitle, quote);
         setStatus("Quote attached. Ask the agent about it.", false);
         if (input.isEnabled()) {
             input.requestFocusInWindow();
@@ -140,7 +165,20 @@ public final class NotesAgentPanel extends JPanel {
         header.setOpaque(false);
         contextLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
         contextLabel.setForeground(MUTED);
-        header.add(contextLabel, BorderLayout.NORTH);
+        JPanel titleRow = new JPanel(new BorderLayout(6, 0));
+        titleRow.setOpaque(false);
+        titleRow.add(contextLabel, BorderLayout.CENTER);
+        closeButton.setToolTipText("Close agent panel");
+        closeButton.setFocusable(false);
+        closeButton.setMargin(new Insets(0, 6, 0, 6));
+        closeButton.getAccessibleContext().setAccessibleName("Close agent panel");
+        closeButton.addActionListener(event -> {
+            if (closeAction != null) {
+                closeAction.run();
+            }
+        });
+        titleRow.add(closeButton, BorderLayout.EAST);
+        header.add(titleRow, BorderLayout.NORTH);
 
         JPanel controls = new JPanel(new GridLayout(2, 2, 6, 4));
         controls.setOpaque(false);
@@ -161,13 +199,8 @@ public final class NotesAgentPanel extends JPanel {
         return header;
     }
 
-    private JScrollPane buildTranscript() {
-        transcript.setEditable(false);
-        transcript.setLineWrap(true);
-        transcript.setWrapStyleWord(true);
-        transcript.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        transcript.getAccessibleContext().setAccessibleName("Agent conversation");
-        return new JScrollPane(transcript);
+    private JPanel buildTranscript() {
+        return transcript;
     }
 
     private JPanel buildFooter() {
@@ -186,7 +219,7 @@ public final class NotesAgentPanel extends JPanel {
         if (!canUseAgent() || prompt == null) {
             return;
         }
-        append("You", display);
+        transcript.addUserMessage(display);
         execute(prompt);
     }
 
@@ -200,7 +233,7 @@ public final class NotesAgentPanel extends JPanel {
             return;
         }
         input.setText("");
-        append("You", text);
+        transcript.addUserMessage(text);
         execute(freeFormPrompt(currentNote, text));
     }
 
@@ -214,6 +247,7 @@ public final class NotesAgentPanel extends JPanel {
         String effort = AgentModels.EFFORTS[effortIndex];
         String fullPrompt = withQuotes(prompt);
         pendingQuotes.clear();
+        transcript.beginAssistantMessage();
         busy = true;
         updateControls();
         setStatus("Thinking...", false);
@@ -231,11 +265,13 @@ public final class NotesAgentPanel extends JPanel {
                     get();
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    append("Agent", "The request was interrupted.");
+                    transcript.finishAssistantMessage(null, "The request was interrupted.");
                 } catch (RuntimeException exception) {
-                    append("Agent", "The request failed: " + exception.getMessage());
+                    transcript.finishAssistantMessage(null,
+                            "The request failed: " + exception.getMessage());
                 } catch (Exception exception) {
-                    append("Agent", "The request failed: " + exception.getMessage());
+                    transcript.finishAssistantMessage(null,
+                            "The request failed: " + exception.getMessage());
                 }
                 showResult();
             }
@@ -244,20 +280,12 @@ public final class NotesAgentPanel extends JPanel {
 
     private void showResult() {
         String error = agentViewModel.getErrorMessage();
-        if (error != null && !error.isBlank()) {
-            append("Agent", error);
-            busy = false;
-            updateControls();
-            notifyActivity(false);
-            setStatus("Agent request failed.", true);
-            return;
-        }
-        String response = agentViewModel.getResponse();
-        append("Agent", response == null || response.isBlank() ? "(no response)" : response);
+        transcript.finishAssistantMessage(agentViewModel.getResponse(), error);
         busy = false;
         updateControls();
         notifyActivity(false);
-        setStatus("Ready.", false);
+        setStatus(error != null && !error.isBlank() ? "Agent request failed." : "Ready.",
+                error != null && !error.isBlank());
     }
 
     private String withQuotes(String prompt) {
@@ -272,10 +300,7 @@ public final class NotesAgentPanel extends JPanel {
         return builder.toString();
     }
 
-    private void append(String speaker, String text) {
-        transcript.append(speaker + ": " + text + "\n\n");
-        transcript.setCaretPosition(transcript.getDocument().getLength());
-    }
+
 
     private boolean canUseAgent() {
         return currentNote != null

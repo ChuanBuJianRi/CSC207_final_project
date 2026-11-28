@@ -5,10 +5,6 @@ import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentViewModel;
 import interface_adapter.notes.NotesController;
 import interface_adapter.notes.NotesViewModel;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
-
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
@@ -27,6 +23,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JTextPane;
+import javax.swing.JToggleButton;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -73,6 +70,8 @@ public final class NotesPanel extends JPanel {
     final JButton newButton = new JButton("New");
     final JButton deleteButton = new JButton("Delete");
     final JButton quoteButton = new JButton("Quote to agent");
+    final JToggleButton agentToggle = new JToggleButton("Agent", true);
+    final JToggleButton previewToggle = new JToggleButton("Preview", true);
     final DefaultListModel<Note> listModel = new DefaultListModel<>();
     final JList<Note> noteList = new JList<>(listModel);
     final JTextField titleField = new JTextField();
@@ -88,8 +87,7 @@ public final class NotesPanel extends JPanel {
     final JProgressBar agentProgress = new JProgressBar();
     final JLabel statusLabel = new JLabel(" ");
 
-    private final Parser parser = Parser.builder().build();
-    private final HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
+    private JSplitPane sourcePreview;
     private final Timer previewTimer;
     private final Timer searchTimer;
     private final Timer agentPulseTimer;
@@ -131,11 +129,17 @@ public final class NotesPanel extends JPanel {
     public NotesPanel(NotesController controller, NotesViewModel viewModel,
                       AgentController agentController, AgentViewModel agentViewModel,
                       ConfirmAction confirmAction) {
+        this(controller, viewModel, agentController, agentViewModel, null, confirmAction);
+    }
+
+    public NotesPanel(NotesController controller, NotesViewModel viewModel,
+                      AgentController agentController, AgentViewModel agentViewModel,
+                      String defaultModel, ConfirmAction confirmAction) {
         this.controller = controller;
         this.viewModel = viewModel;
         this.confirmAction = confirmAction == null ? defaultConfirmAction() : confirmAction;
         this.notesAgentPanel = agentController == null
-                ? null : new NotesAgentPanel(agentController, agentViewModel);
+                ? null : new NotesAgentPanel(agentController, agentViewModel, defaultModel);
         this.previewTimer = new Timer(300, event -> updatePreview());
         this.previewTimer.setRepeats(false);
         this.searchTimer = new Timer(300, event -> reloadList());
@@ -160,10 +164,26 @@ public final class NotesPanel extends JPanel {
         });
         if (notesAgentPanel != null) {
             notesAgentPanel.setActivityListener(this::setAgentBusy);
+            notesAgentPanel.setCloseAction(() -> setAgentPaneVisible(false));
         }
-        setEditorEnabled(false);
+        // An empty editor is a draft: typing a title/body creates a new note.
+        setEditorEnabled(true);
         updatePreview();
         updateAgentContext();
+        setStatus("Select a note or create a new one.", false);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentShown(java.awt.event.ComponentEvent event) {
+                revalidate();
+                repaint();
+                SwingUtilities.invokeLater(() -> {
+                    if (markdownArea.isEnabled() && markdownArea.getText().isEmpty()
+                            && titleField.getText().isEmpty()) {
+                        markdownArea.requestFocusInWindow();
+                    }
+                });
+            }
+        });
     }
 
     private static ConfirmAction defaultConfirmAction() {
@@ -196,17 +216,21 @@ public final class NotesPanel extends JPanel {
             quoteButton.setToolTipText(
                     "Quote the selected Markdown or preview text into the agent chat");
             toolbar.add(quoteButton);
+            agentToggle.setToolTipText("Show or hide the Notes agent panel");
+            toolbar.add(agentToggle);
         }
+        previewToggle.setToolTipText("Show or hide the preview/changes panel");
+        toolbar.add(previewToggle);
         return toolbar;
     }
 
-    private JSplitPane buildCenter() {
+    private JComponent buildCenter() {
         noteList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         noteList.getAccessibleContext().setAccessibleName("Notes");
         noteList.setCellRenderer(new NoteRenderer());
         noteList.setVisibleRowCount(18);
         JScrollPane listScroll = new JScrollPane(noteList);
-        listScroll.setPreferredSize(new Dimension(260, 420));
+        listScroll.setPreferredSize(new Dimension(240, 420));
 
         markdownArea.setLineWrap(true);
         markdownArea.setWrapStyleWord(true);
@@ -217,6 +241,7 @@ public final class NotesPanel extends JPanel {
         previewPane.setEditable(false);
         previewPane.setBackground(Color.WHITE);
         previewPane.getAccessibleContext().setAccessibleName("Markdown preview");
+        MarkdownRenderer.installLinkHandler(previewPane);
 
         diffPane.setEditable(false);
         diffPane.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -234,12 +259,12 @@ public final class NotesPanel extends JPanel {
         previewTabs.setEnabledAt(1, false);
         previewTabs.getAccessibleContext().setAccessibleName("Preview or agent changes");
 
-        JSplitPane sourcePreview = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT,
+        sourcePreview = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT,
                 titledScroll("Markdown", markdownArea),
                 previewTabs);
-        sourcePreview.setResizeWeight(0.5);
-        sourcePreview.setDividerLocation(0.5);
+        sourcePreview.setResizeWeight(0.55);
+        sourcePreview.setDividerLocation(0.55);
         sourcePreview.setBorder(null);
 
         JPanel editorContent = new JPanel(new BorderLayout(0, 8));
@@ -254,17 +279,16 @@ public final class NotesPanel extends JPanel {
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, listScroll, editor);
         split.setResizeWeight(0.0);
-        split.setDividerLocation(260);
+        split.setDividerLocation(240);
         split.setBorder(null);
-        if (notesAgentPanel == null) {
-            return split;
+
+        JPanel center = new JPanel(new BorderLayout(8, 0));
+        center.setOpaque(false);
+        center.add(split, BorderLayout.CENTER);
+        if (notesAgentPanel != null) {
+            center.add(notesAgentPanel, BorderLayout.EAST);
         }
-        JSplitPane withAgent = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT, split, notesAgentPanel);
-        withAgent.setResizeWeight(0.72);
-        withAgent.setDividerLocation(0.72);
-        withAgent.setBorder(null);
-        return withAgent;
+        return center;
     }
 
     private JPanel buildEditorForm() {
@@ -293,6 +317,7 @@ public final class NotesPanel extends JPanel {
 
     private static JScrollPane titledScroll(String title, JComponent component) {
         JScrollPane scroll = new JScrollPane(component);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createTitledBorder(title));
         return scroll;
     }
@@ -488,6 +513,8 @@ public final class NotesPanel extends JPanel {
             }
         });
         quoteButton.addActionListener(event -> quoteSelection());
+        agentToggle.addActionListener(event -> setAgentPaneVisible(agentToggle.isSelected()));
+        previewToggle.addActionListener(event -> setPreviewVisible(previewToggle.isSelected()));
         markdownArea.addCaretListener(event -> updateQuoteButton());
         previewPane.addCaretListener(event -> updateQuoteButton());
         FocusAdapter selectionFocus = new FocusAdapter() {
@@ -668,7 +695,7 @@ public final class NotesPanel extends JPanel {
         dirty = false;
         saveButton.setEnabled(false);
         deleteButton.setEnabled(false);
-        setEditorEnabled(false);
+        setEditorEnabled(true);
         previewTimer.stop();
         updatePreview();
         updateAgentContext();
@@ -868,6 +895,9 @@ public final class NotesPanel extends JPanel {
                 || text == null || text.isBlank()) {
             return;
         }
+        if (!notesAgentPanel.isVisible()) {
+            setAgentPaneVisible(true);
+        }
         notesAgentPanel.addQuote(currentNote.getTitle(), text);
         setStatus("Quoted selection added to the agent chat.", false);
     }
@@ -903,9 +933,28 @@ public final class NotesPanel extends JPanel {
         return text != null && !text.isBlank();
     }
 
+    private void setAgentPaneVisible(boolean visible) {
+        if (notesAgentPanel == null) {
+            return;
+        }
+        notesAgentPanel.setVisible(visible);
+        agentToggle.setSelected(visible);
+        revalidate();
+        repaint();
+    }
+
+    private void setPreviewVisible(boolean visible) {
+        previewTabs.setVisible(visible);
+        previewToggle.setSelected(visible);
+        if (sourcePreview != null) {
+            sourcePreview.setDividerLocation(visible ? 0.55 : 1.0);
+        }
+        revalidate();
+        repaint();
+    }
+
     private void updatePreview() {
-        Node document = parser.parse(markdownArea.getText());
-        String body = renderer.render(document);
+        String body = MarkdownRenderer.toHtml(markdownArea.getText());
         previewPane.setText("<html><head><style>"
                 + "body { font-family: sans-serif; font-size: 13px; color: #1e293b; }"
                 + "h1, h2, h3 { color: #0f172a; }"

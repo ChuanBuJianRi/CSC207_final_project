@@ -174,6 +174,48 @@ class NotesPanelTest {
     }
 
     @Test
+    void typingWithoutASelectedNoteCreatesANewNote() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.markdownArea.isEnabled());
+            assertTrue(panel.titleField.isEnabled());
+            panel.titleField.setText("Draft title");
+            panel.markdownArea.setText("Draft body");
+            assertTrue(panel.saveButton.isEnabled());
+            panel.saveButton.doClick(0);
+        });
+
+        assertEquals(1, panel.listModel.size());
+        Note note = panel.listModel.get(0);
+        assertEquals("Draft title", note.getTitle());
+        assertEquals("Draft body", note.getMarkdown());
+        assertTrue(dataAccess.findById(note.getId()).isPresent());
+    }
+
+    @Test
+    void panelsCanBeClosedAndReopened() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.notesAgentPanel.isVisible());
+            assertTrue(panel.previewTabs.isVisible());
+
+            panel.notesAgentPanel.closeButton.doClick(0);
+            assertFalse(panel.notesAgentPanel.isVisible());
+            assertFalse(panel.agentToggle.isSelected());
+
+            panel.agentToggle.doClick(0);
+            assertTrue(panel.notesAgentPanel.isVisible());
+            assertTrue(panel.agentToggle.isSelected());
+
+            panel.previewToggle.doClick(0);
+            assertFalse(panel.previewTabs.isVisible());
+            assertFalse(panel.previewToggle.isSelected());
+
+            panel.previewToggle.doClick(0);
+            assertTrue(panel.previewTabs.isVisible());
+            assertTrue(panel.previewToggle.isSelected());
+        });
+    }
+
+    @Test
     void agentUpdateShowsDiffInTheChangesTab() throws Exception {
         dataAccess.save(new Note("1", "Title", "old body", List.of(),
                 Instant.parse("2026-11-27T10:00:00Z"),

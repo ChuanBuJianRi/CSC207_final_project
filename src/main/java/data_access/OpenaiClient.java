@@ -10,8 +10,12 @@ import use_case.agent.AgentToolResult;
 import use_case.agent.OpenAiGateway;
 import use_case.agent.OpenAiRequest;
 import use_case.agent.OpenAiResponse;
+import use_case.agent.OpenAiStreamListener;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,10 +29,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class OpenaiClient implements OpenAiGateway {
-    private final String baseUrl;
-    private final String apiKey;
+    public static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
+
+    private volatile String baseUrl;
+    private volatile String apiKey;
     private final HttpClient httpClient;
 
     public OpenaiClient(String baseUrl, String apiKey) {
@@ -42,13 +49,30 @@ public class OpenaiClient implements OpenAiGateway {
         this.httpClient = httpClient;
     }
 
+    public String getApiKey() {
+        return apiKey;
+    }
+
+    public String getBaseUrl() {
+        return baseUrl;
+    }
+
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+    }
+
+    public void setBaseUrl(String baseUrl) {
+        String value = trimTrailingSlash(baseUrl);
+        this.baseUrl = value.isEmpty() ? DEFAULT_BASE_URL : value;
+    }
+
     public static OpenaiClient fromEnvironment() {
         Map<String, String> file = readDotEnv(Path.of(".env"));
         String apiKey = setting(file, "OPENAI_ADAPTER_KEY", "OPENAI_API_KEY");
         String baseUrl = setting(file, "OPENAI_BASE_URL", "SOL_MODEL_URL",
                 "OPUS_MODEL_URL", "GEMINI_MODEL_URL");
         if (baseUrl == null || baseUrl.isBlank()) {
-            baseUrl = "https://api.openai.com/v1";
+            baseUrl = DEFAULT_BASE_URL;
         }
         return new OpenaiClient(baseUrl, apiKey);
     }
@@ -85,17 +109,81 @@ public class OpenaiClient implements OpenAiGateway {
         }
     }
 
+    @Override
+    public OpenAiResponse complete(OpenAiRequest request, OpenAiStreamListener listener) {
+        if (listener == null) {
+            return complete(request);
+        }
+        if (request.getModel() == null || request.getModel().isBlank()) {
+            return OpenAiResponse.failure("Choose a model.");
+        }
+        if (apiKey.isBlank()) {
+            return OpenAiResponse.failure("OPENAI_ADAPTER_KEY is not set.");
+        }
+        String model = request.getModel().trim();
+        JSONObject body = streamingBody(request, model);
+        HttpRequest httpRequest = HttpRequest.newBuilder()
+                .uri(URI.create(streamingUrl(model)))
+                .timeout(Duration.ofSeconds(300))
+                .header("Authorization", "Bearer " + apiKey)
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        try {
+            HttpResponse<InputStream> response = httpClient.send(httpRequest,
+                    HttpResponse.BodyHandlers.ofInputStream());
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    return OpenAiResponse.failure(
+                            errorMessage(readAll(reader), response.statusCode()));
+                }
+                if (model.startsWith("gemini-")) {
+                    return parseGeminiStream(reader, listener);
+                }
+                if (model.startsWith("claude-")) {
+                    return parseClaudeStream(reader, listener);
+                }
+                return parseOpenAiStream(reader, listener);
+            }
+        } catch (IOException exception) {
+            return OpenAiResponse.failure("Could not reach the model service.");
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return OpenAiResponse.failure("The model request was interrupted.");
+        }
+    }
+
+    private JSONObject streamingBody(OpenAiRequest request, String model) {
+        if (model.startsWith("gemini-")) {
+            return geminiBody(request, model);
+        }
+        if (model.startsWith("claude-")) {
+            return claudeBody(request, model, true);
+        }
+        return openAiBody(request, model, true);
+    }
+
+    private String streamingUrl(String model) {
+        if (model.startsWith("gemini-")) {
+            return serviceRoot() + "/v1beta/models/" + model
+                    + ":streamGenerateContent?alt=sse";
+        }
+        return requestUrl(model);
+    }
+
     private JSONObject requestBody(OpenAiRequest request, String model) {
         if (model.startsWith("gemini-")) {
             return geminiBody(request, model);
         }
         if (model.startsWith("claude-")) {
-            return claudeBody(request, model);
+            return claudeBody(request, model, false);
         }
-        return openAiBody(request, model);
+        return openAiBody(request, model, false);
     }
 
-    private JSONObject openAiBody(OpenAiRequest request, String model) {
+    private JSONObject openAiBody(OpenAiRequest request, String model, boolean stream) {
         JSONObject body = new JSONObject();
         body.put("model", model);
         String effort = normalizedEffort(request.getEffort());
@@ -105,6 +193,9 @@ public class OpenaiClient implements OpenAiGateway {
         body.put("messages", openAiMessages(request.getMessages()));
         if (request.hasTools()) {
             body.put("tools", openAiTools(request.getTools()));
+        }
+        if (stream) {
+            body.put("stream", true);
         }
         return body;
     }
@@ -135,7 +226,7 @@ public class OpenaiClient implements OpenAiGateway {
         return body;
     }
 
-    private JSONObject claudeBody(OpenAiRequest request, String model) {
+    private JSONObject claudeBody(OpenAiRequest request, String model, boolean stream) {
         JSONObject body = new JSONObject();
         body.put("model", model);
         body.put("max_tokens", 16000);
@@ -157,6 +248,9 @@ public class OpenaiClient implements OpenAiGateway {
         body.put("messages", messages);
         if (request.hasTools()) {
             body.put("tools", claudeTools(request.getTools()));
+        }
+        if (stream) {
+            body.put("stream", true);
         }
         return body;
     }
@@ -493,6 +587,325 @@ public class OpenaiClient implements OpenAiGateway {
         return calls.isEmpty()
                 ? OpenAiResponse.success(responseText)
                 : OpenAiResponse.toolCalls(responseText, calls, content.toString());
+    }
+
+    private OpenAiResponse parseOpenAiStream(BufferedReader reader,
+                                             OpenAiStreamListener listener) throws IOException {
+        StringBuilder text = new StringBuilder();
+        Map<Integer, ToolCallBuilder> calls = new TreeMap<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            String data = sseData(line);
+            if (data == null) {
+                continue;
+            }
+            if ("[DONE]".equals(data)) {
+                break;
+            }
+            JSONObject root;
+            try {
+                root = new JSONObject(data);
+            } catch (JSONException exception) {
+                return OpenAiResponse.failure("The model returned an invalid response.");
+            }
+            if (root.has("error")) {
+                return OpenAiResponse.failure(errorMessage(data, 200));
+            }
+            JSONArray choices = root.optJSONArray("choices");
+            if (choices == null || choices.isEmpty()) {
+                continue;
+            }
+            JSONObject choice = choices.optJSONObject(0);
+            JSONObject delta = choice == null ? null : choice.optJSONObject("delta");
+            if (delta == null) {
+                continue;
+            }
+            if (!delta.isNull("content")) {
+                String chunk = delta.optString("content", "");
+                if (!chunk.isEmpty()) {
+                    text.append(chunk);
+                    listener.onChunk(chunk);
+                }
+            }
+            JSONArray toolCalls = delta.optJSONArray("tool_calls");
+            if (toolCalls == null) {
+                continue;
+            }
+            for (int index = 0; index < toolCalls.length(); index++) {
+                JSONObject call = toolCalls.optJSONObject(index);
+                if (call == null) {
+                    continue;
+                }
+                int callIndex = call.optInt("index", index);
+                ToolCallBuilder builder = calls.computeIfAbsent(
+                        callIndex, key -> new ToolCallBuilder());
+                String id = call.optString("id", "");
+                if (!id.isEmpty()) {
+                    builder.id = id;
+                }
+                JSONObject function = call.optJSONObject("function");
+                if (function != null) {
+                    String name = function.optString("name", "");
+                    if (!name.isEmpty()) {
+                        builder.name = name;
+                    }
+                    Object arguments = function.opt("arguments");
+                    if (arguments != null) {
+                        builder.arguments.append(arguments);
+                    }
+                }
+            }
+        }
+        return finishStream(text.toString(), buildToolCalls(calls));
+    }
+
+    private OpenAiResponse parseGeminiStream(BufferedReader reader,
+                                             OpenAiStreamListener listener) throws IOException {
+        StringBuilder text = new StringBuilder();
+        List<AgentToolCall> calls = new ArrayList<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            String data = sseData(line);
+            if (data == null) {
+                continue;
+            }
+            if ("[DONE]".equals(data)) {
+                break;
+            }
+            JSONObject root;
+            try {
+                root = new JSONObject(data);
+            } catch (JSONException exception) {
+                return OpenAiResponse.failure("The model returned an invalid response.");
+            }
+            if (root.has("error")) {
+                return OpenAiResponse.failure(errorMessage(data, 200));
+            }
+            JSONArray candidates = root.optJSONArray("candidates");
+            if (candidates == null || candidates.isEmpty()) {
+                continue;
+            }
+            JSONObject candidate = candidates.optJSONObject(0);
+            JSONObject content = candidate == null ? null : candidate.optJSONObject("content");
+            JSONArray parts = content == null ? null : content.optJSONArray("parts");
+            if (parts == null) {
+                continue;
+            }
+            for (int index = 0; index < parts.length(); index++) {
+                JSONObject part = parts.optJSONObject(index);
+                if (part == null) {
+                    continue;
+                }
+                String chunk = part.optString("text", "");
+                if (!chunk.isEmpty()) {
+                    text.append(chunk);
+                    listener.onChunk(chunk);
+                }
+                JSONObject functionCall = part.optJSONObject("functionCall");
+                if (functionCall != null) {
+                    Object args = functionCall.opt("args");
+                    calls.add(new AgentToolCall(
+                            functionCall.optString("id", "gemini_" + calls.size()),
+                            functionCall.optString("name", ""),
+                            args == null ? "{}" : args.toString()));
+                }
+            }
+        }
+        return finishStream(text.toString(), calls);
+    }
+
+    private OpenAiResponse parseClaudeStream(BufferedReader reader,
+                                             OpenAiStreamListener listener) throws IOException {
+        Map<Integer, ClaudeBlock> blocks = new TreeMap<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            String data = sseData(line);
+            if (data == null) {
+                continue;
+            }
+            JSONObject root;
+            try {
+                root = new JSONObject(data);
+            } catch (JSONException exception) {
+                return OpenAiResponse.failure("The model returned an invalid response.");
+            }
+            String type = root.optString("type", "");
+            if ("error".equals(type)) {
+                return OpenAiResponse.failure(errorMessage(data, 200));
+            }
+            if ("message_stop".equals(type)) {
+                break;
+            }
+            if ("content_block_start".equals(type)) {
+                int index = root.optInt("index", blocks.size());
+                JSONObject start = root.optJSONObject("content_block");
+                if (start == null) {
+                    continue;
+                }
+                ClaudeBlock block = new ClaudeBlock();
+                block.type = start.optString("type", "");
+                block.id = start.optString("id", null);
+                block.name = start.optString("name", null);
+                block.start = start;
+                String initialText = start.optString("text", "");
+                if (!initialText.isEmpty()) {
+                    block.text.append(initialText);
+                    listener.onChunk(initialText);
+                }
+                block.thinking.append(start.optString("thinking", ""));
+                blocks.put(index, block);
+            } else if ("content_block_delta".equals(type)) {
+                int index = root.optInt("index", -1);
+                ClaudeBlock block = blocks.get(index);
+                JSONObject delta = root.optJSONObject("delta");
+                if (block == null || delta == null) {
+                    continue;
+                }
+                String deltaType = delta.optString("type", "");
+                if ("text_delta".equals(deltaType)) {
+                    String chunk = delta.optString("text", "");
+                    if (!chunk.isEmpty()) {
+                        block.text.append(chunk);
+                        listener.onChunk(chunk);
+                    }
+                } else if ("thinking_delta".equals(deltaType)) {
+                    block.thinking.append(delta.optString("thinking", ""));
+                } else if ("signature_delta".equals(deltaType)) {
+                    block.signature.append(delta.optString("signature", ""));
+                } else if ("input_json_delta".equals(deltaType)) {
+                    block.input.append(delta.optString("partial_json", ""));
+                }
+            }
+        }
+
+        StringBuilder text = new StringBuilder();
+        List<AgentToolCall> calls = new ArrayList<>();
+        JSONArray raw = new JSONArray();
+        for (Map.Entry<Integer, ClaudeBlock> entry : blocks.entrySet()) {
+            ClaudeBlock block = entry.getValue();
+            switch (block.type) {
+                case "text":
+                    text.append(block.text);
+                    raw.put(new JSONObject()
+                            .put("type", "text")
+                            .put("text", block.text.toString()));
+                    break;
+                case "thinking":
+                    raw.put(new JSONObject()
+                            .put("type", "thinking")
+                            .put("thinking", block.thinking.toString())
+                            .put("signature", block.signature.toString()));
+                    break;
+                case "tool_use":
+                    JSONObject input = parseJsonObject(block.input.toString());
+                    String id = block.id == null || block.id.isBlank()
+                            ? "toolu_" + entry.getKey() : block.id;
+                    String name = block.name == null ? "" : block.name;
+                    calls.add(new AgentToolCall(id, name, input.toString()));
+                    raw.put(new JSONObject()
+                            .put("type", "tool_use")
+                            .put("id", id)
+                            .put("name", name)
+                            .put("input", input));
+                    break;
+                default:
+                    if (block.start != null) {
+                        raw.put(block.start);
+                    }
+                    break;
+            }
+        }
+        String content = text.toString();
+        if (content.isBlank() && calls.isEmpty()) {
+            return OpenAiResponse.failure("The model returned no text.");
+        }
+        return calls.isEmpty()
+                ? OpenAiResponse.success(content)
+                : OpenAiResponse.toolCalls(content, calls, raw.toString());
+    }
+
+    private static OpenAiResponse finishStream(String content, List<AgentToolCall> calls) {
+        if (content.isBlank() && calls.isEmpty()) {
+            return OpenAiResponse.failure("The model returned no text.");
+        }
+        return calls.isEmpty()
+                ? OpenAiResponse.success(content)
+                : OpenAiResponse.toolCalls(content, calls);
+    }
+
+    private static List<AgentToolCall> buildToolCalls(Map<Integer, ToolCallBuilder> calls) {
+        List<AgentToolCall> results = new ArrayList<>();
+        for (Map.Entry<Integer, ToolCallBuilder> entry : calls.entrySet()) {
+            ToolCallBuilder builder = entry.getValue();
+            String id = builder.id == null || builder.id.isBlank()
+                    ? "call_" + entry.getKey() : builder.id;
+            results.add(new AgentToolCall(
+                    id,
+                    builder.name == null ? "" : builder.name,
+                    builder.arguments.length() == 0 ? "{}" : builder.arguments.toString()));
+        }
+        return results;
+    }
+
+    private static String sseData(String line) {
+        if (line == null) {
+            return null;
+        }
+        String trimmed = line.trim();
+        if (trimmed.isEmpty()
+                || trimmed.startsWith(":")
+                || trimmed.startsWith("event:")
+                || trimmed.startsWith("id:")
+                || trimmed.startsWith("retry:")) {
+            return null;
+        }
+        if (trimmed.startsWith("data:")) {
+            return trimmed.substring("data:".length()).trim();
+        }
+        return trimmed.startsWith("{") ? trimmed : null;
+    }
+
+    private static String readAll(BufferedReader reader) throws IOException {
+        StringBuilder builder = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(line);
+            if (builder.length() > 200_000) {
+                break;
+            }
+        }
+        return builder.toString();
+    }
+
+    private static JSONObject parseJsonObject(String value) {
+        if (value == null || value.isBlank()) {
+            return new JSONObject();
+        }
+        try {
+            return new JSONObject(value);
+        } catch (JSONException exception) {
+            return new JSONObject();
+        }
+    }
+
+    private static final class ToolCallBuilder {
+        private String id;
+        private String name;
+        private final StringBuilder arguments = new StringBuilder();
+    }
+
+    private static final class ClaudeBlock {
+        private String type;
+        private String id;
+        private String name;
+        private JSONObject start;
+        private final StringBuilder text = new StringBuilder();
+        private final StringBuilder thinking = new StringBuilder();
+        private final StringBuilder signature = new StringBuilder();
+        private final StringBuilder input = new StringBuilder();
     }
 
     private static String systemText(List<AgentMessage> messages) {

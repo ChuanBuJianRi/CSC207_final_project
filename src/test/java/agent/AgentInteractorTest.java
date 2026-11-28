@@ -18,6 +18,7 @@ import use_case.agent.AgentToolResult;
 import use_case.agent.OpenAiGateway;
 import use_case.agent.OpenAiRequest;
 import use_case.agent.OpenAiResponse;
+import use_case.agent.OpenAiStreamListener;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -182,6 +183,33 @@ public class AgentInteractorTest {
         assertEquals("No such note.", presenter.success.getResponse());
     }
 
+    @Test
+    void forwardsStreamChunksToThePresenter() {
+        RecordingPresenter presenter = new RecordingPresenter();
+        AgentInteractor interactor = new AgentInteractor(
+                new StreamingGateway(), presenter, new RecordingDataAccess());
+
+        interactor.execute(new AgentInputData("hello", "gpt-6.1-sol"));
+
+        assertEquals(List.of("a", "b"), presenter.chunks);
+        assertEquals("ab", presenter.success.getResponse());
+        assertNull(presenter.failure);
+    }
+
+    private static final class StreamingGateway implements OpenAiGateway {
+        @Override
+        public OpenAiResponse complete(OpenAiRequest request) {
+            throw new AssertionError("the streaming overload should be used");
+        }
+
+        @Override
+        public OpenAiResponse complete(OpenAiRequest request, OpenAiStreamListener listener) {
+            listener.onChunk("a");
+            listener.onChunk("b");
+            return OpenAiResponse.success("ab");
+        }
+    }
+
     private static final class SequencedGateway implements OpenAiGateway {
         private final List<OpenAiResponse> responses;
         private final List<OpenAiRequest> requests = new java.util.ArrayList<>();
@@ -238,6 +266,7 @@ public class AgentInteractorTest {
     private static final class RecordingPresenter implements AgentOutputBoundary {
         private AgentOutputData success;
         private String failure;
+        private final List<String> chunks = new java.util.ArrayList<>();
 
         @Override
         public void prepareSuccessView(AgentOutputData agentOutputData) {
@@ -247,6 +276,11 @@ public class AgentInteractorTest {
         @Override
         public void prepareFailView(String errorMessage) {
             failure = errorMessage;
+        }
+
+        @Override
+        public void prepareStreamChunk(String chunk) {
+            chunks.add(chunk);
         }
     }
 

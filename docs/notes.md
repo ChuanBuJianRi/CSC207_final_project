@@ -47,9 +47,13 @@ reset steps are in `database/README.md`.
 - `NotesViewModel` holds notes, tags and the error message and fires
   `NOTES_LOADED`, `NOTE_SAVED`, `NOTE_DELETED` and `ERROR` property changes.
 - `view.NotesPanel` provides the note list, search/tag filters, title/tags
-  fields, Markdown source editor and a non-editable `JEditorPane` preview.
-  Rendering uses `org.commonmark:commonmark` with raw HTML escaped. The
-  preview is debounced by a 300 ms Swing timer.
+  fields, a full-width Markdown source editor, and a Preview/Changes pane
+  below it. `view.MarkdownRenderer` renders CommonMark plus the GFM
+  extensions (tables, task lists, strikethrough, autolinks, footnotes and
+  inserted text) with raw HTML escaped, turns LaTeX math (`$...$`, `$$...$$`,
+  `\(...\)`, `\[...\]`) into JLaTeXMath images, and makes http(s)/mailto
+  links clickable after confirmation. The preview is debounced by a 300 ms
+  Swing timer.
 - Agent-triggered writes refresh the list; dirty editor content is not
   overwritten silently. If the selected note is deleted externally, its text
   is kept as an unsaved draft.
@@ -61,11 +65,20 @@ note. It offers:
 
 - Quick actions: Summarize, Rewrite, Generate tags, Continue, Explain.
 - Free-form input and model/effort selectors.
-- A transcript of the conversation.
+- A transcript of the conversation; replies stream in and are rendered as
+  GitHub-flavored Markdown (headings, lists, tables, task lists,
+  strikethrough, inserted text, autolinks, footnotes, images, inline and
+  fenced code), with LaTeX math rendered through JLaTeXMath and clickable
+  links.
 
 The panel only sends when a saved note is open and there are no unsaved
 edits. It shares the `AgentToolDispatcher` and local memory store with the
 Agent tab; its requests use the same notes tools.
+
+The pane can be closed with its `×` button or the toolbar **Agent** toggle;
+the toolbar **Preview** toggle closes/reopens the preview/changes panel.
+Closing either panel gives the Markdown editor more room, and selecting a
+quote automatically reopens the agent pane.
 
 ### Selection quoting
 

@@ -52,8 +52,10 @@ If a new main folder is added later, record its purpose in this document before 
 
 ## Current implementation (2026-11-27)
 
-- **Agent**: chat with OpenAI/Gemini/Claude/DeepSeek protocols, local SQLite
-  memories, native tool calling.
+- **Agent**: streaming chat with OpenAI/Gemini/Claude/DeepSeek protocols,
+  local SQLite memories, native tool calling, and Markdown/LaTeX rendering.
+  API credentials can be entered in the GUI **Settings** dialog and are
+  stored locally in `data/settings.properties` (gitignored).
 - **Todo**: in-memory add/list/complete flow.
 - **Notes**: Markdown editor with live preview, tags, search, local SQLite
   persistence, and agent tools for list/read/create/update/delete.

@@ -109,6 +109,25 @@ class NotesAgentPanelTest {
     }
 
     @Test
+    void streamedChunksAreAppendedToTheTranscript() throws Exception {
+        AgentViewModel viewModel = new AgentViewModel();
+        AgentInputBoundary boundary = input -> {
+            viewModel.streamChunk("Hel");
+            viewModel.streamChunk("lo");
+            viewModel.setResponse("Hello");
+            viewModel.setErrorMessage("");
+        };
+        NotesAgentPanel panel = createPanel(viewModel, boundary);
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setContext(note(), false);
+            panel.summarizeButton.doClick(0);
+        });
+        waitFor(panel, "Hello");
+
+        assertTrue(panel.transcript.getText().contains("Agent: Hello"));
+    }
+
+    @Test
     void activityListenerReceivesBusyChanges() throws Exception {
         AgentViewModel viewModel = new AgentViewModel();
         List<Boolean> busyStates = new ArrayList<>();
