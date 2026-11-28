@@ -23,9 +23,8 @@ public final class SqliteDatabase {
     }
 
     public static SqliteDatabase fromEnvironment() {
-        String configured = System.getenv(PATH_ENV);
-        String value = configured == null || configured.isBlank()
-                ? DEFAULT_PATH : configured.trim();
+        String value = DatabaseSettings.get("SQLITE_DB_PATH",
+                DatabaseSettings.get(PATH_ENV, DEFAULT_PATH));
         return new SqliteDatabase(Path.of(value));
     }
 

@@ -86,8 +86,8 @@ Do not commit credentials.
 Notes and agent chat memories are stored in one embedded SQLite database:
 
 - Default path: `data/notes.db` (created on first run, gitignored).
-- Override with `NOTES_DB_PATH`.
-- No database server, MySQL account, or vector database is needed.
+- Override with `SQLITE_DB_PATH`; the existing `NOTES_DB_PATH` is a fallback.
+- No database server or embedding API is needed. Semantic retrieval runs locally with sqlite-vec and multilingual E5.
 - See `database/README.md` for the schema and reset instructions.
 
 ### Model configuration
@@ -113,8 +113,22 @@ DeepSeek (`deepseek-chat`) as well. Use `deepseek-chat` for notes tool calling;
 
 1. Install JDK 11+ and Maven 3.9+ (or use the Maven bundled with your IDE).
 2. Configure the model API key and base URL as above.
-3. Run the tests: `mvn test`.
-4. Launch the app: `mvn -q compile exec:java`, or run `app.Main` from your IDE.
+3. Download local search assets once: `python3 database/setup_local_search.py` (Python 3.8+, about 135 MB for model/tokenizer).
+4. Run the tests: `mvn test`, or include real local search with `mvn -DlocalSearchTests=true test`.
+5. Launch the app: `mvn -q compile exec:java`, or run `app.Main` from your IDE.
 
 The `data/notes.db` file is created automatically; no manual schema setup is
 required.
+
+### Shared data access and bilingual retrieval
+
+Both Agent panels share the same local semantic memory store and SQLite file as
+Notes. `LOCAL_SEARCH_DIR` selects the model/extension directory (default
+`database/local-search`). Embeddings are generated locally in Java and support
+Chinese/English cross-language queries. Notes CRUD and Todo do not require the
+model; chat generation still uses the configured remote API.
+
+See [shared data-access interfaces](docs/data-access.md) for implemented module
+contracts and proposed integration conventions. See [database setup](database/README.md)
+for model installation, supported platforms, vector rebuilds, and configuration.
+Downloaded assets and database files are gitignored; they are not included in the repository.

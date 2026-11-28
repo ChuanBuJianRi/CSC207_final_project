@@ -134,9 +134,17 @@ List<Memory> findRelevant(String query);
 
 | Implementation | Settings | Notes |
 | --- | --- | --- |
-| `SqliteMemoryDAO` (used by `AppBuilder`) | `NOTES_DB_PATH` (shared with notes) | Local `memory(id, content, source)` table in `data/notes.db`; substring search over the newest 20 rows. |
-| `VectorDataAccess` | `VECTOR_DB_URL`, `VECTOR_DB_API_KEY` | Legacy/optional remote vector store; not used by the default app wiring. |
-| `MySqlDataAccess` | `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD` | Optional MySQL implementation of the same interface. |
+| `SqliteVectorDataAccess` (used by both Agent panels) | `SQLITE_DB_PATH`, fallback `NOTES_DB_PATH`; `LOCAL_SEARCH_DIR` | Shares the Notes SQLite file, default `data/notes.db`. Local multilingual E5 embeddings and sqlite-vec cosine retrieval, at most 5 results. |
+| `SqliteMemoryDAO` | Supplied `SqliteDatabase` | Existing text-only adapter; substring search, newest 20 matching memories. Retained for utility/test compatibility. |
+| `SqliteDataAccess` | Shared database-path configuration | Text-only memory utility with `findById`; not the active semantic adapter. |
+| `VectorDataAccess` | `VECTOR_DB_URL`, `VECTOR_DB_API_KEY` | Unused remote-client prototype. |
+
+Run `python3 database/setup_local_search.py` once before using semantic retrieval.
+The model is loaded lazily in the Agent background worker. Existing memory rows
+without vectors are indexed on first use. Both panels share one provider and
+store; note CRUD remains independent of embedding files.
+
+See [shared data access](data-access.md) and [database setup](../database/README.md).
 
 ## Entity (`entity`)
 
