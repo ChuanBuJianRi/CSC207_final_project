@@ -74,19 +74,6 @@ Implementations may throw `RuntimeException`; `AgentInteractor` turns it into a 
 
 | Implementation | Settings | Notes |
 | --- | --- | --- |
-| `SqliteVectorDataAccess` (used by `AppBuilder`) | Optional `SQLITE_DB_PATH`, `LOCAL_SEARCH_DIR` | Local sqlite-vec cosine search, at most 5 memories. Uses `LocalE5Embedding` for Chinese/English vectors and stores text and vectors together. |
-| `SqliteDataAccess` (text-only utility) | Optional `SQLITE_DB_PATH` | Exact-id or literal substring search; also provides `findById`. Used to initialize the shared text schema and for text-only tests. Do not use it to update rows in an active vector index. |
-| `VectorDataAccess` (unused) | `VECTOR_DB_URL`, `VECTOR_DB_API_KEY` | Legacy placeholder HTTP client. No external vector service is used by the application. |
-
-Settings are read from the environment first, then `.env`. The default database
-is `database/app.db`; downloaded assets default to `database/local-search/`.
-Run `python3 database/setup_local_search.py` once before using semantic retrieval.
-The model and extension initialize on the first memory operation in the Agent's
-background worker. Existing text-only memories are indexed then. Embedding and
-retrieval remain local; the chat API is still remote.
-
-See [data-access interfaces](data-access.md) for contracts and
-[database setup](../database/README.md) for downloads and schema maintenance.
 
 ## Entity (`entity`)
 
