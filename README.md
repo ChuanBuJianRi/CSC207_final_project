@@ -61,14 +61,15 @@ The Notes tab also has an **Agent** pane:
 
 The Weather page queries Xweather daily forecasts by location and date.
 
-Configure these environment variables in the environment used to run
-`app.Main`:
+In the project root, set the combined Xweather credential in the local `.env` file:
 
-- `XWEATHER_CLIENT_ID`
-- `XWEATHER_CLIENT_SECRET`
+```dotenv
+xweatherapi=<client_id>_<client_secret>
+```
 
-The weather client reads environment variables directly and does not
-automatically load `.env` files.
+Start the app with the project root as the working directory. If both
+`XWEATHER_CLIENT_ID` and `XWEATHER_CLIENT_SECRET` are set in the process
+environment, the app uses that pair first.
 
 Example location: `toronto,on,ca`
 

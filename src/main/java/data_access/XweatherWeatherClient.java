@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -48,8 +49,18 @@ public class XweatherWeatherClient implements WeatherDataAccessInterface {
     }
 
     public static XweatherWeatherClient fromEnvironment() {
-        return new XweatherWeatherClient(System.getenv("XWEATHER_CLIENT_ID"),
-                System.getenv("XWEATHER_CLIENT_SECRET"));
+        String clientId = System.getenv("XWEATHER_CLIENT_ID");
+        String clientSecret = System.getenv("XWEATHER_CLIENT_SECRET");
+        if (clientId != null && !clientId.isBlank() && clientSecret != null && !clientSecret.isBlank()) {
+            return new XweatherWeatherClient(clientId, clientSecret);
+        }
+
+        String key = DotEnv.read(Path.of(".env")).getOrDefault("xweatherapi", "");
+        int separator = key.indexOf('_');
+        if (separator <= 0 || separator == key.length() - 1) {
+            return new XweatherWeatherClient(clientId, clientSecret);
+        }
+        return new XweatherWeatherClient(key.substring(0, separator), key.substring(separator + 1));
     }
 
     @Override

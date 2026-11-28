@@ -21,11 +21,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -67,7 +65,7 @@ public class OpenaiClient implements OpenAiGateway {
     }
 
     public static OpenaiClient fromEnvironment() {
-        Map<String, String> file = readDotEnv(Path.of(".env"));
+        Map<String, String> file = DotEnv.read(Path.of(".env"));
         String apiKey = setting(file, "OPENAI_ADAPTER_KEY", "OPENAI_API_KEY");
         String baseUrl = setting(file, "OPENAI_BASE_URL", "SOL_MODEL_URL",
                 "OPUS_MODEL_URL", "GEMINI_MODEL_URL");
@@ -1017,34 +1015,5 @@ public class OpenaiClient implements OpenAiGateway {
             }
         }
         return null;
-    }
-
-    private static Map<String, String> readDotEnv(Path path) {
-        Map<String, String> values = new HashMap<>();
-        if (!Files.isRegularFile(path)) {
-            return values;
-        }
-        try {
-            List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-            for (String line : lines) {
-                String trimmed = line.trim();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                    continue;
-                }
-                int separator = trimmed.indexOf('=');
-                if (separator <= 0) {
-                    continue;
-                }
-                String key = trimmed.substring(0, separator).trim();
-                String value = trimmed.substring(separator + 1).trim();
-                if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-                    value = value.substring(1, value.length() - 1);
-                }
-                values.put(key, value);
-            }
-        } catch (IOException exception) {
-            return values;
-        }
-        return values;
     }
 }
