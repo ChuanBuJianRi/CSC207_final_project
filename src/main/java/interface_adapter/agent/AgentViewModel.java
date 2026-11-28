@@ -1,9 +1,23 @@
 package interface_adapter.agent;
 
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeSupport;
+
 public class AgentViewModel {
+    public static final String STREAM_CHUNK = "streamChunk";
+
+    private final PropertyChangeSupport changes = new PropertyChangeSupport(this);
     private String response = "";
     private String model = "";
     private String errorMessage = "";
+
+    public void addPropertyChangeListener(PropertyChangeListener listener) {
+        changes.addPropertyChangeListener(listener);
+    }
+
+    public void streamChunk(String chunk) {
+        changes.firePropertyChange(STREAM_CHUNK, null, chunk);
+    }
 
     public String getResponse() {
         return response;

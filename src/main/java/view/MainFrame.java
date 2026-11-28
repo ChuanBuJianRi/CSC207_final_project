@@ -1,55 +1,38 @@
 package view;
 
-import javax.swing.BorderFactory;
+import interface_adapter.settings.SettingsController;
+
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 
-/**
- * Hosts the application's feature panels.
- */
 public class MainFrame extends JFrame {
-    private static final String WEATHER_PAGE = "WEATHER";
-    private static final String AGENT_PAGE = "AGENT";
-    private static final String TODO_PAGE = "TODO";
-
-    public MainFrame(WeatherPanel weatherPanel, AgentPanel agentPanel, TodoPanel todoPanel) {
+    public MainFrame(WeatherPanel weatherPanel, AgentPanel agentPanel, TodoPanel todoPanel, NotesPanel notesPanel,
+                     SettingsController settingsController) {
         super("Desktop Assistant");
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Weather", weatherPanel);
+        tabs.addTab("Agent", agentPanel);
+        tabs.addTab("Todo", todoPanel);
+        tabs.addTab("Notes", notesPanel);
 
-        CardLayout cardLayout = new CardLayout();
-        JPanel pages = new JPanel(cardLayout);
-        pages.add(weatherPanel, WEATHER_PAGE);
-        pages.add(agentPanel, AGENT_PAGE);
-        pages.add(todoPanel, TODO_PAGE);
-
-        JButton weatherButton = new JButton("Weather");
-        JButton agentButton = new JButton("Agent");
-        JButton todoButton = new JButton("Todo");
-
-        weatherButton.addActionListener(event -> cardLayout.show(pages, WEATHER_PAGE));
-        agentButton.addActionListener(event -> cardLayout.show(pages, AGENT_PAGE));
-        todoButton.addActionListener(event -> cardLayout.show(pages, TODO_PAGE));
-
-        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        navigation.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        navigation.add(weatherButton);
-        navigation.add(agentButton);
-        navigation.add(todoButton);
+        JButton settingsButton = new JButton("Settings");
+        settingsButton.addActionListener(event ->
+                new SettingsDialog(this, settingsController).setVisible(true));
+        JPanel topBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 4));
+        topBar.add(settingsButton);
 
         JPanel root = new JPanel(new BorderLayout());
-        root.add(navigation, BorderLayout.NORTH);
-        root.add(pages, BorderLayout.CENTER);
-
+        root.add(topBar, BorderLayout.NORTH);
+        root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(850, 500));
-        setSize(1100, 650);
+        pack();
+        setMinimumSize(new Dimension(1000, 600));
         setLocationRelativeTo(null);
-
-        cardLayout.show(pages, WEATHER_PAGE);
     }
 }
