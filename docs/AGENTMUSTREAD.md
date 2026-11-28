@@ -8,7 +8,7 @@ This folder is the workspace for the CSC207H1F 20269 (All Sections) Software Des
 
 The course requires a **Java program with a Java Swing GUI**. A web app will not be approved. JavaFX is allowed only after the course team explicitly approves a request. The program must attempt to follow Clean Architecture and SOLID, use at least one external API, and persist data (through an API, a file, or a database). There must be at least two domain entities. Each team member must complete at least one full user story and lead at least one MVP use case, including most of that use case’s code.
 
-The product itself is not chosen yet. Team name, members, domain, user stories, entities, API, persistence method, JDK, and build tool are still unconfirmed. Do not invent them. Record real decisions in the root README when the team makes them.
+The product itself is not chosen yet. Team name, members, domain, user stories, entities, API, JDK, and build tool are still unconfirmed. Persistence uses SQLite with sqlite-vec and local Chinese/English embeddings (confirmed by the user); see `database/README.md` and `docs/data-access.md`. Do not invent them. Record real decisions in the root README when the team makes them.
 
 ## Process
 
@@ -42,7 +42,7 @@ The program lives at the repository root. Do not create a `code` folder.
 | --- | --- |
 | `src` | Maven source and tests. Java packages are under `src/main/java` and `src/test/java`. |
 | `docs` | Notes for the program, including agent tool descriptions. |
-| `database` | Database notes. The schema is still undecided; do not invent tables here. |
+| `database` | SQLite documentation, local-search setup script, ignored `local-search/` assets, and ignored `app.db`. Implemented tables cover Agent text memories, vectors, and embedding configuration; other module schemas remain pending. |
 | `task_requirements` | Course PDFs, the README template, and the implementation plan. Do not put the program here. |
 | `pom.xml` | Maven build file. |
 
