@@ -1,6 +1,6 @@
 # Database
 
-The app uses one embedded **SQLite** database for notes and agent memories.
+The app uses one embedded **SQLite** database for Todo tasks, notes, and agent memories.
 No server or account is required.
 
 ## Location
@@ -11,7 +11,7 @@ No server or account is required.
 - The folder is created on first run; the database file is created and the
   schema is applied automatically. `data/` and `*.db*` files are gitignored.
 
-## Schema (version 1)
+## Schema (version 2)
 
 ```sql
 CREATE TABLE note (
@@ -34,11 +34,20 @@ CREATE TABLE memory (
   source  TEXT
 );
 
+CREATE TABLE task (
+  creation_order INTEGER PRIMARY KEY,
+  id             TEXT NOT NULL UNIQUE,
+  title          TEXT NOT NULL,
+  completed      INTEGER NOT NULL CHECK (completed IN (0, 1))
+);
+
 CREATE INDEX idx_note_updated ON note(updated_at DESC);
 CREATE INDEX idx_note_tag_tag ON note_tag(tag);
 ```
 
-`PRAGMA user_version = 1` is written by `SqliteDatabase.initializeSchema()`.
+`SqliteDatabase.initializeSchema()` adds the task table on startup and sets
+`PRAGMA user_version = 2`. Existing notes, tags, and memories remain available.
+Tasks are loaded in creation order and are marked complete using their unique ID.
 `foreign_keys = ON` and a 5-second busy timeout are set on every connection;
 the database uses WAL mode.
 
