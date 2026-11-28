@@ -1,11 +1,11 @@
 package app;
 
 import data_access.AppSettings;
-import data_access.InMemoryTaskDAO;
 import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
 import data_access.SqliteMemoryDAO;
 import data_access.SqliteNoteDAO;
+import data_access.SqliteTaskDAO;
 import data_access.XweatherWeatherClient;
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentPresenter;
@@ -69,7 +69,7 @@ public class AppBuilder {
                 noteDataAccess, memoryDataAccess, openaiClient, defaultModel);
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
-        return new MainFrame(buildWeatherPanel(), agentPanel, buildTodoPanel(), notes.panel, settingsController);
+        return new MainFrame(buildWeatherPanel(), agentPanel, buildTodoPanel(database), notes.panel, settingsController);
     }
 
     private WeatherPanel buildWeatherPanel() {
@@ -133,10 +133,10 @@ public class AppBuilder {
         return new AgentPanel(new AgentController(interactor), viewModel, defaultModel);
     }
 
-    private TodoPanel buildTodoPanel() {
+    private TodoPanel buildTodoPanel(SqliteDatabase database) {
         TodoViewModel viewModel = new TodoViewModel();
         TodoPresenter presenter = new TodoPresenter(viewModel);
-        TaskDataAccessInterface taskDataAccess = new InMemoryTaskDAO();
+        TaskDataAccessInterface taskDataAccess = new SqliteTaskDAO(database);
         AddTaskInteractor addTask = new AddTaskInteractor(taskDataAccess, presenter);
         ListTasksInteractor listTasks = new ListTasksInteractor(taskDataAccess, presenter);
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
