@@ -3,7 +3,7 @@ package app;
 import data_access.AppSettings;
 import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
-import data_access.SqliteMemoryDAO;
+import data_access.SqliteVectorDataAccess;
 import data_access.SqliteNoteDAO;
 import data_access.SqliteTaskDAO;
 import data_access.XweatherWeatherClient;
@@ -27,6 +27,7 @@ import interface_adapter.todo.TodoViewModel;
 import interface_adapter.weather.WeatherController;
 import interface_adapter.weather.WeatherPresenter;
 import interface_adapter.weather.WeatherViewModel;
+import use_case.agent.AgentDataAccessInterface;
 import use_case.agent.AgentInteractor;
 import use_case.agent.AgentToolExecutor;
 import use_case.notes.create_note.CreateNoteInteractor;
@@ -53,7 +54,8 @@ public class AppBuilder {
         SqliteDatabase database = SqliteDatabase.fromEnvironment();
         database.initializeSchema();
         SqliteNoteDAO noteDataAccess = new SqliteNoteDAO(database);
-        SqliteMemoryDAO memoryDataAccess = new SqliteMemoryDAO(database);
+        SqliteVectorDataAccess memoryDataAccess = SqliteVectorDataAccess.fromDatabase(database);
+        Runtime.getRuntime().addShutdownHook(new Thread(memoryDataAccess::close, "close-local-search"));
         OpenaiClient openaiClient = OpenaiClient.fromEnvironment();
         AppSettings appSettings = AppSettings.load();
         if (!appSettings.getApiKey().isBlank()) {
@@ -84,7 +86,7 @@ public class AppBuilder {
     }
 
     private NotesModule buildNotesModule(SqliteNoteDAO noteDataAccess,
-                                         SqliteMemoryDAO memoryDataAccess,
+                                         AgentDataAccessInterface memoryDataAccess,
                                          OpenaiClient openaiClient,
                                          String defaultModel) {
         NotesViewModel viewModel = new NotesViewModel();
@@ -122,7 +124,7 @@ public class AppBuilder {
         return new NotesModule(panel, dispatcher);
     }
 
-    private AgentPanel buildAgentPanel(SqliteMemoryDAO memoryDataAccess,
+    private AgentPanel buildAgentPanel(AgentDataAccessInterface memoryDataAccess,
                                        OpenaiClient openaiClient,
                                        AgentToolDispatcher dispatcher,
                                        String defaultModel) {
