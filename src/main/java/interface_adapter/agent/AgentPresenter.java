@@ -21,4 +21,9 @@ public class AgentPresenter implements AgentOutputBoundary {
     public void prepareFailView(String errorMessage) {
         agentViewModel.setErrorMessage(errorMessage);
     }
+
+    @Override
+    public void prepareStreamChunk(String chunk) {
+        agentViewModel.streamChunk(chunk);
+    }
 }
