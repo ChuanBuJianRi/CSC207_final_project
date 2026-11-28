@@ -22,7 +22,7 @@ A Java 11 Swing study app with four tabs:
   clickable links — with LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
   `\[...\]`). The agent can list, read, create, update and delete the user's
   notes through native tool calling.
-- **Todo** — the existing in-memory task list.
+- **Todo** — add, view, and complete tasks saved locally in SQLite.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
 - **Weather** — Xweather forecasts by location and date.
@@ -83,7 +83,7 @@ Do not commit credentials.
 
 ### Local data
 
-Notes and agent chat memories are stored in one embedded SQLite database:
+Todo tasks, notes, and agent chat memories share one embedded SQLite database:
 
 - Default path: `data/notes.db` (created on first run, gitignored).
 - Override with `SQLITE_DB_PATH`; the existing `NOTES_DB_PATH` is a fallback.

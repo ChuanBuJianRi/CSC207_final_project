@@ -14,13 +14,13 @@ embeddings for every read/write.
 **Proposed** describes an integration contract for upcoming work; those methods,
 classes, and guarantees must be implemented before callers can rely on them.
 Notes, To-do, Calendar, and Weather have implemented interfaces. Calendar has no
-concrete storage adapter yet; To-do storage is currently in memory. Weather uses
+concrete storage adapter yet; To-do uses shared SQLite storage. Weather uses
 a live external provider.
 
 ## 1. Architecture and shared responsibilities
 
 The following combines the implemented Notes, To-do, Agent, and Weather paths
-with planned Calendar persistence. To-do currently uses in-memory storage.
+with planned Calendar persistence. To-do uses shared SQLite storage.
 
 ```text
 Views -> Controllers -> Use cases -> Use-case-owned data-access interfaces
@@ -56,7 +56,7 @@ all operations for every module.
 | Module | Use-case boundary | Needed capabilities | Current status |
 | --- | --- | --- | --- |
 | Notes | `use_case.notes.NoteDataAccessInterface` | Create/update/delete/read/search notes and list tags | Implemented by `SqliteNoteDAO`, including transactional tag persistence. |
-| To-do | `use_case.todo.TaskDataAccessInterface` | Add/list tasks and mark tasks complete | Implemented by `InMemoryTaskDAO`; no durable SQLite task storage yet. |
+| To-do | `use_case.todo.TaskDataAccessInterface` | Add/list tasks and mark tasks complete | Implemented by `SqliteTaskDAO`; tasks and completion state persist across restarts. |
 | Calendar | `use_case.calendar.EventDataAccessInterface` | Save/list/delete events | Interface, entity, and use cases implemented; `MySqlEventDAO` and Calendar UI remain placeholders. |
 | Agent memory | `use_case.agent.AgentDataAccessInterface` | Save memory text and retrieve relevant memories | Implemented; currently wired to `SqliteVectorDataAccess`. |
 | Semantic indexing/retrieval | Proposed shared search boundary | Index selected domain text; retrieve references to relevant records | Current implementation operates on `Memory` only. A domain-neutral boundary and synchronization are pending. |
@@ -80,8 +80,8 @@ a mutable global JDBC connection.
 | Shared connection factory | Centralize connection settings as additional adapters are added. | `SqliteDatabase` provides the shared path, base schema, and connection factory. A cross-DAO transaction manager is not implemented. |
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
-| Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
-| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and writes `user_version=1`; no general versioned migration framework exists. |
+| Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
+| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and writes `user_version=2`; no general versioned migration framework exists. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
 | UI responsiveness | Run database, model, and network work off the Swing event thread. | The Agent panels use background workers. Additional callers must preserve this boundary. |
@@ -126,7 +126,7 @@ Notes use cases and Agent note tools share this boundary. Storing a note does
 not currently index its body into the semantic memory table. See [Notes](notes.md)
 for the UI and use-case contracts.
 
-### Tasks — implemented boundary, in-memory backend
+### Tasks — implemented with SQLite persistence
 
 ```java
 // use_case.todo.TaskDataAccessInterface
@@ -136,17 +136,17 @@ Optional<Task> markCompleted(String taskId);
 ```
 
 `Task` contains `id`, `title`, and `completed`. The current implementation is
-`InMemoryTaskDAO`:
+`SqliteTaskDAO(SqliteDatabase database)`:
 
 - `save` adds a new task and rejects duplicate ids.
 - `findAll` returns a snapshot in creation order.
 - `markCompleted` returns the updated task, or empty for an unknown id. Repeating
   it returns the already completed task.
 
-`AppBuilder` injects it into add/list/complete use cases. Tasks do not survive
-application restart. A future SQLite task DAO should preserve this interface's
-semantics and add persistence tests; replacing it must not require views to
-learn SQL. Due dates, filters, and a public deletion operation are not defined
+`AppBuilder` initializes the shared schema and injects this DAO into the
+add/list/complete use cases. Tasks and completion state survive restart.
+`InMemoryTaskDAO` remains available for isolated tests. Storage failures throw
+`IllegalStateException`. Due dates, filters, and a public deletion operation are not defined
 by the current task boundary.
 
 ### Calendar events — implemented boundary, storage pending
@@ -371,9 +371,9 @@ It can initialize/read text storage without the embedding assets.
 ### Shared database factory and existing text memory adapter
 
 `SqliteDatabase(Path)` exposes `getPath()`, `connect()`, `initializeSchema()`,
-and `fromEnvironment()`. It creates the base note/tag/memory schema, enables
+and `fromEnvironment()`. It creates the base task/note/tag/memory schema, enables
 foreign keys and a 5-second busy timeout on its connections, and initializes
-WAL mode. Notes and both Agent panels are composed against this same file.
+WAL mode. Todo, Notes, and both Agent panels are composed against this same file.
 
 `SqliteMemoryDAO(SqliteDatabase)` is the existing text-only memory adapter. Its
 `save` upserts a memory. `findRelevant` performs literal case-insensitive substring
@@ -395,6 +395,7 @@ or part of the active local-search configuration.
 
 | Implemented table | Purpose |
 | --- | --- |
+| `task` | Creation order, stable id, title, and completion state. |
 | `note` | Note id, title, Markdown body, creation/update timestamps. |
 | `note_tag` | Case-insensitive note tags with cascading foreign key to `note`. |
 | `memory` | Original memory text: `id`, `content`, `source`. |
@@ -405,7 +406,7 @@ sqlite-vec also manages internal shadow tables. Do not write those directly.
 There is no declared foreign key between the current memory text/vector tables;
 the adapter maintains consistency through its transaction.
 
-Tasks, events, and weather have no implemented database schemas yet. Their
+Events and weather have no implemented database schemas yet. Their
 owners should agree on required queries and any new entity fields before defining tables.
 Keep domain fields in domain tables rather than encoding all business data in
 `memory.content`. Coordinate any schema change with other users of the shared
@@ -438,7 +439,7 @@ operations merely because the application uses a shared database.
 
 **Current composition:** `AppBuilder` creates one `SqliteDatabase`, a
 `SqliteNoteDAO`, and one shared `SqliteVectorDataAccess` for both Agent panels.
-It injects `InMemoryTaskDAO` into the To-do use cases and registers one shutdown
+It injects `SqliteTaskDAO(database)` into the To-do use cases and registers one shutdown
 hook for the shared embedding store. Weather uses `XweatherWeatherClient`;
 Calendar is not wired yet.
 
@@ -505,7 +506,7 @@ mvn -DlocalSearchTests=true -DlocalSearchDir=/absolute/path/local-search test
 
 Default tests require no downloaded model. The explicit integration flag runs
 real sqlite-vec and local multilingual model tests using temporary databases.
-Existing coverage includes Notes/tag persistence, To-do and Calendar use cases,
+Existing coverage includes Notes/tag persistence, task persistence and schema upgrades, To-do and Calendar use cases,
 Weather provider mapping and failure handling, streaming/tool flows, memory upsert/reopen, vector backfill, model mismatch, invalid vectors, and
 Chinese/English retrieval. It does not establish correctness for unimplemented
 domain adapters or future cross-DAO transactions.

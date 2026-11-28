@@ -8,7 +8,7 @@ This folder is the workspace for the CSC207H1F 20269 (All Sections) Software Des
 
 The course requires a **Java program with a Java Swing GUI**. A web app will not be approved. JavaFX is allowed only after the course team explicitly approves a request. The program must attempt to follow Clean Architecture and SOLID, use at least one external API, and persist data (through an API, a file, or a database). There must be at least two domain entities. Each team member must complete at least one full user story and lead at least one MVP use case, including most of that use case’s code.
 
-The product is now a Java Swing study app called **Desktop Assistant** with Weather, Agent, Todo and Notes tabs. Notes and agent memories persist in a local SQLite database (`data/notes.db`, override with `SQLITE_DB_PATH`, with `NOTES_DB_PATH` as a fallback); the agent uses native tool calling for notes and local sqlite-vec/multilingual-E5 memory retrieval. Team membership, course dates, and presentation details are still unconfirmed — do not invent them; record real decisions in the root README and `docs/TeamContract.md`.
+The product is now a Java Swing study app called **Desktop Assistant** with Weather, Agent, Todo and Notes tabs. Todo tasks, notes, and agent memories persist in a local SQLite database (`data/notes.db`, override with `SQLITE_DB_PATH`, with `NOTES_DB_PATH` as a fallback); the agent uses native tool calling for notes and local sqlite-vec/multilingual-E5 memory retrieval. Team membership, course dates, and presentation details are still unconfirmed — do not invent them; record real decisions in the root README and `docs/TeamContract.md`.
 
 ## Process
 
@@ -56,7 +56,7 @@ If a new main folder is added later, record its purpose in this document before 
   local SQLite memories with bilingual semantic retrieval, native tool calling, and Markdown/LaTeX rendering.
   API credentials can be entered in the GUI **Settings** dialog and are
   stored locally in `data/settings.properties` (gitignored).
-- **Todo**: in-memory add/list/complete flow.
+- **Todo**: add/list/complete flow with local SQLite persistence.
 - **Notes**: Markdown editor with live preview, tags, search, local SQLite
   persistence, and agent tools for list/read/create/update/delete.
 - **Weather**: live Xweather forecasts, wired through a provider boundary and Weather panel.

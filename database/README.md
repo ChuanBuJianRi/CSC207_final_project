@@ -1,6 +1,6 @@
 # Local database and semantic search
 
-The application uses one SQLite file for text memories and sqlite-vec vectors.
+The application uses one SQLite file for Todo tasks, notes, text memories, and sqlite-vec vectors.
 `AppBuilder` injects `SqliteVectorDataAccess` into `AgentInteractor`; the default
 embedding provider is `LocalE5Embedding`, running multilingual E5 on the CPU.
 See the [shared data-access guide](../docs/data-access.md) for module boundaries,
@@ -48,7 +48,7 @@ the model download. The existing chat-model API still needs its own configuratio
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `SQLITE_DB_PATH` | `NOTES_DB_PATH` or `data/notes.db` | Preferred path for the shared Notes/memory SQLite file. |
+| `SQLITE_DB_PATH` | `NOTES_DB_PATH` or `data/notes.db` | Preferred path for the shared Todo/Notes/memory SQLite file. |
 | `NOTES_DB_PATH` | `data/notes.db` | Backward-compatible fallback when `SQLITE_DB_PATH` is blank. |
 | `LOCAL_SEARCH_DIR` | `database/local-search` | Directory containing the model, tokenizer, and extension. |
 
@@ -73,8 +73,8 @@ files. No database password or embedding API key is required.
 ## Shared schema and connection settings
 
 `SqliteDatabase` provides the shared path and connection factory. Its base schema
-contains Notes, tags, and memories; it enables foreign keys, a 5-second busy
-timeout, WAL mode, and records base schema version 1. The semantic adapter adds
+contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
+timeout, WAL mode, and records base schema version 2. The semantic adapter adds
 its derived vector/configuration tables lazily. Its own connections also enable
 foreign keys and the same busy timeout.
 
@@ -88,6 +88,10 @@ CREATE TABLE note_tag (
     tag TEXT COLLATE NOCASE NOT NULL,
     PRIMARY KEY (note_id, tag)
 );
+CREATE TABLE task (
+    creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1))
+);
 CREATE INDEX idx_note_updated ON note(updated_at DESC);
 CREATE INDEX idx_note_tag_tag ON note_tag(tag);
 ```
@@ -96,7 +100,10 @@ Note timestamps are ISO-8601 UTC. Note deletion cascades to tags; tags are
 case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
 without requiring model assets. Semantic indexing of note bodies is not automatic:
 Notes tools operate on the authoritative note records, while the memory index
-stores chat memories. Todo currently uses `InMemoryTaskDAO`.
+stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
+adds the task table for older databases and sets `user_version=2`, preserving
+existing notes and memories. Tasks retain creation order and completion state
+after restart.
 
 ## Memory tables
 
@@ -161,7 +168,7 @@ automatically. Rebuild after external text edits as well.
 - Cross-language tests retrieve English exam notes using Chinese questions and
   Chinese dinner/weather notes using English questions. Food-shopping queries can
   rank dinner above groceries, so the test also checks recall within the top 3.
-- Notes has a working SQLite DAO and Todo has an in-memory DAO. Calendar has use-case interfaces but no concrete storage adapter.
+- Notes and Todo have working SQLite DAOs. Calendar has use-case interfaces but no concrete storage adapter.
   Weather uses a live Xweather client without a database cache. Legacy `MySql*DAO` classes are unused placeholders.
 
 ## Tests
