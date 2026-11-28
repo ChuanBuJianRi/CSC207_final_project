@@ -27,7 +27,7 @@ public class CalendarController {
         createEvent.execute(new CreateEventInputData(title, time));
     }
 
-    public void deleteEvent(String taskId) {
-        deleteEvent.execute(new DeleteEventInputData(taskId));
+    public void deleteEvent(String eventId) {
+        deleteEvent.execute(new DeleteEventInputData(eventId));
     }
 }
