@@ -206,14 +206,15 @@ No confirmation is required for this read-only query.
 
 ## Configuration
 
-The weather client reads these environment variables:
+In the project root, set the combined Xweather credential in the local `.env` file:
 
-- XWEATHER_CLIENT_ID
-- XWEATHER_CLIENT_SECRET
+```dotenv
+xweatherapi=<client_id>_<client_secret>
+```
 
-The Client reads System.getenv() and does not automatically load
-.env files. The VS Code launch configuration can load a local
-.env file into the application's environment.
+Start the app with the project root as the working directory. If both
+`XWEATHER_CLIENT_ID` and `XWEATHER_CLIENT_SECRET` are set in the process
+environment, the app uses that pair first.
 
 Credentials are application configuration, not tool arguments.
 They must not be included in prompts, tool definitions, responses,
