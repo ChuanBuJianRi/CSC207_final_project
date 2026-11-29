@@ -3,6 +3,8 @@ package data_access;
 import entity.Memory;
 import entity.Note;
 import entity.Task;
+import entity.TaskDate;
+import entity.TaskDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,6 +77,48 @@ class SqliteTaskDAOTest {
     }
 
     @Test
+    void upgradesVersionTwoTasksAndPersistsPlansAndActualTimesAfterReopening() throws Exception {
+        Path file = tempDir.resolve("notes.db");
+        SqliteDatabase database = new SqliteDatabase(file);
+        try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,"
+                    + " title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1)))");
+            statement.execute("INSERT INTO task (id, title, completed) VALUES ('existing', 'Legacy task', 1)");
+            statement.execute("PRAGMA user_version = 2");
+        }
+        database.initializeSchema();
+        SqliteTaskDAO tasks = new SqliteTaskDAO(database);
+        Task old = tasks.findAll().get(0);
+        assertTrue(old.isCompleted());
+        assertEquals(TaskDetails.Priority.NORMAL, old.getDetails().getPriority());
+        assertNull(old.getCompletedAt());
+        assertNull(tasks.markCompleted("existing").orElseThrow().getCompletedAt());
+
+        tasks.save(new Task("planned", "Write the report", false));
+        TaskDetails details = new TaskDetails(TaskDate.parse("2026-12-01 10:00"), null,
+                TaskDate.parse("2026-12-04"), 90, TaskDetails.Priority.HIGH, "CSC207, Report", "Draft first");
+        tasks.updateDetails("planned", details.withEstimatedEnd());
+        Instant start = tasks.markStarted("planned").orElseThrow().getStartedAt();
+        assertEquals(start, tasks.markStarted("planned").orElseThrow().getStartedAt());
+        Task completed = tasks.markCompleted("planned").orElseThrow();
+        tasks.rename("planned", "Submit the report");
+
+        SqliteDatabase reopened = new SqliteDatabase(file);
+        reopened.initializeSchema();
+        Task loaded = new SqliteTaskDAO(reopened).findAll().get(1);
+        assertEquals("Submit the report", loaded.getTitle());
+        assertEquals("2026-12-01T11:30", loaded.getDetails().getPlannedEnd().toString());
+        assertEquals("2026-12-04", loaded.getDetails().getDeadline().toString());
+        assertEquals(90, loaded.getDetails().getEstimateMinutes());
+        assertEquals(TaskDetails.Priority.HIGH, loaded.getDetails().getPriority());
+        assertTrue(loaded.getDetails().hasTag("csc207"));
+        assertEquals("Draft first", loaded.getDetails().getNotes());
+        assertEquals(start, loaded.getStartedAt());
+        assertEquals(completed.getCompletedAt(), loaded.getCompletedAt());
+        assertFalse(loaded.getCompletedAt().isBefore(start));
+    }
+
+    @Test
     void upgradesVersionOneDatabaseAndPreservesNotesTagsAndMemories() throws Exception {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
         try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
@@ -96,7 +141,7 @@ class SqliteTaskDAOTest {
              Statement statement = connection.createStatement();
              ResultSet version = statement.executeQuery("PRAGMA user_version")) {
             assertTrue(version.next());
-            assertEquals(2, version.getInt(1));
+            assertEquals(3, version.getInt(1));
         }
 
         Note loaded = notes.findById("n").orElseThrow();

@@ -21,6 +21,7 @@ import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.delete_task.DeleteTaskInteractor;
 import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
+import use_case.todo.plan_task.PlanTaskInteractor;
 import view.TodoPanel;
 
 import javax.swing.JList;
@@ -144,7 +145,8 @@ class TodoAgentToolsTest {
         TodoPresenter presenter = new TodoPresenter(viewModel);
         TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
                 new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
-                new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter));
+                new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter),
+                    new PlanTaskInteractor(store, presenter));
 
         FutureTask<TodoPanel> buildPanel = new FutureTask<>(() -> new TodoPanel(controller, viewModel));
         SwingUtilities.invokeAndWait(buildPanel);
@@ -182,14 +184,14 @@ class TodoAgentToolsTest {
     }
 
     private Task displayedTask(TodoPanel panel) {
-        JScrollPane scroll = (JScrollPane) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        JScrollPane scroll = (JScrollPane) ((BorderLayout) ((JPanel) panel.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.CENTER);
         JList<?> tasks = (JList<?>) scroll.getViewport().getView();
         assertEquals(1, tasks.getModel().getSize());
         return (Task) tasks.getModel().getElementAt(0);
     }
 
     private JTextField titleField(TodoPanel panel) {
-        JPanel input = (JPanel) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        JPanel input = (JPanel) ((BorderLayout) ((JPanel) panel.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.NORTH);
         return (JTextField) ((BorderLayout) input.getLayout()).getLayoutComponent(BorderLayout.CENTER);
     }
 }

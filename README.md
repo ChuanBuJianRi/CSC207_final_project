@@ -22,8 +22,10 @@ A Java 11 Swing study app with four tabs:
   clickable links — with LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
   `\[...\]`). The agent can list, read, create, update and delete the user's
   notes and add, list, edit, complete, or delete Todo tasks through native tool calling.
-- **Todo** — add, edit, complete, and delete tasks saved locally in SQLite.
-  Search by title and filter by status. Deletion asks for confirmation.
+- **Todo** — plan, start, complete, and organize tasks saved locally in SQLite.
+  Open a task's Details page for planned dates, actual times, priority, tags, and notes.
+  Browse Today, Upcoming, Overdue, or Completed, and refine the list with
+  search, filters, and sorting. Deletion asks for confirmation.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
 - **Weather** — Xweather forecasts by location and date.

@@ -81,7 +81,7 @@ a mutable global JDBC connection.
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
 | Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
-| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and writes `user_version=2`; no general versioned migration framework exists. |
+| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and adds missing task planning columns and upgrades older databases to `user_version=3`. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
 | UI responsiveness | Run database, model, and network work off the Swing event thread. | The Agent panels use background workers. Additional callers must preserve this boundary. |
@@ -135,9 +135,12 @@ List<Task> findAll();
 Optional<Task> markCompleted(String taskId);
 Optional<Task> rename(String taskId, String title);
 boolean delete(String taskId);
+Optional<Task> markStarted(String taskId);
+Optional<Task> updateDetails(String taskId, TaskDetails details);
 ```
 
-`Task` contains `id`, `title`, and `completed`. The current implementation is
+`Task` contains `id`, `title`, and completion status, plus planning details and
+optional actual start and completion timestamps. The current implementation is
 `SqliteTaskDAO(SqliteDatabase database)`:
 
 - `save` adds a new task and rejects duplicate ids.
@@ -146,9 +149,11 @@ boolean delete(String taskId);
   it returns the already completed task.
 - `rename` changes the title and preserves the task's ID, completion state, and order.
 - `delete` returns false if the task no longer exists.
+- `markStarted` records the first actual start on a pending task.
+- `updateDetails` updates the dates, estimate, priority, tags, and notes while preserving progress.
 
 `AppBuilder` initializes the shared schema and injects this DAO into the
-add/list/complete/edit/delete use cases. Tasks and completion state survive restart.
+add/list/complete/edit/delete and planning use cases. Tasks and completion state survive restart.
 `InMemoryTaskDAO` remains available for isolated tests. Storage failures throw
 `IllegalStateException`. Due dates and storage-level filters are not defined
 by the current task boundary.

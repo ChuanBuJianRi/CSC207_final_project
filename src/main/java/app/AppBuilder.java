@@ -42,6 +42,7 @@ import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.delete_task.DeleteTaskInteractor;
 import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
+import use_case.todo.plan_task.PlanTaskInteractor;
 import use_case.weather.GetWeatherInputBoundary;
 import use_case.weather.GetWeatherInteractor;
 import view.AgentPanel;
@@ -155,7 +156,8 @@ public class AppBuilder {
         ListTasksInteractor listTasks = new ListTasksInteractor(taskDataAccess, presenter);
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
         return new TodoController(addTask, listTasks, completeTask,
-                new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter));
+                new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter),
+                new PlanTaskInteractor(taskDataAccess, presenter));
     }
 
     private static final class NotesModule {

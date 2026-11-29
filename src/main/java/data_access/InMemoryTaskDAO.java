@@ -1,8 +1,10 @@
 package data_access;
 
 import entity.Task;
+import entity.TaskDetails;
 import use_case.todo.TaskDataAccessInterface;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +34,8 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface {
             if (current.isCompleted()) {
                 return current;
             }
-            return new Task(id, current.getTitle(), true);
+            return new Task(id, current.getTitle(), true, current.getDetails(),
+                    current.getStartedAt(), Instant.now());
         });
         return Optional.ofNullable(task);
     }
@@ -40,7 +43,27 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface {
     @Override
     public synchronized Optional<Task> rename(String taskId, String title) {
         Task task = tasks.computeIfPresent(taskId,
-                (id, current) -> new Task(id, title, current.isCompleted()));
+                (id, current) -> new Task(id, title, current.isCompleted(), current.getDetails(),
+                        current.getStartedAt(), current.getCompletedAt()));
+        return Optional.ofNullable(task);
+    }
+
+    @Override
+    public synchronized Optional<Task> markStarted(String taskId) {
+        Task task = tasks.computeIfPresent(taskId, (id, current) -> {
+            if (current.isCompleted() || current.getStartedAt() != null) {
+                return current;
+            }
+            return new Task(id, current.getTitle(), false, current.getDetails(), Instant.now(), null);
+        });
+        return Optional.ofNullable(task);
+    }
+
+    @Override
+    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details) {
+        Task task = tasks.computeIfPresent(taskId, (id, current) ->
+                new Task(id, current.getTitle(), current.isCompleted(), details,
+                        current.getStartedAt(), current.getCompletedAt()));
         return Optional.ofNullable(task);
     }
 

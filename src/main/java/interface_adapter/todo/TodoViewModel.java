@@ -11,6 +11,7 @@ public final class TodoViewModel {
     public static final String TASKS_LOADED = "tasksLoaded";
     public static final String TASK_ADDED = "taskAdded";
     public static final String TASK_CHANGED = "taskChanged";
+    public static final String TASK_PLANNED = "taskPlanned";
     public static final String ERROR = "error";
 
     private final PropertyChangeSupport changes = new PropertyChangeSupport(this);
@@ -36,8 +37,17 @@ public final class TodoViewModel {
     }
 
     void updateTask(Task updatedTask, String message) {
-        tasks.replaceAll(task -> task.getId().equals(updatedTask.getId()) ? updatedTask : task);
+        replaceTask(updatedTask);
         changes.firePropertyChange(TASK_CHANGED, null, message);
+    }
+
+    void planSaved(Task task) {
+        replaceTask(task);
+        changes.firePropertyChange(TASK_PLANNED, null, task);
+    }
+
+    private void replaceTask(Task replacement) {
+        tasks.replaceAll(task -> task.getId().equals(replacement.getId()) ? replacement : task);
     }
 
     void removeTask(String taskId) {
