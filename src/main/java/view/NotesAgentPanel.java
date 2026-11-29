@@ -132,13 +132,18 @@ public final class NotesAgentPanel extends JPanel {
     public void setContext(Note note, boolean dirty) {
         String previousId = currentNote == null ? null : currentNote.getId();
         String newId = note == null ? null : note.getId();
-        if (!Objects.equals(previousId, newId)) {
+        if (!Objects.equals(previousId, newId) && !busy) {
             transcript.clear();
+            agentController.clearConversation();
             pendingQuotes.clear();
         }
         this.currentNote = note;
         this.dirty = dirty;
         updateControls();
+    }
+
+    public void setTaskCreatedListener(java.util.function.BiConsumer<String, java.time.LocalDateTime> listener) {
+        transcript.setTaskCreatedListener(listener);
     }
 
     /**
@@ -252,10 +257,11 @@ public final class NotesAgentPanel extends JPanel {
         updateControls();
         setStatus("Thinking...", false);
         notifyActivity(true);
+        use_case.agent.AgentCreationReview review = transcript.newCreationReview();
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                agentController.execute(fullPrompt, model, effort);
+                agentController.execute(fullPrompt, model, effort, review);
                 return null;
             }
 

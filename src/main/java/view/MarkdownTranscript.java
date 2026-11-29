@@ -23,6 +23,19 @@ public final class MarkdownTranscript extends JPanel {
     private final Timer renderTimer;
     private final List<Entry> entries = new ArrayList<>();
     private Entry streamingEntry;
+    private AgentDraftCard draft;
+    private ChatCreationReview creationReview;
+    private java.util.function.BiConsumer<String, java.time.LocalDateTime> taskCreatedListener;
+
+    public void setTaskCreatedListener(java.util.function.BiConsumer<String, java.time.LocalDateTime> listener) {
+        taskCreatedListener = listener;
+    }
+
+    boolean applyTaskCreation(String id, java.time.LocalDateTime due) {
+        if (taskCreatedListener == null) return false;
+        taskCreatedListener.accept(id, due);
+        return true;
+    }
 
     public MarkdownTranscript() {
         super(new BorderLayout());
@@ -34,6 +47,11 @@ public final class MarkdownTranscript extends JPanel {
         MarkdownRenderer.installLinkHandler(pane);
         scroll = new JScrollPane(pane);
         add(scroll, BorderLayout.CENTER);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                cancelCreationReview();
+            }
+        });
         renderTimer = new Timer(80, event -> renderNow());
         renderTimer.setRepeats(false);
         renderNow();
@@ -103,10 +121,46 @@ public final class MarkdownTranscript extends JPanel {
     }
 
     public void clear() {
+        cancelCreationReview();
+        if (draft != null) { remove(draft); draft = null; }
         renderTimer.stop();
         entries.clear();
         streamingEntry = null;
         renderNow();
+        revalidate();
+        repaint();
+    }
+
+    public use_case.agent.AgentCreationReview newCreationReview() {
+        cancelCreationReview();
+        creationReview = new ChatCreationReview(this);
+        return creationReview;
+    }
+
+    private void cancelCreationReview() {
+        if (creationReview != null) creationReview.cancel();
+    }
+
+    void showDraft(AgentDraftCard card) {
+        if (draft != null) {
+            addEntry("Draft", draft.status.getText() + " " + draft.titleField.getText(), false, false);
+            remove(draft);
+        }
+        draft = card;
+        add(card, BorderLayout.SOUTH);
+        renderNow();
+        revalidate();
+        repaint();
+    }
+
+    @Override public void doLayout() {
+        if (draft != null) {
+            draft.setPreferredSize(null);
+            java.awt.Dimension natural = draft.getPreferredSize();
+            draft.setPreferredSize(new java.awt.Dimension(natural.width,
+                    Math.min(natural.height, Math.max(160, getHeight() * 3 / 4))));
+        }
+        super.doLayout();
     }
 
     /**

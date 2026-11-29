@@ -25,6 +25,7 @@ public class AgentPanel extends JPanel {
     private final JTextField input;
     private final MarkdownTranscript transcript;
     private final JButton sendButton;
+    private final JButton clearButton = new JButton("Clear conversation");
 
     public AgentPanel(AgentController agentController, AgentViewModel agentViewModel) {
         this(agentController, agentViewModel, null);
@@ -48,10 +49,18 @@ public class AgentPanel extends JPanel {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controls.add(modelBox);
         controls.add(effortSlider);
-        controls.add(input);
-        controls.add(sendButton);
+        clearButton.addActionListener(event -> {
+            transcript.clear();
+            agentController.clearConversation();
+        }); controls.add(clearButton);
+        controls.setOpaque(false);
+        input.putClientProperty("JTextField.placeholderText", "Ask about your notes, or plan your next step…");
+        JPanel compose = WorkspaceTheme.transparent(new BorderLayout(10, 0));
+        compose.add(input, BorderLayout.CENTER); compose.add(sendButton, BorderLayout.EAST);
+        WorkspaceTheme.primary(sendButton);
         add(controls, BorderLayout.NORTH);
         add(transcript, BorderLayout.CENTER);
+        add(compose, BorderLayout.SOUTH);
 
         sendButton.addActionListener(event -> send());
         input.addActionListener(event -> send());
@@ -68,6 +77,7 @@ public class AgentPanel extends JPanel {
     }
 
     private void send() {
+        if (!sendButton.isEnabled()) return;
         String userMessage = input.getText();
         if (userMessage == null || userMessage.isBlank()) {
             transcript.addErrorMessage("Enter a message.");
@@ -79,10 +89,12 @@ public class AgentPanel extends JPanel {
         transcript.beginAssistantMessage();
         input.setText("");
         sendButton.setEnabled(false);
+        clearButton.setEnabled(false);
+        use_case.agent.AgentCreationReview review = transcript.newCreationReview();
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                agentController.execute(userMessage, model, effort);
+                agentController.execute(userMessage, model, effort, review);
                 return null;
             }
 
@@ -95,8 +107,13 @@ public class AgentPanel extends JPanel {
                     transcript.finishAssistantMessage(null, exception.getMessage());
                 }
                 sendButton.setEnabled(true);
+                clearButton.setEnabled(true);
             }
         }.execute();
+    }
+
+    public void setTaskCreatedListener(java.util.function.BiConsumer<String, java.time.LocalDateTime> listener) {
+        transcript.setTaskCreatedListener(listener);
     }
 
     private void showResult() {

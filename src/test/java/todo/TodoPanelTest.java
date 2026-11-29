@@ -1,11 +1,15 @@
 package todo;
 
 import data_access.InMemoryTaskDAO;
+import data_access.SqliteDatabase;
+import data_access.SqliteTaskDAO;
 import entity.Task;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.delete_task.DeleteTaskInteractor;
@@ -23,6 +27,8 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.nio.file.Path;
 import java.util.concurrent.FutureTask;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +36,44 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TodoPanelTest {
+    @Test
+    void reopeningWorkspaceLoadsSavedTasksOnTheInitialPage(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("notes.db");
+        SqliteDatabase database = new SqliteDatabase(file);
+        database.initializeSchema();
+        SwingUtilities.invokeAndWait(() -> {
+            TodoPanel original = createPanel(new SqliteTaskDAO(database));
+            JPanel input = (JPanel) ((BorderLayout) original.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+            BorderLayout inputLayout = (BorderLayout) input.getLayout();
+            JTextField title = (JTextField) inputLayout.getLayoutComponent(BorderLayout.CENTER);
+            JButton add = (JButton) inputLayout.getLayoutComponent(BorderLayout.EAST);
+            title.setText("Review CSC236");
+            add.doClick(0);
+            title.setText("Submit assignment");
+            add.doClick(0);
+            JList<?> list = taskList(original);
+            list.setSelectedIndex(1);
+            JPanel actions = (JPanel) ((BorderLayout) original.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            ((JButton) ((BorderLayout) actions.getLayout()).getLayoutComponent(BorderLayout.EAST)).doClick(0);
+        });
+
+        // A fresh DAO, controller and view reproduce a restart with My day as the first card.
+        SwingUtilities.invokeAndWait(() -> {
+            TodoPanel reopened = createPanel(new SqliteTaskDAO(new SqliteDatabase(file)));
+            JPanel pages = new JPanel(new CardLayout());
+            pages.add(reopened, "Todo");
+            pages.add(new JPanel(), "Notes");
+            JList<?> list = taskList(reopened);
+            assertEquals(2, list.getModel().getSize());
+            Task newest = (Task) list.getModel().getElementAt(0);
+            Task older = (Task) list.getModel().getElementAt(1);
+            assertEquals("Submit assignment", newest.getTitle());
+            assertFalse(newest.isCompleted());
+            assertEquals("Review CSC236", older.getTitle());
+            assertTrue(older.isCompleted());
+        });
+    }
+
     @Test
     void addButtonShowsValidationAndRefreshesTheListAfterSaving() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -57,6 +101,16 @@ class TodoPanelTest {
             assertEquals(dataAccess.findAll().get(0), displayed);
             assertEquals("", title.getText());
             assertEquals("Task added.", feedback.getText());
+            @SuppressWarnings("unchecked")
+            JList<Task> typedList = (JList<Task>) tasks;
+            java.awt.Component row = typedList.getCellRenderer().getListCellRendererComponent(
+                    typedList, displayed, 0, false, false);
+            assertTrue(row.getAccessibleContext().getAccessibleName()
+                    .contains("Created · " + java.time.LocalDate.now()));
+            title.setText("Newest task");
+            add.doClick(0);
+            assertEquals("Newest task", ((Task) tasks.getModel().getElementAt(0)).getTitle());
+            assertEquals(displayed.getId(), ((Task) tasks.getModel().getElementAt(1)).getId());
         });
     }
 
@@ -91,8 +145,8 @@ class TodoPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             JList<?> tasks = taskList(tabs);
             assertEquals(2, tasks.getModel().getSize());
-            assertEquals(completed, tasks.getModel().getElementAt(0));
-            assertEquals(pending, tasks.getModel().getElementAt(1));
+            assertEquals(pending, tasks.getModel().getElementAt(0));
+            assertEquals(completed, tasks.getModel().getElementAt(1));
         });
     }
 
@@ -138,7 +192,7 @@ class TodoPanelTest {
             JList<?> tasks = taskList(tabs);
             assertEquals(2, tasks.getModel().getSize());
             Task loaded = (Task) tasks.getModel().getElementAt(1);
-            assertEquals("2", loaded.getId());
+            assertEquals("1", loaded.getId());
             assertTrue(loaded.isCompleted());
         });
     }
@@ -193,7 +247,33 @@ class TodoPanelTest {
         });
     }
 
-    private TodoPanel createPanel(InMemoryTaskDAO dataAccess) {
+    @Test
+    void checkboxClickCompletesOnlyTheHitRowAndBlankSpaceDoesNothing() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            InMemoryTaskDAO store = new InMemoryTaskDAO();
+            TodoViewModel model = new TodoViewModel();
+            TodoPresenter presenter = new TodoPresenter(model);
+            TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
+                    new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
+                    new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter));
+            TodoPanel panel = new TodoPanel(controller, model);
+            controller.addTask("First"); controller.addTask("Second");
+            JScrollPane scroll = (JScrollPane) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            JList<?> list = (JList<?>) scroll.getViewport().getView();
+            list.setSize(700, 300);
+            list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0, 0, 12, 90, 1, false));
+            assertTrue(store.findAll().get(0).isCompleted());
+            assertFalse(store.findAll().get(1).isCompleted());
+            list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0, 0, 12, 250, 1, false));
+            assertFalse(store.findAll().get(1).isCompleted());
+            controller.loadTasks();
+            assertTrue(((Task) list.getModel().getElementAt(1)).isCompleted());
+        });
+    }
+
+    private TodoPanel createPanel(TaskDataAccessInterface dataAccess) {
         TodoViewModel viewModel = new TodoViewModel();
         TodoPresenter presenter = new TodoPresenter(viewModel);
         TodoController controller = new TodoController(new AddTaskInteractor(dataAccess, presenter),
@@ -203,7 +283,10 @@ class TodoPanelTest {
     }
 
     private JList<?> taskList(JTabbedPane tabs) {
-        TodoPanel panel = (TodoPanel) tabs.getSelectedComponent();
+        return taskList((TodoPanel) tabs.getSelectedComponent());
+    }
+
+    private JList<?> taskList(TodoPanel panel) {
         BorderLayout layout = (BorderLayout) panel.getLayout();
         JScrollPane scroll = (JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER);
         return (JList<?>) scroll.getViewport().getView();
