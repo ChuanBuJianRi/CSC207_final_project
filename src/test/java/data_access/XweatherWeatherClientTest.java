@@ -98,6 +98,7 @@ public class XweatherWeatherClientTest {
             assertEquals(TODAY.plusDays(index), forecast.get(index).getDate());
             assertEquals(5.4 + index, forecast.get(index).getTemperature(), 0.001);
             assertEquals("Partly Cloudy", forecast.get(index).getCondition());
+            assertEquals(WeatherReport.ConditionCode.UNKNOWN, forecast.get(index).getConditionCode());
         }
     }
 
@@ -107,6 +108,24 @@ public class XweatherWeatherClientTest {
 
         assertEquals("/forecasts/Paris,France", requestUri.get().getPath());
         assertEquals(1, requestCount.get());
+    }
+
+    @Test
+    void queriesInternationalProfileLocationsUsingCityAndCountry() {
+        client.getForecast("Paris", "IDF", "FR");
+        assertEquals("/forecasts/Paris,FR", requestUri.get().getPath());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"::CL,CLEAR", "::BK,CLOUDY", "S:L:RW,RAIN", "L:H:SW,SNOW",
+            "C::T,STORM", "::NEW,UNKNOWN", "malformed,UNKNOWN"})
+    void mapsProviderCodesIndependentlyOfTheWeatherPhrase(String coded, String expected) {
+        JSONObject day = period(TODAY, 3.5).put("weatherPrimaryCoded", coded);
+        responseBody.set(response(new JSONArray().put(day)).toString());
+
+        WeatherReport report = client.getForecast("Toronto", "ON", "CA").get(0);
+        assertEquals(WeatherReport.ConditionCode.valueOf(expected), report.getConditionCode());
+        assertEquals("Partly Cloudy", report.getCondition());
     }
 
     @Test

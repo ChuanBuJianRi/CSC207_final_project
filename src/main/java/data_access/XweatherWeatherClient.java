@@ -1,6 +1,7 @@
 package data_access;
 
 import entity.WeatherReport;
+import entity.WeatherReport.ConditionCode;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,10 +24,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 public class XweatherWeatherClient implements WeatherDataAccessInterface {
     private static final String BASE_URL = "https://data.api.xweather.com/forecasts/";
+    private static final Set<String> COUNTRIES_WITH_REGIONS = Set.of(
+            "ca", "canada", "us", "usa", "united states", "united states of america", "cn", "china");
     private final String baseUrl;
     private final Clock clock;
     private final String clientId;
@@ -69,7 +73,9 @@ public class XweatherWeatherClient implements WeatherDataAccessInterface {
             throw new IllegalStateException("Weather service credentials are not configured.");
         }
 
-        String location = city + (province.isBlank() ? "" : "," + province) + "," + country;
+        boolean includeRegion = !province.isBlank()
+                && COUNTRIES_WITH_REGIONS.contains(country.toLowerCase(Locale.ROOT));
+        String location = city + (includeRegion ? "," + province : "") + "," + country;
         String url = baseUrl + encode(location)
                 + "?filter=day&limit=7"
                 + "&client_id=" + encode(clientId)
@@ -143,7 +149,8 @@ public class XweatherWeatherClient implements WeatherDataAccessInterface {
                 if (!Double.isFinite(temperature) || condition.isBlank()) {
                     throw new IllegalStateException("The forecast contains incomplete weather data.");
                 }
-                days.putIfAbsent(date, new WeatherReport(location, date, temperature, condition));
+                ConditionCode code = conditionCode(period.optString("weatherPrimaryCoded", ""));
+                days.putIfAbsent(date, new WeatherReport(location, date, temperature, condition, code));
             }
 
             if (days.isEmpty()) {
@@ -152,6 +159,27 @@ public class XweatherWeatherClient implements WeatherDataAccessInterface {
             return new ArrayList<>(days.values());
         } catch (JSONException | DateTimeException exception) {
             throw new IllegalStateException("The weather service returned incomplete or invalid data.");
+        }
+    }
+
+    private static ConditionCode conditionCode(String codedWeather) {
+        String[] parts = codedWeather.split(":", -1);
+        if (parts.length != 3) {
+            return ConditionCode.UNKNOWN;
+        }
+        switch (parts[2]) {
+            case "CL": case "FW":
+                return ConditionCode.CLEAR;
+            case "SC": case "BK": case "OV":
+                return ConditionCode.CLOUDY;
+            case "R": case "RW": case "L": case "ZR": case "ZL":
+                return ConditionCode.RAIN;
+            case "S": case "SW": case "BS": case "RS": case "SI": case "WM": case "IP":
+                return ConditionCode.SNOW;
+            case "T": case "TO": case "FC": case "WP":
+                return ConditionCode.STORM;
+            default:
+                return ConditionCode.UNKNOWN;
         }
     }
 

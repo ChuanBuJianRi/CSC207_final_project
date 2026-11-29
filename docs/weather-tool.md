@@ -25,7 +25,8 @@ Input rules:
 - No date parameter is required.
 
 Province/state location formats are supported for Canada, the
-United States, and China. For other countries, leave province empty.
+United States, and China. For other countries the Xweather client sends city and
+country, even when the profile also supplies a region.
 
 Examples:
 
@@ -112,6 +113,7 @@ Each `GetWeatherOutputData.Day` contains:
 | date | LocalDate | Forecast date in the location's local timezone |
 | temperature | double | Average temperature for the daily forecast period, in Celsius |
 | condition | String | Weather description |
+| conditionCode | WeatherReport.ConditionCode | CLEAR, CLOUDY, RAIN, SNOW, STORM or UNKNOWN |
 
 Accessors:
 
@@ -189,7 +191,14 @@ The Agent dispatcher uses GetWeatherInputBoundary as its entry point.
 
 WeatherPresenter implements GetWeatherOutputBoundary.
 
-On success, it formats the forecast and updates WeatherViewModel.
+On success, it publishes the table rows and a typed `WeatherSummary` for the first
+available day. The summary carries the resolved location, numeric Celsius value,
+condition code and text, local forecast date, fetch time as an instant, and
+`DAILY_AVERAGE_FORECAST` value kind. The client maps
+`periods[].weatherPrimaryCoded` to the condition code. Missing or unfamiliar
+codes produce the unknown icon while preserving the provider description.
+See the [Xweather forecast fields](https://www.xweather.com/docs/weather-api/endpoints/forecasts)
+and [weather codes](https://www.xweather.com/docs/weather-api/reference/weather-codes).
 
 On failure, it clears the previous forecast and stores the error
 message in WeatherViewModel.
