@@ -30,6 +30,7 @@ import interface_adapter.weather.WeatherPresenter;
 import interface_adapter.weather.WeatherViewModel;
 import use_case.agent.AgentDataAccessInterface;
 import use_case.agent.AgentInteractor;
+import use_case.agent.settings.AgentSettingsInteractor;
 import use_case.agent.AgentToolExecutor;
 import use_case.notes.create_note.CreateNoteInteractor;
 import use_case.notes.delete_note.DeleteNoteInteractor;
@@ -69,7 +70,7 @@ public class AppBuilder {
         if (!appSettings.getBaseUrl().isBlank()) {
             openaiClient.setBaseUrl(appSettings.getBaseUrl());
         }
-        SettingsController settingsController = new SettingsController(openaiClient, appSettings);
+        SettingsController settingsController = new SettingsController(new AgentSettingsInteractor(openaiClient, appSettings));
         String defaultModel = settingsController.getDefaultModel();
 
         TaskDataAccessInterface taskDataAccess = new SqliteTaskDAO(database);

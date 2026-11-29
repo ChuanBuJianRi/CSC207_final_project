@@ -8,7 +8,7 @@ This folder is the workspace for the CSC207H1F 20269 (All Sections) Software Des
 
 The course requires a **Java program with a Java Swing GUI**. A web app will not be approved. JavaFX is allowed only after the course team explicitly approves a request. The program must attempt to follow Clean Architecture and SOLID, use at least one external API, and persist data (through an API, a file, or a database). There must be at least two domain entities. Each team member must complete at least one full user story and lead at least one MVP use case, including most of that use case’s code.
 
-The product is now a Java Swing study app called **Desktop Assistant** with Weather, Agent, Todo and Notes tabs. Todo tasks, notes, and agent memories persist in a local SQLite database (`data/notes.db`, override with `SQLITE_DB_PATH`, with `NOTES_DB_PATH` as a fallback); the agent uses native tool calling for notes and local sqlite-vec/multilingual-E5 memory retrieval. Team membership, course dates, and presentation details are still unconfirmed — do not invent them; record real decisions in the root README and `docs/TeamContract.md`.
+The product is now a Java Swing study app called **Desktop Assistant** with My day and Notes navigation, a supporting Weather control, and an on-demand Agent window. Todo tasks, notes, and agent memories persist in a local SQLite database (`data/notes.db`, override with `SQLITE_DB_PATH`, with `NOTES_DB_PATH` as a fallback); the agent uses native tool calling for notes and local sqlite-vec/multilingual-E5 memory retrieval. Module ownership is confirmed in `README.md` and `docs/specification.md`. Full names, course dates, presentation details, and the team contract remain for the team to confirm; do not invent them.
 
 ## Process
 
@@ -41,7 +41,8 @@ The program lives at the repository root. Do not create a `code` folder.
 | Path | Purpose |
 | --- | --- |
 | `src` | Maven source and tests. Java packages are under `src/main/java` and `src/test/java`. |
-| `docs` | Notes for the program, including agent tool descriptions. |
+| `docs` | Product specification, architecture/diagrams, quality evidence, and module handoffs. |
+| `.github` | Pull request template and automated quality workflow. |
 | `database` | Local SQLite schema, reset/backup notes, local-search setup script, and ignored `local-search/` model/native assets. Keep `database/README.md` and `docs/data-access.md` aligned with the implemented adapters. |
 | `task_requirements` | Course PDFs, the README template, and the implementation plan. Do not put the program here. |
 | `pom.xml` | Maven build file. |
@@ -61,4 +62,4 @@ If a new main folder is added later, record its purpose in this document before 
   persistence, and agent tools for list/read/create/update/delete.
 - **Weather**: live Xweather forecasts, wired through a provider boundary and Weather panel.
 - **Calendar**: create/list/delete use cases and interfaces implemented; concrete storage and UI wiring remain pending.
-- Tests: `mvn test` (JDK 11+; no database server needed).
+- Quality: `mvn -Djava.awt.headless=true clean verify` checks style, dependency boundaries, and tests (JDK 11+; no database server needed). See `docs/quality.md`.

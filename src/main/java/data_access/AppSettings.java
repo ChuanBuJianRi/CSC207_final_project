@@ -1,5 +1,7 @@
 package data_access;
 
+import use_case.agent.settings.AgentSettingsDataAccess;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -14,7 +16,7 @@ import java.util.Properties;
  * The file lives under the gitignored data/ folder and is written with
  * owner-only permissions where the platform supports them.
  */
-public final class AppSettings {
+public final class AppSettings implements AgentSettingsDataAccess {
     public static final String DEFAULT_PATH = "data/settings.properties";
     public static final String API_KEY = "apiKey";
     public static final String BASE_URL = "baseUrl";

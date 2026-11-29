@@ -2,6 +2,7 @@ package interface_adapter.settings;
 
 import data_access.AppSettings;
 import data_access.OpenaiClient;
+import use_case.agent.settings.AgentSettingsInteractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,7 +18,7 @@ class SettingsControllerTest {
     void saveUpdatesTheClientAndPersistsTheSettings() {
         OpenaiClient client = new OpenaiClient("https://old.example/v1", "old-key");
         AppSettings settings = new AppSettings(tempDir.resolve("settings.properties"));
-        SettingsController controller = new SettingsController(client, settings);
+        SettingsController controller = new SettingsController(new AgentSettingsInteractor(client, settings));
 
         controller.save("new-key", "https://new.example/v1");
 
@@ -32,14 +33,14 @@ class SettingsControllerTest {
     void defaultModelFollowsTheConfiguredEndpoint() {
         AppSettings settings = new AppSettings(tempDir.resolve("settings.properties"));
 
-        assertEquals("deepseek-chat", new SettingsController(
-                new OpenaiClient("https://api.deepseek.com/v1", "key"), settings)
+        assertEquals("deepseek-chat", new SettingsController(new AgentSettingsInteractor(
+                new OpenaiClient("https://api.deepseek.com/v1", "key"), settings))
                 .getDefaultModel());
-        assertEquals("gemini-3.8-flash", new SettingsController(
-                new OpenaiClient("https://generativelanguage.googleapis.com", "key"), settings)
+        assertEquals("gemini-3.8-flash", new SettingsController(new AgentSettingsInteractor(
+                new OpenaiClient("https://generativelanguage.googleapis.com", "key"), settings))
                 .getDefaultModel());
-        assertEquals("gpt-6.1-sol", new SettingsController(
-                new OpenaiClient("https://api.openai.com/v1", "key"), settings)
+        assertEquals("gpt-6.1-sol", new SettingsController(new AgentSettingsInteractor(
+                new OpenaiClient("https://api.openai.com/v1", "key"), settings))
                 .getDefaultModel());
     }
 
@@ -47,7 +48,7 @@ class SettingsControllerTest {
     void blankBaseUrlKeepsTheCurrentClientBaseUrl() {
         OpenaiClient client = new OpenaiClient("https://old.example/v1", "old-key");
         AppSettings settings = new AppSettings(tempDir.resolve("settings.properties"));
-        SettingsController controller = new SettingsController(client, settings);
+        SettingsController controller = new SettingsController(new AgentSettingsInteractor(client, settings));
 
         controller.save("new-key", "");
 

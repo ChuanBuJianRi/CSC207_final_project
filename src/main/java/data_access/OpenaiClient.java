@@ -8,6 +8,7 @@ import use_case.agent.AgentToolCall;
 import use_case.agent.AgentToolDefinition;
 import use_case.agent.AgentToolResult;
 import use_case.agent.OpenAiGateway;
+import use_case.agent.settings.ModelConfiguration;
 import use_case.agent.OpenAiRequest;
 import use_case.agent.OpenAiResponse;
 import use_case.agent.OpenAiStreamListener;
@@ -29,7 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-public class OpenaiClient implements OpenAiGateway {
+public class OpenaiClient implements OpenAiGateway, ModelConfiguration {
     public static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
 
     private volatile String baseUrl;

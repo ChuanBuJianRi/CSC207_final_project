@@ -1,0 +1,41 @@
+name: Java quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Check style, architecture and tests
+        run: mvn --batch-mode --no-transfer-progress -Djava.awt.headless=true clean verify
+      - name: Generate readable style report
+        if: always()
+        run: mvn --batch-mode --no-transfer-progress checkstyle:checkstyle
+      - name: Retain quality reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-quality-reports
+          path: |
+            target/checkstyle-result.xml
+            target/reports/checkstyle.html
+            target/site/checkstyle.html
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
