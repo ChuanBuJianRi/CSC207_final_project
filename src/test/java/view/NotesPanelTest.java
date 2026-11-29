@@ -194,7 +194,11 @@ class NotesPanelTest {
     @Test
     void panelsCanBeClosedAndReopened() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.notesAgentPanel.isVisible());
+            panel.openAssistant();
             assertTrue(panel.notesAgentPanel.isVisible());
+            assertFalse(panel.previewTabs.isVisible());
+            panel.previewToggle.doClick(0);
             assertTrue(panel.previewTabs.isVisible());
 
             panel.notesAgentPanel.closeButton.doClick(0);

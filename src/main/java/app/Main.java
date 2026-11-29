@@ -6,6 +6,7 @@ import javax.swing.SwingUtilities;
 public class Main {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
+            view.WorkspaceTheme.install();
             try {
                 new AppBuilder().build().setVisible(true);
             } catch (RuntimeException exception) {

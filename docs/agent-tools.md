@@ -9,7 +9,7 @@ confirmed result is sent back to the model.
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
-| `add_task` | `title` (required nonblank string) | New task `id`, `title` and `completed` |
+| `add_task` | `title` (required nonblank string); Agent draft metadata: `dueAt` (optional local `yyyy-MM-ddTHH:mm`), `timingNote` (optional explanation) | New task `id`, `title` and `completed`; deadline is applied to the current UI session only |
 | `list_tasks` | No parameters | `{tasks: [...]}` with each task's `id`, `title` and `completed`, in creation order |
 | `complete_task` | `taskId` (required nonblank string) | Updated task `id`, `title` and `completed` |
 | `edit_task` | `taskId` and `title` (required nonblank strings) | Updated task `id`, `title` and `completed` |
@@ -21,6 +21,18 @@ event thread. If multiple tasks match a title, ask the user to choose the task
 before completing, editing, or deleting it. Cancelling the confirmation leaves
 the task in place.
 Missing arguments, unknown IDs and storage failures return a tool error.
+
+`AgentInteractor` uses `AgentTaskDraft` to extend the model-facing creation schema;
+the existing Todo tool still persists only its original fields. Both chat windows show
+an editable name and deadline before confirmation. Successful creation forwards the
+returned task ID and reviewed deadline to My day. Deadlines are not yet persisted or
+included in `list_tasks`, and this does not schedule a notification.
+
+Keep names concise (for example, `CSC 236 review`) and put scheduling phrases in the
+deadline metadata. Ask for an unknown exam/event date before calculating a relative
+deadline. Date-only deadlines use 23:59 local time, explained in the draft. Current
+conversation context and the machine's current date/time are supplied to resolve follow-up
+answers. See [the ownership and persistence handoff](optimization.md#agent-owner).
 
 ## Notes tools
 

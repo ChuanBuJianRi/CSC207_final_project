@@ -14,7 +14,21 @@ at the end of the term.
 
 ## Desktop Assistant
 
-A Java 11 Swing study app with four tabs:
+A Java 11 Swing desktop note-taking and task assistant with a blue-and-white FlatLaf workspace.
+Primary navigation contains **My day** and **Notes**. Weather lives in the top-right
+header, profile/settings are under the user icon, and the assistant opens from the
+bottom-right robot button.
+
+The frontend preview adds folder CRUD and drag-to-folder, local image insertion
+and management, due-date controls, completion moods, and a profile/location form
+with offline Country → Province / State → City dropdowns.
+Folders, profile values and task dates are **session-only** until their feature
+owners implement persistence. Existing note/task CRUD remains stored in SQLite.
+Images are saved as Markdown links to their original local files. See
+[optimization and backend handoff](docs/optimization.md) for workflows, limitations,
+proposed interfaces and owner acceptance criteria.
+
+Current modules:
 
 - **Agent** — chat with OpenAI-, Gemini-, Claude- or DeepSeek-backed models.
   Responses stream in and are rendered as GitHub-flavored Markdown — tables,
@@ -22,6 +36,11 @@ A Java 11 Swing study app with four tabs:
   clickable links — with LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
   `\[...\]`). The agent can list, read, create, update and delete the user's
   notes and add, list, edit, complete, or delete Todo tasks through native tool calling.
+  New task/note requests appear as editable chat drafts: change the fields, then choose
+  **Confirm & create** or **Discard**. Only confirmed drafts are saved.
+  Task drafts keep the name and deadline separate. The deadline is editable and
+  applied to My day for this session only; relative exam deadlines require a known
+  exam date. Date-only deadlines default to 23:59 local time, shown before confirmation.
 - **Todo** — add, edit, complete, and delete tasks saved locally in SQLite.
   Search by title and filter by status. Deletion asks for confirmation.
 - **Notes** — Markdown notes with tags, search, and a split source/live
@@ -30,22 +49,22 @@ A Java 11 Swing study app with four tabs:
 
 ### Notes
 
-Write Markdown in the top pane and see the rendered HTML in the
-Preview/Changes pane below. The preview renders GitHub-flavored Markdown
+Write Markdown in the editor. Use **Preview** to open the rendered HTML and
+Changes pane beside it; the editor starts with preview hidden. The preview renders GitHub-flavored Markdown
 (tables, task lists, strikethrough, inserted text, autolinks, footnotes,
 images, clickable links) and LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
 `\[...\]`). Use the tag field for comma-separated tags, the search field for
 title/body search, and the tag dropdown to filter. Notes are saved explicitly
 with the Save button; unsaved edits are protected when switching notes.
 
-The Notes tab also has an **Agent** pane:
+The Notes page also has an on-demand **Agent** window:
 
 - Quick actions: **Summarize**, **Rewrite**, **Generate tags**, **Continue**,
   **Explain**.
 - Free-form chat scoped to the open note; pick the model and effort in the
   pane. Replies stream in and are rendered as Markdown.
-- Select text in the Markdown editor or rendered preview, then click
-  **Quote to agent** to attach it to the next agent message.
+- Select text in the Markdown editor or rendered preview, then choose
+  **More → Quote selection to assistant** to attach it to the next agent message.
 - While the agent works, a pulsing **Agent is working on this note...** banner
   appears. The same banner shows for note-writing tool calls made from the
   Agent tab.
@@ -54,9 +73,8 @@ The Notes tab also has an **Agent** pane:
   **Preview** at any time to turn the diff view off.
 - Agent edits do not overwrite unsaved editor content; the tab shows a warning
   and keeps your text.
-- **Agent** and **Preview** toolbar toggles show/hide the agent and
-  preview/changes panels; the agent pane also has its own close (`×`) button.
-  Closing a panel gives the editor more room, and the toggle reopens it.
+- The bottom-right robot opens the assistant; its close (`×`) button hides it.
+  **Preview** shows/hides the preview and changes pane.
 
 ### Weather
 
@@ -94,7 +112,7 @@ Todo tasks, notes, and agent chat memories share one embedded SQLite database:
 
 ### Model configuration
 
-Use the **Settings** button in the top bar to enter the API key and base URL.
+Use **User settings → AI connection settings** in the top bar to enter the API key and base URL.
 Saved values go to `data/settings.properties` (gitignored, written with
 owner-only permissions) and take precedence over environment variables and
 `.env` on the next start. The dialog also has a “Show key” toggle.

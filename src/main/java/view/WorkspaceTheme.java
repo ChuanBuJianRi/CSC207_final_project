@@ -1,0 +1,69 @@
+package view;
+
+import com.formdev.flatlaf.FlatLightLaf;
+import javax.swing.*;
+import java.awt.*;
+
+/** Shared presentation tokens. No domain or persistence behavior. */
+public final class WorkspaceTheme {
+    public static final Color BG = new Color(246, 248, 253);
+    public static final Color SURFACE = Color.WHITE;
+    public static final Color INK = new Color(28, 44, 70);
+    public static final Color MUTED = new Color(108, 124, 148);
+    public static final Color ACCENT = new Color(49, 100, 205);
+    public static final Color TINT = new Color(232, 240, 255);
+    public static final Color LINE = new Color(218, 228, 242);
+    private WorkspaceTheme() { }
+
+    public static void install() {
+        FlatLightLaf.setup();
+        UIManager.put("defaultFont", new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+        UIManager.put("Panel.background", BG);
+        UIManager.put("SplitPane.background", BG);
+        UIManager.put("TextField.foreground", INK);
+        UIManager.put("TextArea.foreground", INK);
+        UIManager.put("List.foreground", INK);
+        UIManager.put("Label.foreground", INK);
+        UIManager.put("Component.arc", 14);
+        UIManager.put("Button.arc", 14);
+        UIManager.put("TextComponent.arc", 12);
+        UIManager.put("Component.focusColor", ACCENT);
+        UIManager.put("Component.borderColor", LINE);
+        UIManager.put("Button.background", SURFACE);
+        UIManager.put("Button.foreground", INK);
+        UIManager.put("Button.margin", new Insets(9, 15, 9, 15));
+        UIManager.put("TextField.margin", new Insets(9, 12, 9, 12));
+        UIManager.put("List.selectionBackground", TINT);
+        UIManager.put("List.selectionForeground", INK);
+        UIManager.put("List.selectionInactiveBackground", TINT);
+        UIManager.put("List.selectionInactiveForeground", INK);
+        UIManager.put("ToggleButton.selectedBackground", TINT);
+        UIManager.put("ToggleButton.selectedForeground", ACCENT);
+        UIManager.put("ScrollBar.width", 10);
+        UIManager.put("ScrollPane.border", BorderFactory.createLineBorder(LINE));
+    }
+
+    public static JLabel label(String text, int size, Color color) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font(Font.SANS_SERIF, size >= 20 ? Font.BOLD : Font.PLAIN, size));
+        label.setForeground(color);
+        return label;
+    }
+
+    public static JButton primary(String text) {
+        JButton button = new JButton(text);
+        primary(button);
+        return button;
+    }
+
+    public static void primary(AbstractButton button) {
+        button.setBackground(ACCENT);
+        button.setForeground(Color.WHITE);
+    }
+
+    public static JPanel transparent(LayoutManager layout) {
+        JPanel panel = new JPanel(layout);
+        panel.setOpaque(false);
+        return panel;
+    }
+}
