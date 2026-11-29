@@ -1,0 +1,154 @@
+package todo;
+
+import data_access.SqliteDatabase;
+import data_access.SqliteTaskDAO;
+import entity.Task;
+import interface_adapter.agent.AgentToolDispatcher;
+import interface_adapter.todo.TodoAgentTools;
+import interface_adapter.todo.TodoController;
+import interface_adapter.todo.TodoPresenter;
+import interface_adapter.todo.TodoViewModel;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import use_case.agent.AgentToolCall;
+import use_case.agent.AgentToolDefinition;
+import use_case.agent.AgentToolResult;
+import use_case.todo.add_task.AddTaskInteractor;
+import use_case.todo.complete_task.CompleteTaskInteractor;
+import use_case.todo.list_tasks.ListTasksInteractor;
+import view.TodoPanel;
+
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TodoAgentToolsTest {
+    @TempDir
+    Path tempDir;
+
+    private SqliteTaskDAO store;
+    private AgentToolDispatcher dispatcher;
+    private final AtomicInteger refreshes = new AtomicInteger();
+
+    @BeforeEach
+    void setUp() {
+        SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
+        database.initializeSchema();
+        store = new SqliteTaskDAO(database);
+        dispatcher = new AgentToolDispatcher(TodoAgentTools.create(store, refreshes::incrementAndGet));
+    }
+
+    @Test
+    void declaresTheThreeTodoToolsAndTheirRequiredFields() {
+        List<AgentToolDefinition> definitions = dispatcher.getDefinitions();
+        assertEquals(List.of("add_task", "list_tasks", "complete_task"), definitions.stream()
+                .map(AgentToolDefinition::getName).collect(Collectors.toList()));
+        assertEquals("title", new JSONObject(definitions.get(0).getParametersJson()).getJSONArray("required").get(0));
+        assertEquals("taskId", new JSONObject(definitions.get(2).getParametersJson()).getJSONArray("required").get(0));
+    }
+
+    @Test
+    void addsListsAndCompletesTheSelectedIdAndPersistsResults() {
+        String first = addTask(dispatcher);
+        String second = addTask(dispatcher);
+        assertNotEquals(first, second);
+
+        JSONArray listed = payload(call(dispatcher, "list_tasks", "{}")).getJSONArray("tasks");
+        assertEquals(first, listed.getJSONObject(0).getString("id"));
+        assertEquals(second, listed.getJSONObject(1).getString("id"));
+        assertEquals(2, refreshes.get());
+
+        JSONObject completed = payload(call(dispatcher, "complete_task", new JSONObject().put("taskId", second).toString()));
+        assertEquals(second, completed.getString("id"));
+        assertTrue(completed.getBoolean("completed"));
+        assertEquals(3, refreshes.get());
+
+        List<Task> reopened = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
+        assertEquals(2, reopened.size());
+        assertFalse(reopened.get(0).isCompleted());
+        assertTrue(reopened.get(1).isCompleted());
+    }
+
+    @Test
+    void validatesArgumentsAndReturnsErrorsWithoutRefreshingOrWriting() {
+        assertFalse(call(dispatcher, "list_tasks", "[1]").isSuccess());
+        assertFalse(call(dispatcher, "add_task", "{\"title\": \"   \"}").isSuccess());
+        assertFalse(call(dispatcher, "add_task", "{\"title\": 12}").isSuccess());
+        assertFalse(call(dispatcher, "complete_task", "{\"title\": \"Review CSC207\"}").isSuccess());
+        assertFalse(call(dispatcher, "complete_task", "{\"taskId\": \"unknown\"}").isSuccess());
+
+        assertEquals(0, refreshes.get());
+        assertTrue(store.findAll().isEmpty());
+        assertTrue(payload(call(dispatcher, "list_tasks", "{}")).getJSONArray("tasks").isEmpty());
+    }
+
+    @Test
+    void refreshesSwingAfterAgentWritesWithoutClearingTheTitleDraft() throws Exception {
+        TodoViewModel viewModel = new TodoViewModel();
+        TodoPresenter presenter = new TodoPresenter(viewModel);
+        TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
+                new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter));
+
+        FutureTask<TodoPanel> buildPanel = new FutureTask<>(() -> new TodoPanel(controller, viewModel));
+        SwingUtilities.invokeAndWait(buildPanel);
+        TodoPanel panel = buildPanel.get();
+        SwingUtilities.invokeAndWait(() -> titleField(panel).setText("Unsubmitted draft"));
+
+        AgentToolDispatcher uiDispatcher = new AgentToolDispatcher(TodoAgentTools.create(store,
+                () -> SwingUtilities.invokeLater(controller::loadTasks)));
+        String taskId = addTask(uiDispatcher);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(taskId, displayedTask(panel).getId());
+            assertFalse(displayedTask(panel).isCompleted());
+        });
+
+        assertTrue(call(uiDispatcher, "complete_task", new JSONObject().put("taskId", taskId).toString()).isSuccess());
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(displayedTask(panel).isCompleted());
+            assertEquals("Unsubmitted draft", titleField(panel).getText());
+        });
+    }
+
+    private String addTask(AgentToolDispatcher tools) {
+        JSONObject added = payload(call(tools, "add_task", "{\"title\": \"Review CSC207\"}"));
+        assertFalse(added.getBoolean("completed"));
+        return added.getString("id");
+    }
+
+    private AgentToolResult call(AgentToolDispatcher tools, String name, String arguments) {
+        return tools.execute(new AgentToolCall("test", name, arguments));
+    }
+
+    private JSONObject payload(AgentToolResult result) {
+        assertTrue(result.isSuccess(), result.getContent());
+        return new JSONObject(result.getContent());
+    }
+
+    private Task displayedTask(TodoPanel panel) {
+        JScrollPane scroll = (JScrollPane) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        JList<?> tasks = (JList<?>) scroll.getViewport().getView();
+        assertEquals(1, tasks.getModel().getSize());
+        return (Task) tasks.getModel().getElementAt(0);
+    }
+
+    private JTextField titleField(TodoPanel panel) {
+        JPanel input = (JPanel) ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        return (JTextField) ((BorderLayout) input.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+    }
+}
