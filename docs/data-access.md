@@ -56,7 +56,7 @@ all operations for every module.
 | Module | Use-case boundary | Needed capabilities | Current status |
 | --- | --- | --- | --- |
 | Notes | `use_case.notes.NoteDataAccessInterface` | Create/update/delete/read/search notes and list tags | Implemented by `SqliteNoteDAO`, including transactional tag persistence. |
-| To-do | `use_case.todo.TaskDataAccessInterface` | Add/list tasks and mark tasks complete | Implemented by `SqliteTaskDAO`; tasks and completion state persist across restarts. |
+| To-do | `use_case.todo.TaskDataAccessInterface` | Add/list/edit/delete tasks and mark tasks complete | Implemented by `SqliteTaskDAO`; tasks and completion state persist across restarts. |
 | Calendar | `use_case.calendar.EventDataAccessInterface` | Save/list/delete events | Interface, entity, and use cases implemented; `MySqlEventDAO` and Calendar UI remain placeholders. |
 | Agent memory | `use_case.agent.AgentDataAccessInterface` | Save memory text and retrieve relevant memories | Implemented; currently wired to `SqliteVectorDataAccess`. |
 | Semantic indexing/retrieval | Proposed shared search boundary | Index selected domain text; retrieve references to relevant records | Current implementation operates on `Memory` only. A domain-neutral boundary and synchronization are pending. |
@@ -133,6 +133,8 @@ for the UI and use-case contracts.
 void save(Task task);
 List<Task> findAll();
 Optional<Task> markCompleted(String taskId);
+Optional<Task> rename(String taskId, String title);
+boolean delete(String taskId);
 ```
 
 `Task` contains `id`, `title`, and `completed`. The current implementation is
@@ -142,11 +144,13 @@ Optional<Task> markCompleted(String taskId);
 - `findAll` returns a snapshot in creation order.
 - `markCompleted` returns the updated task, or empty for an unknown id. Repeating
   it returns the already completed task.
+- `rename` changes the title and preserves the task's ID, completion state, and order.
+- `delete` returns false if the task no longer exists.
 
 `AppBuilder` initializes the shared schema and injects this DAO into the
-add/list/complete use cases. Tasks and completion state survive restart.
+add/list/complete/edit/delete use cases. Tasks and completion state survive restart.
 `InMemoryTaskDAO` remains available for isolated tests. Storage failures throw
-`IllegalStateException`. Due dates, filters, and a public deletion operation are not defined
+`IllegalStateException`. Due dates and storage-level filters are not defined
 by the current task boundary.
 
 ### Calendar events — implemented boundary, storage pending

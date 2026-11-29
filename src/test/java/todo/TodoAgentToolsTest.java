@@ -18,6 +18,8 @@ import use_case.agent.AgentToolDefinition;
 import use_case.agent.AgentToolResult;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
+import use_case.todo.delete_task.DeleteTaskInteractor;
+import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import view.TodoPanel;
 
@@ -51,13 +53,13 @@ class TodoAgentToolsTest {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
         database.initializeSchema();
         store = new SqliteTaskDAO(database);
-        dispatcher = new AgentToolDispatcher(TodoAgentTools.create(store, refreshes::incrementAndGet));
+        dispatcher = new AgentToolDispatcher(TodoAgentTools.create(store, refreshes::incrementAndGet, task -> true));
     }
 
     @Test
-    void declaresTheThreeTodoToolsAndTheirRequiredFields() {
+    void declaresTheTodoToolsAndTheirRequiredFields() {
         List<AgentToolDefinition> definitions = dispatcher.getDefinitions();
-        assertEquals(List.of("add_task", "list_tasks", "complete_task"), definitions.stream()
+        assertEquals(List.of("add_task", "list_tasks", "complete_task", "edit_task", "delete_task"), definitions.stream()
                 .map(AgentToolDefinition::getName).collect(Collectors.toList()));
         assertEquals("title", new JSONObject(definitions.get(0).getParametersJson()).getJSONArray("required").get(0));
         assertEquals("taskId", new JSONObject(definitions.get(2).getParametersJson()).getJSONArray("required").get(0));
@@ -99,11 +101,50 @@ class TodoAgentToolsTest {
     }
 
     @Test
+    void editsAndDeletesByIdAndHonorsACancelledConfirmation() {
+        String taskId = addTask(dispatcher);
+        String otherId = addTask(dispatcher);
+        JSONObject id = new JSONObject().put("taskId", taskId);
+        payload(call(dispatcher, "complete_task", id.toString()));
+
+        JSONObject updated = payload(call(dispatcher, "edit_task", id.put("title", "  Final review  ").toString()));
+        assertEquals(taskId, updated.getString("id"));
+        assertEquals("Final review", updated.getString("title"));
+        assertTrue(updated.getBoolean("completed"));
+
+        SqliteTaskDAO reopenedStore = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db")));
+        assertEquals("Final review", reopenedStore.findAll().get(0).getTitle());
+        assertFalse(call(dispatcher, "edit_task", id.put("title", "  ").toString()).isSuccess());
+        assertEquals("Final review", reopenedStore.findAll().get(0).getTitle());
+
+        AgentToolDispatcher denied = new AgentToolDispatcher(TodoAgentTools.create(store,
+                refreshes::incrementAndGet, task -> {
+                    assertEquals(taskId, task.getId());
+                    assertEquals("Final review", task.getTitle());
+                    return false;
+                }));
+        int beforeDelete = refreshes.get();
+        assertFalse(call(denied, "delete_task", id.toString()).isSuccess());
+        assertEquals(beforeDelete, refreshes.get());
+        assertEquals(2, store.findAll().size());
+
+        assertTrue(payload(call(dispatcher, "delete_task", id.toString())).getBoolean("deleted"));
+        assertFalse(call(dispatcher, "delete_task", id.toString()).isSuccess());
+        assertEquals(beforeDelete + 1, refreshes.get());
+
+        List<Task> reopened = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
+        assertEquals(1, reopened.size());
+        assertEquals(otherId, reopened.get(0).getId());
+        assertEquals("Review CSC207", reopened.get(0).getTitle());
+    }
+
+    @Test
     void refreshesSwingAfterAgentWritesWithoutClearingTheTitleDraft() throws Exception {
         TodoViewModel viewModel = new TodoViewModel();
         TodoPresenter presenter = new TodoPresenter(viewModel);
         TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
-                new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter));
+                new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
+                new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter));
 
         FutureTask<TodoPanel> buildPanel = new FutureTask<>(() -> new TodoPanel(controller, viewModel));
         SwingUtilities.invokeAndWait(buildPanel);
@@ -111,7 +152,7 @@ class TodoAgentToolsTest {
         SwingUtilities.invokeAndWait(() -> titleField(panel).setText("Unsubmitted draft"));
 
         AgentToolDispatcher uiDispatcher = new AgentToolDispatcher(TodoAgentTools.create(store,
-                () -> SwingUtilities.invokeLater(controller::loadTasks)));
+                () -> SwingUtilities.invokeLater(controller::loadTasks), task -> false));
         String taskId = addTask(uiDispatcher);
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(taskId, displayedTask(panel).getId());

@@ -53,18 +53,36 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public Optional<Task> markCompleted(String taskId) {
-        String sql = "UPDATE task SET completed = 1 WHERE id = ? RETURNING id, title, completed";
+        return updateTask("UPDATE task SET completed = 1 WHERE id = ? RETURNING id, title, completed", taskId);
+    }
+
+    @Override
+    public Optional<Task> rename(String taskId, String title) {
+        return updateTask("UPDATE task SET title = ? WHERE id = ? RETURNING id, title, completed", title, taskId);
+    }
+
+    @Override
+    public boolean delete(String taskId) {
+        try (Connection connection = database.connect();
+             PreparedStatement statement = connection.prepareStatement("DELETE FROM task WHERE id = ?")) {
+            statement.setString(1, taskId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not delete the task.", exception);
+        }
+    }
+
+    private Optional<Task> updateTask(String sql, String... parameters) {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, taskId);
+            for (int index = 0; index < parameters.length; index++) {
+                statement.setString(index + 1, parameters[index]);
+            }
             try (ResultSet rows = statement.executeQuery()) {
-                if (rows.next()) {
-                    return Optional.of(readTask(rows));
-                }
-                return Optional.empty();
+                return rows.next() ? Optional.of(readTask(rows)) : Optional.empty();
             }
         } catch (SQLException exception) {
-            throw new IllegalStateException("Could not complete the task.", exception);
+            throw new IllegalStateException("Could not update the task.", exception);
         }
     }
 

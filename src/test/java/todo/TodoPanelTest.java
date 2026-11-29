@@ -8,10 +8,13 @@ import interface_adapter.todo.TodoViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
+import use_case.todo.delete_task.DeleteTaskInteractor;
+import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import view.TodoPanel;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -140,11 +143,62 @@ class TodoPanelTest {
         });
     }
 
+    @Test
+    void filtersTasksByTitleAndStatusAndUpdatesSelectionActions() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            InMemoryTaskDAO store = new InMemoryTaskDAO();
+            TodoViewModel model = new TodoViewModel();
+            TodoPresenter presenter = new TodoPresenter(model);
+            TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
+                    new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
+                    new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter));
+            TodoPanel panel = new TodoPanel(controller, model);
+            controller.addTask("Review lecture");
+            controller.addTask("Review lab");
+            controller.addTask("Submit assignment");
+            controller.completeTask(store.findAll().get(1).getId());
+
+            BorderLayout layout = (BorderLayout) panel.getLayout();
+            JPanel header = (JPanel) layout.getLayoutComponent(BorderLayout.NORTH);
+            JPanel filters = (JPanel) ((BorderLayout) header.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            JTextField search = (JTextField) filters.getComponent(1);
+            JComboBox<?> status = (JComboBox<?>) filters.getComponent(2);
+            JScrollPane scroll = (JScrollPane) layout.getLayoutComponent(BorderLayout.CENTER);
+            JList<?> list = (JList<?>) scroll.getViewport().getView();
+            JPanel actions = (JPanel) layout.getLayoutComponent(BorderLayout.SOUTH);
+            BorderLayout actionsLayout = (BorderLayout) actions.getLayout();
+            JPanel management = (JPanel) actionsLayout.getLayoutComponent(BorderLayout.WEST);
+            JButton edit = (JButton) management.getComponent(0);
+            JButton delete = (JButton) management.getComponent(1);
+            JButton complete = (JButton) actionsLayout.getLayoutComponent(BorderLayout.EAST);
+
+            assertEquals(3, list.getModel().getSize());
+            search.setText("REVIEW");
+            assertEquals(2, list.getModel().getSize());
+            status.setSelectedIndex(2);
+            assertEquals(1, list.getModel().getSize());
+            assertFalse(delete.isEnabled());
+
+            list.setSelectedIndex(0);
+            assertTrue(edit.isEnabled());
+            assertTrue(delete.isEnabled());
+            assertFalse(complete.isEnabled());
+
+            String selectedId = ((Task) list.getSelectedValue()).getId();
+            controller.editTask(selectedId, "Review completed lab");
+            assertEquals("Review completed lab", ((Task) list.getSelectedValue()).getTitle());
+            controller.deleteTask(selectedId);
+            assertEquals(0, list.getModel().getSize());
+            assertFalse(edit.isEnabled());
+        });
+    }
+
     private TodoPanel createPanel(InMemoryTaskDAO dataAccess) {
         TodoViewModel viewModel = new TodoViewModel();
         TodoPresenter presenter = new TodoPresenter(viewModel);
         TodoController controller = new TodoController(new AddTaskInteractor(dataAccess, presenter),
-                new ListTasksInteractor(dataAccess, presenter), new CompleteTaskInteractor(dataAccess, presenter));
+                new ListTasksInteractor(dataAccess, presenter), new CompleteTaskInteractor(dataAccess, presenter),
+                new EditTaskInteractor(dataAccess, presenter), new DeleteTaskInteractor(dataAccess, presenter));
         return new TodoPanel(controller, viewModel);
     }
 

@@ -36,4 +36,16 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface {
         });
         return Optional.ofNullable(task);
     }
+
+    @Override
+    public synchronized Optional<Task> rename(String taskId, String title) {
+        Task task = tasks.computeIfPresent(taskId,
+                (id, current) -> new Task(id, title, current.isCompleted()));
+        return Optional.ofNullable(task);
+    }
+
+    @Override
+    public synchronized boolean delete(String taskId) {
+        return tasks.remove(taskId) != null;
+    }
 }

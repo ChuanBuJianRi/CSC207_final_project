@@ -17,13 +17,19 @@ import use_case.todo.complete_task.CompleteTaskInputData;
 import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskOutputBoundary;
 import use_case.todo.complete_task.CompleteTaskOutputData;
+import use_case.todo.delete_task.DeleteTaskInteractor;
+import use_case.todo.delete_task.DeleteTaskOutputBoundary;
+import use_case.todo.edit_task.EditTaskInteractor;
+import use_case.todo.edit_task.EditTaskOutputBoundary;
 import use_case.todo.list_tasks.ListTasksInputData;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import use_case.todo.list_tasks.ListTasksOutputBoundary;
 import use_case.todo.list_tasks.ListTasksOutputData;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 /**
  * Exposes the Todo use cases through the agent tool dispatcher.
@@ -32,10 +38,11 @@ public final class TodoAgentTools {
     private TodoAgentTools() {
     }
 
-    public static List<AgentToolExecutor> create(TaskDataAccessInterface tasks, Runnable onTasksChanged) {
+    public static List<AgentToolExecutor> create(TaskDataAccessInterface tasks, Runnable onTasksChanged,
+                                                 Predicate<Task> confirmDeletion) {
         return List.of(
                 tool(new AgentToolDefinition("add_task", "Add a new pending task. Returns its ID and status.",
-                                stringParameter("title", "The task title.")),
+                                parameters("title", "The task title.")),
                         (arguments, output) -> {
                             String title = requiredString(arguments, "title");
                             new AddTaskInteractor(tasks, output).execute(new AddTaskInputData(title));
@@ -49,11 +56,43 @@ public final class TodoAgentTools {
                 tool(new AgentToolDefinition("complete_task",
                                 "Mark one task complete by its exact ID. Use list_tasks to look up the ID. "
                                         + "If the title matches multiple tasks, ask the user which one to complete.",
-                                stringParameter("taskId", "The exact task ID returned by list_tasks or add_task.")),
+                                parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
                         (arguments, output) -> {
                             String taskId = requiredString(arguments, "taskId");
                             new CompleteTaskInteractor(tasks, output).execute(new CompleteTaskInputData(taskId));
-                        }, onTasksChanged));
+                        }, onTasksChanged),
+                tool(new AgentToolDefinition("edit_task",
+                                "Rename one task by its exact ID. Ask the user to choose if multiple tasks match.",
+                                parameters("taskId", "The exact task ID.", "title", "The new task title.")),
+                        (arguments, output) -> new EditTaskInteractor(tasks, output).execute(
+                                requiredString(arguments, "taskId"), requiredString(arguments, "title")),
+                        onTasksChanged),
+                tool(new AgentToolDefinition("delete_task",
+                                "Permanently delete one task by its exact ID. Use only when the user asks to delete it. "
+                                        + "Ask which one if multiple tasks match. The app will request confirmation.",
+                                parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
+                        (arguments, output) -> deleteTask(tasks, requiredString(arguments, "taskId"),
+                                confirmDeletion, output), onTasksChanged));
+    }
+
+    private static void deleteTask(TaskDataAccessInterface tasks, String taskId, Predicate<Task> confirmDeletion,
+                                   ResultCapture output) {
+        ResultCapture lookup = new ResultCapture();
+        new ListTasksInteractor(tasks, lookup).execute(new ListTasksInputData());
+        if (lookup.listedTasks == null) {
+            output.prepareFailView(lookup.error);
+            return;
+        }
+        Optional<Task> task = lookup.listedTasks.stream().filter(item -> item.getId().equals(taskId)).findFirst();
+        if (task.isEmpty()) {
+            output.prepareFailView("Task not found.");
+            return;
+        }
+        if (!confirmDeletion.test(task.get())) {
+            output.prepareFailView("Task deletion was cancelled.");
+            return;
+        }
+        new DeleteTaskInteractor(tasks, output).execute(taskId);
     }
 
     private static AgentToolExecutor tool(AgentToolDefinition definition,
@@ -98,12 +137,16 @@ public final class TodoAgentTools {
         return ((String) value).strip();
     }
 
-    private static String stringParameter(String name, String description) {
-        JSONObject property = new JSONObject().put("type", "string").put("description", description);
-        return new JSONObject().put("type", "object")
-                .put("properties", new JSONObject().put(name, property))
-                .put("required", new JSONArray().put(name))
-                .toString();
+    private static String parameters(String... fields) {
+        JSONObject properties = new JSONObject();
+        JSONArray required = new JSONArray();
+        for (int index = 0; index < fields.length; index += 2) {
+            properties.put(fields[index],
+                    new JSONObject().put("type", "string").put("description", fields[index + 1]));
+            required.put(fields[index]);
+        }
+        return new JSONObject().put("type", "object").put("properties", properties)
+                .put("required", required).toString();
     }
 
     private static JSONObject taskJson(Task task) {
@@ -112,8 +155,9 @@ public final class TodoAgentTools {
     }
 
     private static final class ResultCapture implements AddTaskOutputBoundary,
-            ListTasksOutputBoundary, CompleteTaskOutputBoundary {
+            ListTasksOutputBoundary, CompleteTaskOutputBoundary, EditTaskOutputBoundary, DeleteTaskOutputBoundary {
         private JSONObject result;
+        private List<Task> listedTasks;
         private String error = "The Todo operation did not return a result.";
 
         @Override
@@ -123,14 +167,25 @@ public final class TodoAgentTools {
 
         @Override
         public void prepareSuccessView(ListTasksOutputData output) {
+            listedTasks = output.getTasks();
             JSONArray tasks = new JSONArray();
-            output.getTasks().forEach(task -> tasks.put(taskJson(task)));
+            listedTasks.forEach(task -> tasks.put(taskJson(task)));
             result = new JSONObject().put("tasks", tasks);
         }
 
         @Override
         public void prepareSuccessView(CompleteTaskOutputData output) {
             result = taskJson(output.getTask());
+        }
+
+        @Override
+        public void prepareEditedTask(Task task) {
+            result = taskJson(task);
+        }
+
+        @Override
+        public void prepareDeletedTask(String taskId) {
+            result = new JSONObject().put("id", taskId).put("deleted", true);
         }
 
         @Override
