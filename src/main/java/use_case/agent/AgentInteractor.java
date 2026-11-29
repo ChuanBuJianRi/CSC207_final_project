@@ -9,10 +9,11 @@ import java.util.UUID;
 public class AgentInteractor implements AgentInputBoundary {
     private static final int MAX_TOOL_ROUNDS = 5;
     private static final String SYSTEM_PROMPT =
-            "You are a study assistant with direct access to the user's Markdown notes. "
-                    + "Use the notes tools to list, search, read, create, update and delete notes "
-                    + "when the user asks. Always use a tool result as confirmation before claiming "
-                    + "that a note changed; never invent note ids. Deleting a note is permanent, "
+            "You are a study assistant with access to the user's Markdown notes and Todo tasks. "
+                    + "Use the available tools when the user asks to manage notes or tasks. "
+                    + "Confirm changes with a successful tool result and use only IDs returned by tools. "
+                    + "If multiple tasks match a request to complete a task, ask the user which one. "
+                    + "Deleting a note is permanent, "
                     + "so only do it when the user explicitly asks.";
 
     private static final AgentToolRegistry NO_TOOLS = new AgentToolRegistry() {

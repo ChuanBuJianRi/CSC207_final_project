@@ -21,6 +21,7 @@ import interface_adapter.notes.NotesViewModel;
 import interface_adapter.notes.ReadNoteTool;
 import interface_adapter.notes.UpdateNoteTool;
 import interface_adapter.settings.SettingsController;
+import interface_adapter.todo.TodoAgentTools;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
@@ -47,6 +48,8 @@ import view.NotesPanel;
 import view.TodoPanel;
 import view.WeatherPanel;
 
+import javax.swing.SwingUtilities;
+import java.util.ArrayList;
 import java.util.List;
 
 public class AppBuilder {
@@ -67,11 +70,18 @@ public class AppBuilder {
         SettingsController settingsController = new SettingsController(openaiClient, appSettings);
         String defaultModel = settingsController.getDefaultModel();
 
+        TaskDataAccessInterface taskDataAccess = new SqliteTaskDAO(database);
+        TodoViewModel todoViewModel = new TodoViewModel();
+        TodoController todoController = buildTodoController(taskDataAccess, todoViewModel);
+        TodoPanel todoPanel = new TodoPanel(todoController, todoViewModel);
+        List<AgentToolExecutor> todoTools = TodoAgentTools.create(taskDataAccess,
+                () -> SwingUtilities.invokeLater(todoController::loadTasks));
+
         NotesModule notes = buildNotesModule(
-                noteDataAccess, memoryDataAccess, openaiClient, defaultModel);
+                noteDataAccess, memoryDataAccess, openaiClient, defaultModel, todoTools);
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
-        return new MainFrame(buildWeatherPanel(), agentPanel, buildTodoPanel(database), notes.panel, settingsController);
+        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController);
     }
 
     private WeatherPanel buildWeatherPanel() {
@@ -88,7 +98,8 @@ public class AppBuilder {
     private NotesModule buildNotesModule(SqliteNoteDAO noteDataAccess,
                                          AgentDataAccessInterface memoryDataAccess,
                                          OpenaiClient openaiClient,
-                                         String defaultModel) {
+                                         String defaultModel,
+                                         List<AgentToolExecutor> todoTools) {
         NotesViewModel viewModel = new NotesViewModel();
         NotesPresenter presenter = new NotesPresenter(viewModel);
 
@@ -104,12 +115,13 @@ public class AppBuilder {
         NotesToolCaptures.Update updateCapture = new NotesToolCaptures.Update(presenter);
         NotesToolCaptures.Delete deleteCapture = new NotesToolCaptures.Delete(presenter);
 
-        List<AgentToolExecutor> tools = List.of(
+        List<AgentToolExecutor> tools = new ArrayList<>(List.of(
                 new ListNotesTool(new ListNotesInteractor(noteDataAccess, listCapture), listCapture),
                 new ReadNoteTool(new GetNoteInteractor(noteDataAccess, getCapture), getCapture),
                 new CreateNoteTool(new CreateNoteInteractor(noteDataAccess, createCapture), createCapture),
                 new UpdateNoteTool(new UpdateNoteInteractor(noteDataAccess, updateCapture), updateCapture),
-                new DeleteNoteTool(new DeleteNoteInteractor(noteDataAccess, deleteCapture), deleteCapture));
+                new DeleteNoteTool(new DeleteNoteInteractor(noteDataAccess, deleteCapture), deleteCapture)));
+        tools.addAll(todoTools);
         AgentToolDispatcher dispatcher = new AgentToolDispatcher(tools);
 
         AgentViewModel notesAgentViewModel = new AgentViewModel();
@@ -135,14 +147,12 @@ public class AppBuilder {
         return new AgentPanel(new AgentController(interactor), viewModel, defaultModel);
     }
 
-    private TodoPanel buildTodoPanel(SqliteDatabase database) {
-        TodoViewModel viewModel = new TodoViewModel();
+    private TodoController buildTodoController(TaskDataAccessInterface taskDataAccess, TodoViewModel viewModel) {
         TodoPresenter presenter = new TodoPresenter(viewModel);
-        TaskDataAccessInterface taskDataAccess = new SqliteTaskDAO(database);
         AddTaskInteractor addTask = new AddTaskInteractor(taskDataAccess, presenter);
         ListTasksInteractor listTasks = new ListTasksInteractor(taskDataAccess, presenter);
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
-        return new TodoPanel(new TodoController(addTask, listTasks, completeTask), viewModel);
+        return new TodoController(addTask, listTasks, completeTask);
     }
 
     private static final class NotesModule {

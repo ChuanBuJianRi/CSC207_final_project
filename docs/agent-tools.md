@@ -1,9 +1,23 @@
 # Agent tools
 
-The agent has native tool access to the Notes module. Tools are registered in
+Both agent panels share native tool access to Notes and Todo. Tools are registered in
 `AgentToolDispatcher` and invoked by `AgentInteractor`; the model chooses a
-tool, the dispatcher calls the relevant notes **input boundary**, and the
+tool, the dispatcher calls the relevant use case **input boundary**, and the
 confirmed result is sent back to the model.
+
+## Todo tools
+
+| Tool | Parameters | Result |
+| --- | --- | --- |
+| `add_task` | `title` (required nonblank string) | New task `id`, `title` and `completed` |
+| `list_tasks` | No parameters | `{tasks: [...]}` with each task's `id`, `title` and `completed`, in creation order |
+| `complete_task` | `taskId` (required nonblank string) | Updated task `id`, `title` and `completed` |
+
+These tools call the existing Add, List and Complete use cases through
+`TodoAgentTools` and share the Todo tab's SQLite store. Successful writes
+schedule a Todo refresh on Swing's event thread. If a title matches multiple
+tasks, ask the user to choose before completing a task by its ID.
+Missing arguments, unknown IDs and storage failures return a tool error.
 
 ## Notes tools
 
