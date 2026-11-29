@@ -247,3 +247,19 @@ next request without a restart.
   content array is replayed so thinking blocks survive the loop.
 
 The tool execution path is documented in `agent-tools.md`.
+
+
+## Agent settings boundary
+
+`SettingsController(AgentSettingsInputBoundary)` delegates to the Agent settings
+use case instead of depending on concrete HTTP/file adapters. `AppBuilder` injects
+`new AgentSettingsInteractor(openaiClient, appSettings)`. The input boundary exposes
+`getApiKey`, `getBaseUrl`, `getDefaultModel`, and `save(apiKey, baseUrl)`.
+
+The interactor depends on `ModelConfiguration` (active connection access) and
+`AgentSettingsDataAccess` (durable `save`). These interfaces live in
+`use_case.agent.settings`; `OpenaiClient` and `AppSettings` implement them.
+Save trims the input, writes durable settings, then updates the active connection.
+A storage exception propagates to the existing dialog and leaves active settings
+unchanged. Blank base URL behavior remains compatible with the previous settings flow.
+See [the class diagram and dependency rules](architecture.md#class-level-example-agent-configuration).

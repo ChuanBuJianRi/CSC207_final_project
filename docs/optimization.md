@@ -1,5 +1,8 @@
 # Desktop workspace optimization and backend handoff
 
+Related delivery documents: [product specification and confirmed owners](specification.md),
+[architecture and design rationale](architecture.md), and [quality evidence](quality.md).
+
 ## Scope and ownership
 
 This iteration redesigns the Swing frontend around a desktop note-taking and task assistant. It does **not** implement other teammates' backend stories. The Agent use case and controller now support editable creation review. Other feature use cases/adapters, entities, data access, database schemas, and `AppBuilder` wiring are unchanged by this iteration. Earlier merged backend changes remain intact.
@@ -331,3 +334,18 @@ Manual acceptance checklist:
 - Image chooser/drop/replace/description/remove update the draft and preview; saving uses existing note persistence.
 - Assistant opens only on request and remains usable alongside the note editor.
 - Empty lists, provider failures and missing API configuration display actionable states; no fake weather or completion history appears.
+
+
+## Rubric follow-up: Agent settings boundary
+
+The Agent configuration controller now depends on `AgentSettingsInputBoundary`.
+`AgentSettingsInteractor` owns normalization and default-model selection and depends
+on `ModelConfiguration` and `AgentSettingsDataAccess`. `OpenaiClient` and `AppSettings`
+implement those ports; `AppBuilder` provides only the required wiring change.
+Saving persists first; a storage failure leaves the active connection unchanged.
+The view handles the failure through its existing settings error dialog.
+
+This change concerns Agent connection configuration, not user profile persistence.
+No Todo, Notes, Weather, Calendar backend, entity, or database schema is changed.
+The remaining folder/date business rules in `WorkspaceSession` are explicitly
+tracked as owner handoff work in `architecture.md`; they are not claimed as resolved.
