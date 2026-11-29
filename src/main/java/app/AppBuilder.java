@@ -39,6 +39,8 @@ import use_case.notes.update_note.UpdateNoteInteractor;
 import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
+import use_case.todo.delete_task.DeleteTaskInteractor;
+import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import use_case.weather.GetWeatherInputBoundary;
 import use_case.weather.GetWeatherInteractor;
@@ -75,7 +77,7 @@ public class AppBuilder {
         TodoController todoController = buildTodoController(taskDataAccess, todoViewModel);
         TodoPanel todoPanel = new TodoPanel(todoController, todoViewModel);
         List<AgentToolExecutor> todoTools = TodoAgentTools.create(taskDataAccess,
-                () -> SwingUtilities.invokeLater(todoController::loadTasks));
+                () -> SwingUtilities.invokeLater(todoController::loadTasks), todoPanel::confirmDeletion);
 
         NotesModule notes = buildNotesModule(
                 noteDataAccess, memoryDataAccess, openaiClient, defaultModel, todoTools);
@@ -152,7 +154,8 @@ public class AppBuilder {
         AddTaskInteractor addTask = new AddTaskInteractor(taskDataAccess, presenter);
         ListTasksInteractor listTasks = new ListTasksInteractor(taskDataAccess, presenter);
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
-        return new TodoController(addTask, listTasks, completeTask);
+        return new TodoController(addTask, listTasks, completeTask,
+                new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter));
     }
 
     private static final class NotesModule {

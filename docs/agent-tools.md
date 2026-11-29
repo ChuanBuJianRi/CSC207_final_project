@@ -12,11 +12,14 @@ confirmed result is sent back to the model.
 | `add_task` | `title` (required nonblank string) | New task `id`, `title` and `completed` |
 | `list_tasks` | No parameters | `{tasks: [...]}` with each task's `id`, `title` and `completed`, in creation order |
 | `complete_task` | `taskId` (required nonblank string) | Updated task `id`, `title` and `completed` |
+| `edit_task` | `taskId` and `title` (required nonblank strings) | Updated task `id`, `title` and `completed` |
+| `delete_task` | `taskId` (required nonblank string) | `{id, deleted: true}` after the user confirms in the app |
 
-These tools call the existing Add, List and Complete use cases through
-`TodoAgentTools` and share the Todo tab's SQLite store. Successful writes
-schedule a Todo refresh on Swing's event thread. If a title matches multiple
-tasks, ask the user to choose before completing a task by its ID.
+These tools call the Todo use cases through `TodoAgentTools` and share the
+Todo tab's SQLite store. Successful writes schedule a Todo refresh on Swing's
+event thread. If multiple tasks match a title, ask the user to choose the task
+before completing, editing, or deleting it. Cancelling the confirmation leaves
+the task in place.
 Missing arguments, unknown IDs and storage failures return a tool error.
 
 ## Notes tools

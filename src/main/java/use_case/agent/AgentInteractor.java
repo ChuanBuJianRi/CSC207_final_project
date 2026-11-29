@@ -13,7 +13,7 @@ public class AgentInteractor implements AgentInputBoundary {
                     + "Use the available tools when the user asks to manage notes or tasks. "
                     + "Confirm changes with a successful tool result and use only IDs returned by tools. "
                     + "If multiple tasks match a request to complete a task, ask the user which one. "
-                    + "Deleting a note is permanent, "
+                    + "Deleting a note or task is permanent, "
                     + "so only do it when the user explicitly asks.";
 
     private static final AgentToolRegistry NO_TOOLS = new AgentToolRegistry() {

@@ -27,4 +27,16 @@ public interface TaskDataAccessInterface {
      * Returns empty for an unknown ID. Throws IllegalStateException on storage failure.
      */
     Optional<Task> markCompleted(String taskId);
+
+    /**
+     * Updates only the title. Returns the resulting task, or empty for an unknown ID.
+     * Throws IllegalStateException on storage failure.
+     */
+    Optional<Task> rename(String taskId, String title);
+
+    /**
+     * Removes an existing task by ID. Returns false for an unknown ID.
+     * Throws IllegalStateException on storage failure.
+     */
+    boolean delete(String taskId);
 }
