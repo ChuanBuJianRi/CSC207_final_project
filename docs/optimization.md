@@ -50,7 +50,7 @@ This frontend loading fix does not add persistence for task dates or user profil
 | Notes / folders | Folder names and note membership exist only in memory. | Persist folder create/rename/delete and note-to-folder relationships by stable IDs. Drag/drop and menu moves call the same use case. Creating a note inside a folder must save both the note and its membership, or report a partial failure explicitly. Folder deletion preserves notes in Unfiled. | Restart restores folders and memberships; rename preserves membership; move failure leaves the original location; folder deletion does not delete notes. |
 | Notes / attachments | Note Save persists Markdown image links, but image bytes remain in the original external file. | Import/copy images into app-managed storage; persist attachment metadata and note references; support replace/remove/description changes and draft cleanup. Coordinate image and note saves so failures do not produce broken references or orphan files. | Saved images still render after restart and after the original source file moves. Failed imports/saves preserve existing note content and images. |
 | User / profile | Name, country, region, city and profile state reset on restart. AI connection settings already use their existing local settings store. | Implement profile CRUD and save stable location IDs/codes plus display names and time zone. Load the active profile at startup, show onboarding only when needed, and publish changes to Weather. Clarify whether reset clears a saved profile or only a form. Keep profile persistence separate from AI connection settings. | Profile/location survive restart; changed location is restored; cleared/deleted profile does not silently remove notes or tasks. |
-| Weather | Forecast retrieval works; profile-backed location restoration is pending. | Consume the saved profile location. Refresh after profile load/change. If an offline forecast cache is added, store location, fetched time, forecast date and expiry together, and label stale values. Weather does not own a second independent profile-location store. | Restart fetches the saved location's forecast; switching cities cannot display an old city's result as current; offline/cache failures are explicit. |
+| Weather | The header refreshes from a supplied profile and ignores superseded results. | The Profile owner must load the active profile at startup and pass it to the shell. Forecasts are fetched on demand. | Weather tests cover a fresh panel receiving a profile, rapid changes, clearing and manual lookup. A full restart with saved data awaits the Profile backend. |
 | Agent | Confirmed task/note drafts use existing creation tools and persistence; review cards and visible chat history are temporary. Memories persist separately. | Keep confirmation before creation and use the feature owner's save result. Integrate new date/folder/attachment fields only after their use cases exist. If resumable chat is required, add conversation/message storage and restoration; semantic memory alone is not chat history. Define separate clear-history and delete-memory actions. | Discard creates nothing; confirmation saves edited fields once; failure never reports success. Saved objects appear in their feature after restart. Chat restoration is tested separately if implemented. |
 | Shared data access / integration | Shared SQLite storage exists; new workspace fields/tables are not yet migrated. | Coordinate versioned, repeatable migrations and shared DTO contracts with each feature owner. Preserve existing IDs and records, use transactions for related writes, and document schema/contracts in `data-access.md`. Keep DAO access out of Swing views. | Upgrade a populated old database, rerun migration, restart, and confirm no data loss or duplicates. Exercise failed writes and transaction rollback against a temporary database. |
 
@@ -238,16 +238,26 @@ Acceptance: chooser/drop/paste produce equivalent attachments; restart and movin
 
 ### Weather owner
 
-Reuse `WeatherController` / `GetWeatherInputBoundary`. The shell should get location from the active profile. Supply a typed compact DTO when possible:
+The shell passes the active location through `WeatherController` and `GetWeatherInputBoundary`. The presenter exposes this compact DTO alongside the table rows.
 
 ```text
 WeatherSummary: location, temperatureC, conditionCode, conditionText,
                 forecastDate, fetchedAt, valueKind
 ```
 
-`valueKind` distinguishes a daily average forecast from a current observation. The existing presenter returns formatted table rows, so the preview header uses its first row and a simple clear/sun versus cloud icon mapping. A future condition code should cover rain, snow, storms and unknown conditions without parsing English strings. Specify cache TTL, stale state, error state and request cancellation/latest-request behavior when the profile location changes quickly. Do not show the previous city's result as the new city's weather.
+The header displays the daily average for the first available local forecast date.
+The provider's primary weather code selects the icon. The detail window can query
+another city while the header keeps the active profile's weather.
 
-No weather CRUD is needed for provider-generated observations. The editable record is the user's saved location; forecast refresh/read belongs to the weather use case.
+The Profile owner can call `MainFrame.applyActiveProfile(name, city, regionCode, countryCode)`
+on the EDT after loading the profile and before showing the frame, and again on
+updates or deletion. Empty location fields clear the weather display. The current
+profile form remains session-only until the Profile owner supplies persistent storage.
+
+A profile change clears the old display immediately. While a request is running,
+only the latest requested profile is kept. Superseded successes and failures are
+ignored by the panel. Provider errors clear the forecast for the failed query.
+There is no offline cache, expiry interval or stale-result fallback.
 
 ### Agent owner
 

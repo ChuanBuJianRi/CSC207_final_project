@@ -32,11 +32,34 @@ public final class WorkspaceIcon implements Icon {
             case "notes":
                 g.drawRoundRect(5, 3, 15, 19, 3, 3); g.drawLine(9, 8, 16, 8);
                 g.drawLine(9, 12, 16, 12); g.drawLine(9, 16, 14, 16); break;
-            case "sun":
+            case "clear": case "sun":
                 g.drawOval(7, 7, 10, 10);
                 for (int i=0;i<8;i++) { double a=i*Math.PI/4; g.draw(new Line2D.Double(12+8*Math.cos(a),12+8*Math.sin(a),12+11*Math.cos(a),12+11*Math.sin(a))); }
                 break;
-            case "cloud":
+            case "rain":
+                g.drawArc(4, 4, 16, 14, 0, 180);
+                g.drawLine(4, 11, 20, 11);
+                for (int i = 7; i <= 18; i += 5) {
+                    g.drawLine(i, 15, i - 2, 20);
+                }
+                break;
+            case "snow":
+                g.drawLine(12, 3, 12, 21);
+                g.drawLine(4, 7, 20, 17);
+                g.drawLine(4, 17, 20, 7);
+                g.drawPolyline(new int[]{9, 12, 15}, new int[]{5, 8, 5}, 3);
+                g.drawPolyline(new int[]{9, 12, 15}, new int[]{19, 16, 19}, 3);
+                break;
+            case "storm":
+                g.drawPolygon(new int[]{14, 5, 11, 9, 20, 14}, new int[]{2, 13, 13, 22, 9, 9}, 6);
+                break;
+            case "unknown":
+                g.drawOval(3, 3, 18, 18);
+                g.drawArc(9, 7, 6, 6, -90, 215);
+                g.drawLine(12, 13, 12, 14);
+                g.fillOval(11, 16, 2, 2);
+                break;
+            case "cloudy": case "cloud":
                 g.drawArc(3, 11, 10, 10, 90, 180); g.drawArc(7, 6, 11, 12, 0, 180);
                 g.drawArc(15, 11, 7, 10, -90, 180); g.drawLine(8,21,18,21); break;
             case "happy": case "neutral": case "sad":

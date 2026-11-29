@@ -11,6 +11,7 @@ public class MainFrame extends JFrame {
     private final CardLayout pages = new CardLayout();
     private final JPanel content = new JPanel(pages);
     private final WorkspaceHeader header;
+    private final WeatherPanel weather;
     private final ProfileDialog.Profile profile = new ProfileDialog.Profile();
     private final JButton user = new JButton(new WorkspaceIcon("user", 20, WorkspaceTheme.ACCENT));
     private JDialog weatherDialog;
@@ -20,6 +21,7 @@ public class MainFrame extends JFrame {
     public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
                      SettingsController settings) {
         super("Desktop Assistant");
+        this.weather = weather;
         agent.setTaskCreatedListener(todo::applyAgentTaskDraft);
         notes.setTaskCreatedListener(todo::applyAgentTaskDraft);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -64,14 +66,14 @@ public class MainFrame extends JFrame {
         user.setToolTipText("User settings"); user.getAccessibleContext().setAccessibleName("User settings");
         JPopupMenu userMenu = new JPopupMenu();
         JMenuItem edit = new JMenuItem("Edit profile & location");
-        edit.addActionListener(e -> { if (ProfileDialog.show(this, profile, false)) applyProfile(weather); });
+        edit.addActionListener(e -> { if (ProfileDialog.show(this, profile, false)) refreshProfile(); });
         JMenuItem api = new JMenuItem("AI connection settings");
         api.addActionListener(e -> new SettingsDialog(this, settings).setVisible(true));
         JMenuItem reset = new JMenuItem("Reset session profile");
         reset.addActionListener(e -> {
             if (JOptionPane.showConfirmDialog(this, "Reset this session's profile and weather location?\nYour notes and tasks will be kept.",
                     "Reset profile", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-                profile.name = ""; profile.city = ""; profile.province = ""; profile.country = ""; applyProfile(weather);
+                applyActiveProfile("", "", "", "");
             }
         });
         userMenu.add(edit); userMenu.add(api); userMenu.addSeparator(); userMenu.add(reset);
@@ -107,7 +109,9 @@ public class MainFrame extends JFrame {
         setContentPane(root); setSize(1220, 800); setMinimumSize(new Dimension(1080, 700)); setLocationRelativeTo(null);
         addWindowListener(new WindowAdapter() {
             @Override public void windowOpened(WindowEvent event) {
-                if (ProfileDialog.show(MainFrame.this, profile, true)) applyProfile(weather);
+                if (profile.name.isEmpty() && ProfileDialog.show(MainFrame.this, profile, true)) {
+                    refreshProfile();
+                }
             }
         });
     }
@@ -116,7 +120,18 @@ public class MainFrame extends JFrame {
         b.setHorizontalAlignment(SwingConstants.LEFT); b.setIconTextGap(12);
         b.setPreferredSize(new Dimension(160, 46)); return b;
     }
-    private void applyProfile(WeatherPanel weather) {
+    /** Profile owner calls this on the EDT after loading, updating or clearing the active profile.
+     * Apply the initial profile before showing the frame so onboarding sees the loaded state.
+     */
+    public void applyActiveProfile(String name, String city, String province, String country) {
+        profile.name = name == null ? "" : name;
+        profile.city = city == null ? "" : city;
+        profile.province = province == null ? "" : province;
+        profile.country = country == null ? "" : country;
+        refreshProfile();
+    }
+
+    private void refreshProfile() {
         header.setDisplayName(profile.name);
         weather.useProfileLocation(profile.city, profile.province, profile.country);
     }

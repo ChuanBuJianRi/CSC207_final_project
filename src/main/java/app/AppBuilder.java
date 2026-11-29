@@ -89,7 +89,7 @@ public class AppBuilder {
 
     private WeatherPanel buildWeatherPanel() {
         WeatherViewModel viewModel = new WeatherViewModel();
-        WeatherPresenter presenter = new WeatherPresenter(viewModel);
+        WeatherPresenter presenter = new WeatherPresenter(viewModel, SwingUtilities::invokeLater);
         GetWeatherInputBoundary interactor = new GetWeatherInteractor(
                 XweatherWeatherClient.fromEnvironment(),
                 presenter);

@@ -2,6 +2,7 @@ package view;
 
 import interface_adapter.weather.WeatherController;
 import interface_adapter.weather.WeatherViewModel;
+import interface_adapter.weather.WeatherSummary;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -23,6 +24,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
 public class WeatherPanel extends JPanel {
@@ -37,6 +39,7 @@ public class WeatherPanel extends JPanel {
     private String requestedProvince = "";
     private String requestedCountry = "";
     private boolean pendingProfile;
+    private boolean updateHeader;
     private final WeatherController controller;
     private final WeatherViewModel viewModel;
     private final JTextField cityInput = new JTextField();
@@ -169,6 +172,8 @@ public class WeatherPanel extends JPanel {
         footer.add(label("Weather data: Xweather", 12, Font.PLAIN, MUTED), BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
 
+        compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
+        compact.setToolTipText("Set your location in User settings");
         searchButton.addActionListener(event -> search());
         cityInput.addActionListener(event -> search());
         provinceInput.addActionListener(event -> search());
@@ -184,43 +189,65 @@ public class WeatherPanel extends JPanel {
 
     /** Header display reuses the existing weather controller and presenter. */
     public JButton compactButton() {
-        compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
-        compact.setToolTipText("Weather forecast · set your location in User settings");
         return compact;
     }
 
     public void useProfileLocation(String city, String province, String country) {
-        requestedCity = city; requestedProvince = province; requestedCountry = country;
-        if (!searchButton.isEnabled()) { pendingProfile = true; return; }
-        cityInput.setText(city); provinceInput.setText(province); countryInput.setText(country);
-        if (city.isBlank() || country.isBlank()) {
-            compact.setText("Set location");
-            compact.setToolTipText("Set your location in User settings");
-            compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
-            tableModel.setRowCount(0);
-            emptyLabel.setText("Set your location in User settings.");
-            resultLayout.show(resultPages, "EMPTY");
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> useProfileLocation(city, province, country));
             return;
         }
-        search();
+        requestedCity = city == null ? "" : city.strip();
+        requestedProvince = province == null ? "" : province.strip();
+        requestedCountry = country == null ? "" : country.strip();
+        cityInput.setText(requestedCity);
+        provinceInput.setText(requestedProvince);
+        countryInput.setText(requestedCountry);
+        pendingProfile = !searchButton.isEnabled();
+        if (requestedCity.isEmpty() || requestedCountry.isEmpty()) {
+            setHeaderStatus("Set location", "Set your location in User settings");
+            showEmpty("Set your location in User settings.");
+        } else if (pendingProfile) {
+            showLoading(true);
+        } else {
+            search();
+        }
+    }
+
+    private void setHeaderStatus(String text, String hint) {
+        compact.setText(text);
+        compact.setToolTipText(hint);
+        compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
+    }
+
+    private void showEmpty(String message) {
+        tableModel.setRowCount(0);
+        locationLabel.setText("The week ahead");
+        detailLabel.setText("Daily averages in Celsius · Local forecast dates");
+        emptyLabel.setText(message);
+        resultLayout.show(resultPages, "EMPTY");
+        statusLabel.setForeground(MUTED);
+        statusLabel.setText(message);
+    }
+
+    private void showLoading(boolean forProfile) {
+        if (forProfile) {
+            setHeaderStatus("Loading weather…", "Loading forecast for " + requestedCity);
+        }
+        showEmpty("Loading your forecast...");
     }
 
     private void search() {
         if (!searchButton.isEnabled()) {
             return;
         }
-        String city = cityInput.getText();
-        String province = provinceInput.getText();
-        String country = countryInput.getText();
+        String city = cityInput.getText().strip();
+        String province = provinceInput.getText().strip();
+        String country = countryInput.getText().strip();
+        updateHeader = !requestedCity.isEmpty() && requestedCity.equalsIgnoreCase(city)
+                && requestedProvince.equalsIgnoreCase(province) && requestedCountry.equalsIgnoreCase(country);
         setBusy(true);
-        compact.setText("Loading weather…");
-        tableModel.setRowCount(0);
-        locationLabel.setText("The week ahead");
-        detailLabel.setText("Daily averages in Celsius · Local forecast dates");
-        emptyLabel.setText("Loading your forecast...");
-        resultLayout.show(resultPages, "EMPTY");
-        statusLabel.setForeground(MUTED);
-        statusLabel.setText("Looking up your location...");
+        showLoading(updateHeader);
 
         new SwingWorker<Void, Void>() {
             @Override
@@ -231,6 +258,11 @@ public class WeatherPanel extends JPanel {
 
             @Override
             protected void done() {
+                // Finish after any presenter notification already posted to the EDT.
+                SwingUtilities.invokeLater(this::finish);
+            }
+
+            private void finish() {
                 try {
                     get();
                 } catch (InterruptedException exception) {
@@ -250,6 +282,9 @@ public class WeatherPanel extends JPanel {
     }
 
     private void render() {
+        if (pendingProfile) {
+            return;
+        }
         if (!viewModel.getErrorMessage().isBlank()) {
             showError(viewModel.getErrorMessage());
             return;
@@ -259,14 +294,13 @@ public class WeatherPanel extends JPanel {
             tableModel.addRow(row.toArray());
         }
         locationLabel.setText(viewModel.getLocation());
-        if (!viewModel.getRows().isEmpty()) {
-            List<String> today = viewModel.getRows().get(0);
-            String condition = today.get(3).toLowerCase(java.util.Locale.ROOT);
-            compact.setText(today.get(2));
-            compact.setIcon(new WorkspaceIcon(condition.contains("sun") || condition.contains("clear")
-                    ? "sun" : "cloud", 22, WorkspaceTheme.ACCENT));
-            compact.setToolTipText(viewModel.getLocation() + " · " + today.get(3)
-                    + " · daily average forecast (not a live temperature)");
+        WeatherSummary summary = viewModel.getSummary();
+        if (updateHeader && summary != null) {
+            compact.setText(String.format(Locale.ROOT, "%.1f °C", summary.temperatureC));
+            compact.setIcon(new WorkspaceIcon(summary.conditionCode.name().toLowerCase(Locale.ROOT),
+                    22, WorkspaceTheme.ACCENT));
+            compact.setToolTipText(summary.location + " · " + summary.forecastDate + " · "
+                    + summary.conditionText + " · daily average forecast");
         }
         detailLabel.setText("Daily averages in Celsius · Dates are local to this location");
         statusLabel.setForeground(MUTED);
@@ -277,9 +311,12 @@ public class WeatherPanel extends JPanel {
     }
 
     private void showError(String message) {
-        compact.setText("Weather unavailable");
-        compact.setToolTipText(message);
-        compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
+        if (pendingProfile) {
+            return;
+        }
+        if (updateHeader) {
+            setHeaderStatus("Weather unavailable", message);
+        }
         tableModel.setRowCount(0);
         emptyLabel.setText("Please check your search and try again.");
         resultLayout.show(resultPages, "EMPTY");

@@ -183,18 +183,20 @@ List<WeatherReport> getForecast(String city, String province, String country);
 
 `XweatherWeatherClient` implements this boundary and returns available daily
 forecasts for the next seven local dates. Each `WeatherReport` contains a city,
-`LocalDate` date, Celsius temperature, and condition text. Request failures throw
+`LocalDate` date, daily-average Celsius temperature, condition text and a normalized condition code. Request failures throw
 `IllegalStateException`; provider-specific HTTP/JSON handling stays in the client.
 `AppBuilder` injects it into `GetWeatherInteractor` and the Weather panel.
 
 `XweatherWeatherClient.fromEnvironment()` reads `XWEATHER_CLIENT_ID` and
-`XWEATHER_CLIENT_SECRET` from process environment variables only, not root `.env`.
+`XWEATHER_CLIENT_SECRET` from the process environment first, with the existing local `.env` fallback.
 These credentials are separate from local persistence and embedding setup. See
 [Weather integration](weather-tool.md) for the provider flow.
 
-A SQLite cache is optional future work. If added, define location keys, fetch
-times, expiry, and whether stale results may be returned. A cache miss, an expired
-entry, and an unavailable provider should have distinguishable behavior.
+Each profile refresh makes a provider request. There is no forecast cache or TTL.
+A failure displays the provider error and clears the failed query's values. The
+header uses `WeatherViewModel.getSummary()` for the first available day. Profile
+storage belongs to the Profile module. See [the shell integration](optimization.md#weather-owner)
+for the startup and change notification contract.
 
 ### Common method semantics
 
