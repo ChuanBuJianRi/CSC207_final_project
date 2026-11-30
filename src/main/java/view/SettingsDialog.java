@@ -37,11 +37,14 @@ public final class SettingsDialog extends JDialog {
         this.hiddenEcho = apiKeyField.getEchoChar();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
+        WorkspaceTheme.styleDialog(this);
         JPanel root = new JPanel(new BorderLayout(0, 12));
-        root.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
+        root.setBackground(WorkspaceTheme.SURFACE);
+        root.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(WorkspaceTheme.LINE),
+                BorderFactory.createEmptyBorder(16, 18, 14, 18)));
 
-        JLabel title = new JLabel("Model API settings");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+        JLabel title = WorkspaceTheme.label("Model API settings", 17, WorkspaceTheme.INK);
         root.add(title, BorderLayout.NORTH);
         root.add(buildForm(), BorderLayout.CENTER);
         root.add(buildButtons(), BorderLayout.SOUTH);
@@ -51,8 +54,11 @@ public final class SettingsDialog extends JDialog {
         apiKeyField.getAccessibleContext().setAccessibleName("API key");
         baseUrlField.getAccessibleContext().setAccessibleName("Base URL");
 
+        showKey.setOpaque(false);
+        showKey.setForeground(WorkspaceTheme.INK);
         showKey.addActionListener(event -> apiKeyField.setEchoChar(
                 showKey.isSelected() ? (char) 0 : hiddenEcho));
+        WorkspaceTheme.primary(saveButton);
         saveButton.addActionListener(event -> save(controller));
         cancelButton.addActionListener(event -> dispose());
         getRootPane().setDefaultButton(saveButton);
@@ -65,6 +71,7 @@ public final class SettingsDialog extends JDialog {
 
     private JPanel buildForm() {
         JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(4, 2, 4, 2);
         constraints.fill = GridBagConstraints.HORIZONTAL;
@@ -102,6 +109,7 @@ public final class SettingsDialog extends JDialog {
 
     private JPanel buildButtons() {
         JPanel buttons = new JPanel();
+        buttons.setOpaque(false);
         buttons.add(cancelButton);
         buttons.add(saveButton);
         return buttons;
