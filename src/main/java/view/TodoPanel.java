@@ -1,6 +1,7 @@
 package view;
 
 import entity.Task;
+import entity.TaskDate;
 import entity.TaskDetails;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoViewModel;
@@ -10,15 +11,18 @@ import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
+import javax.swing.SpinnerDateModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
@@ -33,8 +37,12 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
 import java.beans.PropertyChangeEvent;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -68,7 +76,7 @@ public final class TodoPanel extends JPanel {
     private String detailsId;
 
     private final JButton newDue = new JButton("Set due date");
-    private java.time.LocalDateTime pendingDue;
+    private Instant pendingDue;
     private final TodoController controller;
     private final JTextField titleField = new JTextField(24);
     private final JTextField searchField = new JTextField(16);
@@ -113,10 +121,8 @@ public final class TodoPanel extends JPanel {
         titleField.putClientProperty("JTextField.placeholderText", "What would you like to get done?");
         searchField.putClientProperty("JTextField.placeholderText", "Find a task…");
         JButton addButton = WorkspaceTheme.primary("Add");
-        addButton.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
-                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
-        titleField.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
-                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        addButton.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue));
+        titleField.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue));
 
         JLabel searchLabel = new JLabel("Search");
         searchLabel.setLabelFor(searchField);
@@ -331,11 +337,7 @@ public final class TodoPanel extends JPanel {
     }
 
     private boolean showDeleteDialog(Task task) {
-        Object[] options = {"Delete", "Cancel"};
-        String message = "Permanently delete this task?\n\n"
-                + task.getTitle() + "\nTask ID: " + task.getId();
-        return JOptionPane.showOptionDialog(this, message, "Delete task", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0;
+        return TaskConfirmationDialog.askToDelete(this, task.getTitle());
     }
 
     private void updateView(PropertyChangeEvent event) {
@@ -496,28 +498,57 @@ public final class TodoPanel extends JPanel {
     }
 
     private void editDue(Task task) {
-        java.time.LocalDateTime value = task == null ? pendingDue : localTime(task.getDueAt());
-        javax.swing.JSpinner picker = new javax.swing.JSpinner(new javax.swing.SpinnerDateModel());
-        picker.setEditor(new javax.swing.JSpinner.DateEditor(picker, "yyyy-MM-dd HH:mm"));
-        if (value != null) picker.setValue(java.util.Date.from(value.atZone(java.time.ZoneId.systemDefault()).toInstant()));
-        JPanel form = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 12));
+        Instant existing = task == null ? pendingDue : task.getDueAt();
+        JSpinner picker = new JSpinner(new SpinnerDateModel());
+        JSpinner.DateEditor editor = new JSpinner.DateEditor(picker, "yyyy-MM-dd HH:mm");
+        picker.setEditor(editor);
+        JFormattedTextField enteredDeadline = editor.getTextField();
+        // Keep typed local time intact for validation, including times during a clock change.
+        enteredDeadline.setFocusLostBehavior(JFormattedTextField.PERSIST);
+        if (existing != null) {
+            picker.setValue(Date.from(existing));
+        }
+        String original = enteredDeadline.getText();
+        JPanel form = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 8));
         form.add(new JLabel(task == null ? "Due date for the next task" : task.getTitle()));
         form.add(picker);
-        form.add(new JLabel("Local time · saved with your task."));
-        int choice = JOptionPane.showOptionDialog(this, form, "Due date", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.PLAIN_MESSAGE, null, new String[]{"Apply", "Clear", "Cancel"}, "Apply");
-        if (choice != 0 && choice != 1) return;
-        try { picker.commitEdit(); } catch (java.text.ParseException error) {
-            feedback.setText("Enter a valid date and time."); return;
+        form.add(new JLabel("Use yyyy-MM-dd or yyyy-MM-dd HH:mm. A date alone is due at 23:59."));
+        JLabel error = new JLabel();
+        form.add(error);
+
+        String[] options = {"Apply", "Clear", "Cancel"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(this, form, "Due date", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+            if (choice == 1) {
+                applyDue(task, null);
+                return;
+            }
+            if (choice != 0) {
+                return;
+            }
+            try {
+                String text = enteredDeadline.getText().strip();
+                Instant due = existing != null && original.equals(text) ? existing
+                        : TaskDate.parseDeadline(text, ZoneId.systemDefault());
+                applyDue(task, due);
+                return;
+            } catch (DateTimeException invalid) {
+                error.setText(invalid.getMessage());
+            }
         }
-        java.time.LocalDateTime time = choice == 1 ? null : ((java.util.Date) picker.getValue()).toInstant()
-                .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    private void applyDue(Task task, Instant due) {
         if (task == null) {
-            pendingDue = time; newDue.setText(time == null ? "Set due date" : "Due " + formatDue(time));
-            feedback.setText(time == null ? "No due date for the next task." : "Due date will be saved with the new task.");
+            pendingDue = due;
+            newDue.setText(due == null ? "Set due date" : "Due " + formatDue(localTime(due)));
+            feedback.setText(due == null ? "No due date for the next task." : "Due date will be saved with the new task.");
         } else if (controller.supportsDetails()) {
-            controller.setDueAt(task.getId(), time == null ? null : time.atZone(java.time.ZoneId.systemDefault()).toInstant());
-        } else feedback.setText("Task scheduling is unavailable.");
+            controller.setDueAt(task.getId(), due);
+        } else {
+            feedback.setText("Task scheduling is unavailable.");
+        }
         taskList.repaint();
     }
 

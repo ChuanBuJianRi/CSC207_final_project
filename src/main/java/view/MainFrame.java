@@ -108,7 +108,9 @@ public class MainFrame extends JFrame {
         forecast.addActionListener(e -> {
             if (weatherDialog == null) {
                 weatherDialog = new JDialog(this, "Your weather", false);
-                weatherDialog.setContentPane(weather); weatherDialog.setSize(860, 600);
+                weatherDialog.setContentPane(weather);
+                WorkspaceTheme.styleDialog(weatherDialog);
+                weatherDialog.setSize(860, 600);
                 weatherDialog.setLocationRelativeTo(this);
             }
             weatherDialog.setVisible(true); weatherDialog.toFront();
@@ -146,9 +148,11 @@ public class MainFrame extends JFrame {
                 if (agentDialog == null) {
                 agentDialog = new JDialog(this, "Your assistant", false);
                 JPanel body = new JPanel(new BorderLayout(0, 18));
+                body.setBackground(WorkspaceTheme.BG);
                 body.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
                 body.add(WorkspaceTheme.label("What would you like to know about your notes?", 18, WorkspaceTheme.INK), BorderLayout.NORTH);
                 body.add(agent, BorderLayout.CENTER); agentDialog.setContentPane(body);
+                WorkspaceTheme.styleDialog(agentDialog);
                 agentDialog.setSize(800, 720);
                 agentDialog.setMinimumSize(new Dimension(620, 600));
                 agentDialog.setLocationRelativeTo(this);

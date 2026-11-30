@@ -3,6 +3,7 @@ package view;
 import com.formdev.flatlaf.FlatLightLaf;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 
 /** Shared presentation tokens. No domain or persistence behavior. */
 public final class WorkspaceTheme {
@@ -41,6 +42,41 @@ public final class WorkspaceTheme {
         UIManager.put("ToggleButton.selectedForeground", ACCENT);
         UIManager.put("ScrollBar.width", 10);
         UIManager.put("ScrollPane.border", BorderFactory.createLineBorder(LINE));
+        UIManager.put("OptionPane.background", SURFACE);
+        UIManager.put("OptionPane.foreground", INK);
+        UIManager.put("OptionPane.messageForeground", INK);
+        UIManager.put("OptionPane.messageFont", new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+        UIManager.put("OptionPane.buttonFont", new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        UIManager.put("OptionPane.border", BorderFactory.createEmptyBorder(18, 22, 16, 22));
+        UIManager.put("OptionPane.padding", new Insets(18, 22, 16, 22));
+        UIManager.put("OptionPane.messageAreaBorder", BorderFactory.createEmptyBorder());
+        UIManager.put("OptionPane.buttonAreaBorder", BorderFactory.createEmptyBorder(16, 0, 0, 0));
+        UIManager.put("OptionPane.sameSizeButtons", Boolean.TRUE);
+        UIManager.put("Button.default.background", ACCENT);
+        UIManager.put("Button.default.foreground", Color.WHITE);
+        UIManager.put("Button.default.hoverBackground", ACCENT.darker());
+        UIManager.put("Button.default.pressedBackground", ACCENT.darker().darker());
+        UIManager.put("Button.default.focusedBackground", ACCENT);
+        UIManager.put("Button.default.focusedForeground", Color.WHITE);
+        UIManager.put("CheckBox.foreground", INK);
+        UIManager.put("RadioButton.foreground", INK);
+        UIManager.put("ComboBox.background", SURFACE);
+        UIManager.put("ComboBox.foreground", INK);
+        UIManager.put("List.background", SURFACE);
+        UIManager.put("TextField.background", SURFACE);
+        UIManager.put("TextArea.background", SURFACE);
+        UIManager.put("Separator.foreground", LINE);
+    }
+
+    /** Gives custom dialogs the same page background and spacing as the workspace. */
+    public static void styleDialog(javax.swing.JDialog dialog) {
+        if (dialog == null) {
+            return;
+        }
+        if (dialog.getContentPane() instanceof javax.swing.JComponent) {
+            ((javax.swing.JComponent) dialog.getContentPane()).setBackground(BG);
+        }
+        dialog.getRootPane().setBorder(BorderFactory.createEmptyBorder());
     }
 
     public static JLabel label(String text, int size, Color color) {
@@ -66,4 +102,31 @@ public final class WorkspaceTheme {
         panel.setOpaque(false);
         return panel;
     }
+
+    static JPanel roundedCard(JPanel content) {
+        return new RoundedCard(content);
+    }
+
+    private static final class RoundedCard extends JPanel {
+        private RoundedCard(JPanel content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+            add(content, BorderLayout.NORTH);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D canvas = (Graphics2D) graphics.create();
+            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D outline = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, 16, 16);
+            canvas.setColor(SURFACE);
+            canvas.fill(outline);
+            canvas.setColor(LINE);
+            canvas.draw(outline);
+            canvas.dispose();
+        }
+    }
+
 }

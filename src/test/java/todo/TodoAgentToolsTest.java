@@ -32,6 +32,8 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -100,6 +102,21 @@ class TodoAgentToolsTest {
         assertEquals(0, refreshes.get());
         assertTrue(store.findAll().isEmpty());
         assertTrue(payload(call(dispatcher, "list_tasks", "{}")).getJSONArray("tasks").isEmpty());
+    }
+
+    @Test
+    void acceptsDateOnlyDeadlinesAndRejectsInvalidDatesBeforeSaving() {
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        JSONObject arguments = new JSONObject().put("title", "Review notes").put("dueAt", "2026-02-30");
+        AgentToolResult invalid = call(dispatcher, "add_task", arguments.toString());
+        assertFalse(invalid.isSuccess());
+        assertTrue(store.findAll().isEmpty());
+        assertEquals(0, refreshes.get());
+
+        arguments.put("dueAt", day.toString());
+        AgentToolResult success = call(dispatcher, "add_task", arguments.toString());
+        assertTrue(success.isSuccess());
+        assertEquals(day.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant(), store.findAll().get(0).getDueAt());
     }
 
     @Test

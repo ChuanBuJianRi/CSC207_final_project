@@ -1,6 +1,7 @@
 package interface_adapter.todo;
 
 import entity.Task;
+import entity.TaskDate;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,6 +27,9 @@ import use_case.todo.list_tasks.ListTasksInteractor;
 import use_case.todo.list_tasks.ListTasksOutputBoundary;
 import use_case.todo.list_tasks.ListTasksOutputData;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -149,19 +153,18 @@ public final class TodoAgentTools {
                 .put("required", required).toString();
     }
 
-    private static java.time.Instant deadline(JSONObject arguments) {
-        if (!arguments.has("dueAt") || arguments.isNull("dueAt")) return null;
+    private static Instant deadline(JSONObject arguments) {
+        if (arguments.isNull("dueAt")) {
+            return null;
+        }
         Object raw = arguments.get("dueAt");
-        if (!(raw instanceof String)) throw new IllegalArgumentException("dueAt must be a local date and time.");
-        if (((String) raw).isBlank()) return null;
+        if (!(raw instanceof String)) {
+            throw new IllegalArgumentException("dueAt must be a local date or date and time.");
+        }
         try {
-            java.time.LocalDateTime local = java.time.LocalDateTime.parse((String) raw);
-            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
-            java.util.List<java.time.ZoneOffset> offsets = zone.getRules().getValidOffsets(local);
-            if (offsets.size() != 1) throw new IllegalArgumentException("Choose an unambiguous deadline outside a daylight-saving transition.");
-            return local.toInstant(offsets.get(0));
-        } catch (java.time.format.DateTimeParseException error) {
-            throw new IllegalArgumentException("dueAt must use yyyy-MM-ddTHH:mm.");
+            return TaskDate.parseDeadline((String) raw, ZoneId.systemDefault());
+        } catch (DateTimeException error) {
+            throw new IllegalArgumentException(error.getMessage(), error);
         }
     }
 

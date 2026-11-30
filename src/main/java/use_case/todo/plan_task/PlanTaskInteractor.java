@@ -27,11 +27,6 @@ public final class PlanTaskInteractor implements PlanTaskInputBoundary {
             presenter.prepareFailView("Enter a task title.");
             return;
         }
-        Integer estimate = details.getEstimateMinutes();
-        if (estimate != null && estimate < 1) {
-            presenter.prepareFailView("Estimated minutes must be greater than zero.");
-            return;
-        }
 
         Optional<Task> updated;
         try {
