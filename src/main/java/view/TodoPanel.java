@@ -26,6 +26,8 @@ import java.awt.Font;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -267,11 +269,11 @@ public final class TodoPanel extends JPanel {
         int selectedIndex = -1;
         int pending = 0;
         int done = 0;
-        tasks.clear();
 
-        java.util.List<Task> newestFirst = new java.util.ArrayList<>(viewModel.getTasks());
-        java.util.Collections.reverse(newestFirst);
-        for (Task task : newestFirst) {
+        List<Task> allTasks = viewModel.getTasks();
+        List<Task> visibleTasks = new ArrayList<>();
+        for (int index = allTasks.size() - 1; index >= 0; index--) {
+            Task task = allTasks.get(index);
             taskColors.computeIfAbsent(task.getId(), id -> taskColors.size() % CARD_COLORS.length);
             if (task.isCompleted()) {
                 if (previouslyPending.remove(task.getId())) session.completed(task.getId(), java.time.LocalDateTime.now());
@@ -280,14 +282,17 @@ public final class TodoPanel extends JPanel {
                 previouslyPending.add(task.getId());
                 pending++;
             }
-            if (filter.matches(task) && task.getTitle().toLowerCase(Locale.ROOT).contains(query)) {
+            if (filter.matches(task)
+                    && (query.isEmpty() || task.getTitle().toLowerCase(Locale.ROOT).contains(query))) {
                 if (selected != null && selected.getId().equals(task.getId())) {
-                    selectedIndex = tasks.size();
+                    selectedIndex = visibleTasks.size();
                 }
-                tasks.addElement(task);
+                visibleTasks.add(task);
             }
         }
 
+        tasks.clear();
+        tasks.addAll(visibleTasks);
         taskList.setSelectedIndex(selectedIndex);
         String summary = pending + " pending  ·  " + done + " done";
         if (pending + done == 0) {
