@@ -1,9 +1,9 @@
-# Desktop Assistant
+# StudyDesk
 
 A Java 11 Swing desktop note-taking and task assistant with a blue-and-white FlatLaf workspace.
 Primary navigation contains **My day** and **Notes**. Weather lives in the top-right
 header, profile/settings are under the user icon, and the assistant opens from the
-bottom-right robot button.
+bottom-right **AI assistant** button.
 
 ## Product specification and team
 
@@ -17,8 +17,8 @@ GitHub handles identify the five members; full names have not been supplied.
 | Lead | User story | MVP use case | Status |
 | --- | --- | --- | --- |
 | ChuanBuJianRi | US-A: Get assistance while reviewing proposed note/task creation | UC-A: Review an assistant creation draft | Implemented |
-| yaakov-lio | US-T: Maintain and recover a study checklist | UC-T: Maintain a study checklist | Basic task CRUD and completion implemented; durable scheduling pending |
-| Friedforks | US-N: Write, find, revise, and recover study notes | UC-N: Save and retrieve a study note | Saved note CRUD implemented; durable folders pending |
+| yaakov-lio | US-T: Maintain and recover a study checklist | UC-T: Maintain a study checklist | Task CRUD, persisted dates, completion/reopening and sorting implemented |
+| Friedforks | US-N: Write, find, revise, and recover study notes | UC-N: Save and retrieve a study note | Saved note CRUD, nested folders and sorting implemented |
 | zangkai233 | US-W: Check weather to plan daily activities | UC-W: Check a daily forecast | Implemented; live demo requires provider access |
 | wzutoro | US-C: Organize important dates as events | UC-C: Maintain calendar events | Partial: use cases exist; desktop UI and durable storage pending |
 
@@ -40,14 +40,18 @@ its reports once published. Hosted CI has not yet been verified for this change.
 
 ## Current functionality and limitations
 
-The frontend preview adds folder CRUD and drag-to-folder, local image insertion
-and management, due-date controls, completion moods, and a profile/location form
-with offline Country → Province / State → City dropdowns.
-Folders, profile values and task dates are **session-only** until their feature
-owners implement persistence. Existing note/task CRUD remains stored in SQLite.
-Images are saved as Markdown links to their original local files. See
-[optimization and backend handoff](docs/optimization.md) for workflows, limitations,
-proposed interfaces and owner acceptance criteria.
+The workspace now saves local profiles, locations, task dates, folder hierarchies,
+note membership, sort preferences, task filters, and the last selected page in SQLite.
+Choose **Continue as guest** to defer profile setup without a prompt on every restart;
+use the user menu to create/edit a profile later. This is a single local workspace,
+not an authenticated account system. Clearing the profile keeps notes and tasks.
+
+Task sorting keeps unfinished tasks first, with newest, oldest, title A–Z, or due
+soonest ordering within each group. Completing or reopening a task reorders it immediately. Notes offer recently
+edited, newest created, and title A–Z. Unknown legacy task dates remain unavailable.
+Images are Markdown links to their original local files; chat history and unsaved
+drafts are not restored after restart. Calendar UI/storage and reminders remain
+outside this iteration. See [workspace behavior and remaining work](docs/optimization.md).
 
 Current modules:
 
@@ -60,23 +64,40 @@ Current modules:
   New task/note requests appear as editable chat drafts: change the fields, then choose
   **Confirm & create** or **Discard**. Only confirmed drafts are saved.
   Task drafts keep the name and deadline separate. The deadline is editable and
-  applied to My day for this session only; relative exam deadlines require a known
+  saved atomically with the task; relative exam deadlines require a known
   exam date. Date-only deadlines default to 23:59 local time, shown before confirmation.
-- **Todo** — add, edit, complete, and delete tasks saved locally in SQLite.
-  Search by title and filter by status. Deletion asks for confirmation.
+- **Todo** — add, edit, complete, reopen, and delete tasks saved locally in SQLite.
+  Search by title, filter by status, and choose a saved sort order. Deletion asks for confirmation.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
 - **Weather** — Xweather forecasts by location and date.
 
 ### Notes
 
+The left library shows folders and notes together in one scrolling area. Open a
+folder, then choose **New folder** or **New note** there. New note immediately saves
+an empty **Untitled note** in that location and opens it for writing; edit its title
+as needed. Search/tag filters clear when creating so the new note stays visible.
+Each location lists only its direct subfolders and notes; the root does not repeat
+notes filed elsewhere. Right-click a note to rename it or **Move up one level**.
+Right-click a folder to rename it, or drag it onto another folder to move its whole
+subtree. Moves reject same-name conflicts and moving into itself or a descendant.
+
 Write Markdown in the editor. Use **Preview** to open the rendered HTML and
 Changes pane beside it; the editor starts with preview hidden. The preview renders GitHub-flavored Markdown
 (tables, task lists, strikethrough, inserted text, autolinks, footnotes,
 images, clickable links) and LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
-`\[...\]`). Use the tag field for comma-separated tags, the search field for
-title/body search, and the tag dropdown to filter. Notes are saved explicitly
-with the Save button; unsaved edits are protected when switching notes.
+`\[...\]`). Use **Tags** to scroll through existing tags and select several by
+clicking their checkboxes; click again to remove one, or type a new tag and choose
+**Add**. Selection stays open until **Done** or clicking outside. The search field
+searches title/body; the sidebar tag dropdown filters notes. Edits are saved explicitly
+with the Save button. Switching notes/folders, creating another note, or closing the
+workspace offers Save, Discard, or Cancel; a failed save keeps the draft open.
+
+Insert PNG/JPEG/GIF files with **Images → Insert image** or drag them into the editor.
+Insertion opens Preview automatically. Large images scale proportionally to the
+preview width, including when the divider is resized. The Markdown still links to
+the original file, so keep that file available after saving the note.
 
 The Notes page also has an on-demand **Agent** window:
 

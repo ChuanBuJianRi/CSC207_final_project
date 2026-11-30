@@ -28,6 +28,10 @@ public interface TaskDataAccessInterface {
      */
     Optional<Task> markCompleted(String taskId);
 
+    default Optional<Task> markCompleted(String taskId, java.time.Instant completedAt) {
+        return markCompleted(taskId);
+    }
+
     /**
      * Updates only the title. Returns the resulting task, or empty for an unknown ID.
      * Throws IllegalStateException on storage failure.

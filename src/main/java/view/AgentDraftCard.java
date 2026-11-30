@@ -67,7 +67,7 @@ final class AgentDraftCard extends JPanel {
             dateInput.add(clearDue, BorderLayout.EAST);
             clearDue.addActionListener(event -> dueField.setText(""));
             JPanel timing = WorkspaceTheme.transparent(new BorderLayout(0, 5));
-            timing.add(field("Due date · local time (session only)", dateInput), BorderLayout.NORTH);
+            timing.add(field("Due date · local time (saved with the task)", dateInput), BorderLayout.NORTH);
             String explanation = "Date only: 23:59. Leave blank for no deadline.";
             String timingNote = arguments.isNull("timingNote") ? "" : text(arguments, "timingNote");
             if (!timingNote.isBlank()) explanation += "\n" + timingNote;

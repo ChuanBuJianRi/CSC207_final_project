@@ -262,11 +262,11 @@ class TodoPanelTest {
             JList<?> list = (JList<?>) scroll.getViewport().getView();
             list.setSize(700, 300);
             list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                    0, 0, 12, 90, 1, false));
+                    0, 0, 12, 90, 1, false, java.awt.event.MouseEvent.BUTTON1));
             assertTrue(store.findAll().get(0).isCompleted());
             assertFalse(store.findAll().get(1).isCompleted());
             list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                    0, 0, 12, 250, 1, false));
+                    0, 0, 12, 250, 1, false, java.awt.event.MouseEvent.BUTTON1));
             assertFalse(store.findAll().get(1).isCompleted());
             controller.loadTasks();
             assertTrue(((Task) list.getModel().getElementAt(1)).isCompleted());

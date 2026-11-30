@@ -36,6 +36,10 @@ public final class NotesController {
         createNote.execute(new CreateNoteInputData(title, markdown, parseTags(tagsText)));
     }
 
+    public void createNoteInFolder(String title, String markdown, String tagsText, String folderId) {
+        createNote.execute(new CreateNoteInputData(title, markdown, parseTags(tagsText), folderId));
+    }
+
     public void updateNote(String noteId, String title, String markdown, String tagsText) {
         updateNote.execute(new UpdateNoteInputData(
                 noteId, title, markdown, parseTags(tagsText)));

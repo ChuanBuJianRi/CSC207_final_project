@@ -2,6 +2,7 @@ package view;
 
 import org.junit.jupiter.api.Test;
 import javax.swing.*;
+import interface_adapter.notes.FolderController;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.atomic.AtomicReference;
@@ -10,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class NoteFoldersTest {
     @Test void singleClickEntersChildrenAndBackReturnsOneLevelAtATime() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            WorkspaceSession session = new WorkspaceSession();
+            FolderController session = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
             String school = session.createFolder("School");
             String course = session.createFolder(school, "CSC236");
             String lectures = session.createFolder(course, "Lectures");
@@ -20,37 +21,37 @@ class NoteFoldersTest {
             JButton back = findBack(panel);
             assertFalse(back.isEnabled());
             list.setSelectedValue(school, true);
-            assertEquals(WorkspaceSession.ALL, current.get());
-            click(list, 2);
+            assertEquals(FolderController.ALL, current.get());
+            click(list, 0);
             assertEquals(school, current.get());
             assertEquals(1, list.getModel().getSize());
             assertEquals(course, list.getModel().getElementAt(0));
-            assertEquals("All notes / School", findPath(panel).getText());
+            assertEquals("Notes / School", findPath(panel).getText());
             click(list, 0);
             assertEquals(course, current.get());
-            assertEquals("All notes / School / CSC236", findPath(panel).getText());
+            assertEquals("Notes / School / CSC236", findPath(panel).getText());
             list.setSelectedIndex(0);
             list.getActionMap().get("openFolder").actionPerformed(null);
             assertEquals(lectures, current.get());
             assertEquals(0, list.getModel().getSize());
-            assertEquals("All notes / School / CSC236 / Lectures", findPath(panel).getText());
+            assertEquals("Notes / School / CSC236 / Lectures", findPath(panel).getText());
             back.doClick(0); assertEquals(course, current.get());
             back.doClick(0); assertEquals(school, current.get());
-            back.doClick(0); assertEquals(WorkspaceSession.ALL, current.get());
+            back.doClick(0); assertEquals(FolderController.ALL, current.get());
             assertFalse(back.isEnabled());
         });
     }
 
     @Test void secondClickDoesNotAccidentallyEnterAChildAtTheSamePosition() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            WorkspaceSession session = new WorkspaceSession();
+            FolderController session = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
             String school = session.createFolder("School");
             String course = session.createFolder(school, "Course");
             String lectures = session.createFolder(course, "Lectures");
             AtomicReference<String> current = new AtomicReference<>();
             NoteFolders panel = new NoteFolders(session, current::set, () -> {});
             JList<?> list = find(panel, JList.class);
-            click(list, 2);
+            click(list, 0);
             click(list, 0);
             list.dispatchEvent(new MouseEvent(list, MouseEvent.MOUSE_CLICKED, 0, 0,
                     12, 12, 2, false, MouseEvent.BUTTON1));
@@ -59,26 +60,28 @@ class NoteFoldersTest {
         });
     }
 
-    @Test void unfiledHasNoSiblingFoldersAndBackRestoresRoot() throws Exception {
+    @Test void rootShowsOnlyChildFoldersAndBackRestoresRoot() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            WorkspaceSession session = new WorkspaceSession();
+            FolderController session = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
             String school = session.createFolder("School");
             AtomicReference<String> current = new AtomicReference<>();
             NoteFolders panel = new NoteFolders(session, current::set, () -> {});
             JList<?> list = find(panel, JList.class);
-            click(list, 1);
-            assertEquals(WorkspaceSession.INBOX, current.get());
+            assertEquals(1, list.getModel().getSize());
+            assertEquals(school, list.getModel().getElementAt(0));
+            click(list, 0);
+            assertEquals(school, current.get());
             assertEquals(0, list.getModel().getSize());
-            assertEquals("All notes / Unfiled", findPath(panel).getText());
+            assertEquals("Notes / School", findPath(panel).getText());
             findBack(panel).doClick(0);
-            assertEquals(WorkspaceSession.ALL, current.get());
-            assertEquals(school, list.getModel().getElementAt(2));
+            assertEquals(FolderController.ALL, current.get());
+            assertEquals(school, list.getModel().getElementAt(0));
         });
     }
 
     @Test void navigationUpdatesNoteFilterAndIgnoresClicksBelowFolderRows() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            WorkspaceSession session = new WorkspaceSession();
+            FolderController session = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
             String school = session.createFolder("School");
             String course = session.createFolder(school, "Course");
             session.moveNote("school-note", school);
@@ -89,7 +92,7 @@ class NoteFoldersTest {
                     .filter(id -> session.includes(folder, id)).collect(java.util.stream.Collectors.toList())), () -> {});
             JList<?> list = find(panel, JList.class);
             assertEquals(notes, visible.get());
-            click(list, 2);
+            click(list, 0);
             assertEquals(java.util.List.of("school-note"), visible.get());
             list.dispatchEvent(new MouseEvent(list, MouseEvent.MOUSE_CLICKED, 0, 0,
                     12, 150, 1, false, MouseEvent.BUTTON1));

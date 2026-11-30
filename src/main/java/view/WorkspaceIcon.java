@@ -20,6 +20,11 @@ public final class WorkspaceIcon implements Icon {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setColor(color); g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (kind) {
+            case "sparkles":
+                sparkle(g, 9, 13, 7);
+                sparkle(g, 19, 5, 3.5);
+                sparkle(g, 20, 20, 2.5);
+                break;
             case "robot":
                 g.drawRoundRect(3, 7, 18, 14, 6, 6); g.drawLine(12, 3, 12, 7);
                 g.fillOval(10, 1, 4, 4); g.fillOval(7, 11, 3, 3); g.fillOval(14, 11, 3, 3);
@@ -77,5 +82,16 @@ public final class WorkspaceIcon implements Icon {
             default: g.drawLine(5,12,19,12); g.drawLine(12,5,12,19);
         }
         g.dispose();
+    }
+    private static void sparkle(Graphics2D g, double x, double y, double radius) {
+        double inset = radius * 0.22;
+        Path2D star = new Path2D.Double();
+        star.moveTo(x, y - radius);
+        star.quadTo(x + inset, y - inset, x + radius, y);
+        star.quadTo(x + inset, y + inset, x, y + radius);
+        star.quadTo(x - inset, y + inset, x - radius, y);
+        star.quadTo(x - inset, y - inset, x, y - radius);
+        star.closePath();
+        g.fill(star);
     }
 }

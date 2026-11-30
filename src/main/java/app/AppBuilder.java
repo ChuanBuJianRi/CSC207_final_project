@@ -73,18 +73,25 @@ public class AppBuilder {
         SettingsController settingsController = new SettingsController(new AgentSettingsInteractor(openaiClient, appSettings));
         String defaultModel = settingsController.getDefaultModel();
 
-        TaskDataAccessInterface taskDataAccess = new SqliteTaskDAO(database);
+        SqliteTaskDAO taskDataAccess = new SqliteTaskDAO(database);
+        interface_adapter.preferences.PreferencesController preferences = new interface_adapter.preferences.PreferencesController(
+                new use_case.preferences.PreferenceInteractor(new data_access.SqlitePreferenceDAO(database)));
+        interface_adapter.profile.ProfileController profile = new interface_adapter.profile.ProfileController(
+                new use_case.profile.ProfileInteractor(new data_access.SqliteProfileDAO(database)));
         TodoViewModel todoViewModel = new TodoViewModel();
         TodoController todoController = buildTodoController(taskDataAccess, todoViewModel);
         TodoPanel todoPanel = new TodoPanel(todoController, todoViewModel);
+        todoPanel.setPreferences(preferences);
         List<AgentToolExecutor> todoTools = TodoAgentTools.create(taskDataAccess,
                 () -> SwingUtilities.invokeLater(todoController::loadTasks), todoPanel::confirmDeletion);
 
         NotesModule notes = buildNotesModule(
-                noteDataAccess, memoryDataAccess, openaiClient, defaultModel, todoTools);
+                noteDataAccess, memoryDataAccess, openaiClient, defaultModel, todoTools, new interface_adapter.notes.FolderController(
+                        new use_case.notes.folders.FolderInteractor(new data_access.SqliteFolderDAO(database))));
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
-        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController);
+        notes.panel.setPreferences(preferences);
+        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController, profile, preferences);
     }
 
     private WeatherPanel buildWeatherPanel() {
@@ -102,7 +109,7 @@ public class AppBuilder {
                                          AgentDataAccessInterface memoryDataAccess,
                                          OpenaiClient openaiClient,
                                          String defaultModel,
-                                         List<AgentToolExecutor> todoTools) {
+                                         List<AgentToolExecutor> todoTools, interface_adapter.notes.FolderController folders) {
         NotesViewModel viewModel = new NotesViewModel();
         NotesPresenter presenter = new NotesPresenter(viewModel);
 
@@ -134,7 +141,7 @@ public class AppBuilder {
 
         NotesPanel panel = new NotesPanel(controller, viewModel,
                 new AgentController(notesAgentInteractor), notesAgentViewModel,
-                defaultModel, null);
+                defaultModel, null, folders);
         panel.refresh();
         return new NotesModule(panel, dispatcher);
     }
@@ -150,13 +157,14 @@ public class AppBuilder {
         return new AgentPanel(new AgentController(interactor), viewModel, defaultModel);
     }
 
-    private TodoController buildTodoController(TaskDataAccessInterface taskDataAccess, TodoViewModel viewModel) {
+    private TodoController buildTodoController(SqliteTaskDAO taskDataAccess, TodoViewModel viewModel) {
         TodoPresenter presenter = new TodoPresenter(viewModel);
         AddTaskInteractor addTask = new AddTaskInteractor(taskDataAccess, presenter);
         ListTasksInteractor listTasks = new ListTasksInteractor(taskDataAccess, presenter);
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
         return new TodoController(addTask, listTasks, completeTask,
-                new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter));
+                new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter),
+                new use_case.todo.details.TaskDetailsInteractor(taskDataAccess, presenter));
     }
 
     private static final class NotesModule {

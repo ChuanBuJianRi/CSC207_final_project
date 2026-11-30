@@ -24,6 +24,48 @@ For a non-default asset directory, also supply `-DlocalSearchDir=/absolute/path`
 These integration tests use temporary databases and synthetic bilingual memories.
 They do not need an embedding API and do not modify the user's notes database.
 
+## Folder operations, image preview and StudyDesk branding: 2026-11-30
+
+`clean verify` passed with **323 tests: 316 passed, 7 optional native-search tests
+skipped, 0 failures/errors**. All five architecture rules passed; Checkstyle reported
+0 errors and 628 warnings. Evidence: [machine-readable record](quality-evidence/2026-11-30.json).
+
+New checks cover root-only note membership, note rename and repeated outward moves,
+folder drag/drop validation, subtree persistence after reopening SQLite, and rejected
+cycles/conflicts. Image checks load an encoded local filename, assert proportional
+layout, inspect painted pixels from both sides of a large image, and verify that
+file insertion opens Preview while invalid batches leave Markdown unchanged.
+The 900 × 650 Notes layout was rendered with a 1600 × 800 image; the complete image
+fits the preview column. Native OS drag gestures and live API calls were not exercised.
+
+The supplied StudyDesk logo is bundled as a classpath resource. A headless Swing
+render verified the sidebar wordmark fits its 162-pixel content width (149 pixels),
+transparent icons load at all window sizes, and unsupported desktop integration
+falls back without preventing startup. Native Dock appearance was not verified.
+
+## Durable workspace verification: 2026-11-29
+
+Base: main `67de8af`, plus local profile/preferences, task dates/reopening, sorting,
+durable note folders, unsaved-note handling, pending-first task ordering, the unified
+note library and multi-select tags. `clean verify` passed with **317 tests:
+310 passed, 7 optional native-search tests skipped, 0 failures/errors**.
+All five architecture dependency rules passed. Checkstyle recorded **0 errors and
+600 warnings**; warning cleanup remains open. Evidence: [machine-readable record](quality-evidence/2026-11-29.json).
+
+Tests reopen temporary SQLite stores, upgrade populated legacy task schemas, reject
+newer schemas, verify folder-assignment rollback, profile failure preservation,
+Agent deadline persistence, sort/selection restoration and Save/Discard/Cancel
+navigation. Completion/reopening reorders tasks while retaining selection, and all
+four sort strategies keep pending tasks first. Todo (including the colored date
+card and AI assistant button) and nested Notes layouts were rendered and visually
+inspected at 900 × 650. The redesigned note library, default-title creation,
+source/preview layout and scrolling multi-select tag popup were visually checked.
+Tests cover creating within a nested folder under active filters, cancelled creation,
+tag selection by mouse/keyboard, tag limits and restoration after reopening SQLite.
+Existing historical evidence below is retained separately; this run did
+not repeat live provider calls or optional native-search tests, and does not claim
+hosted CI or teammate review.
+
 ## Actual local verification: 2026-11-28
 
 Baseline: latest fetched main `2789fbb` (merged PR #24), plus this quality/documentation

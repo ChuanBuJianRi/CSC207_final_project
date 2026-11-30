@@ -53,8 +53,8 @@ def save(name, parts):
 
 
 def dependencies():
-    p = begin(1200, 760, 'Desktop Assistant production dependencies')
-    text(p, 40, 42, 'Desktop Assistant | dependency direction', 27, weight='bold', anchor='start')
+    p = begin(1200, 760, 'StudyDesk production dependencies')
+    text(p, 40, 42, 'StudyDesk | dependency direction', 27, weight='bold', anchor='start')
     text(p, 40, 72, 'Arrows point toward code that is depended on. They are not runtime call order.',
          16, MUTED, anchor='start')
     box(p, 40, 100, 1120, 83, 'AppBuilder: composition root',

@@ -74,7 +74,7 @@ files. No database password or embedding API key is required.
 
 `SqliteDatabase` provides the shared path and connection factory. Its base schema
 contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
-timeout, WAL mode, and records base schema version 2. The semantic adapter adds
+timeout, WAL mode, and records base schema version 3. The semantic adapter adds
 its derived vector/configuration tables lazily. Its own connections also enable
 foreign keys and the same busy timeout.
 
@@ -90,7 +90,8 @@ CREATE TABLE note_tag (
 );
 CREATE TABLE task (
     creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1))
+    title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
+    created_at TEXT, due_at TEXT, completed_at TEXT
 );
 CREATE INDEX idx_note_updated ON note(updated_at DESC);
 CREATE INDEX idx_note_tag_tag ON note_tag(tag);
@@ -101,9 +102,22 @@ case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
 without requiring model assets. Semantic indexing of note bodies is not automatic:
 Notes tools operate on the authoritative note records, while the memory index
 stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
-adds the task table for older databases and sets `user_version=2`, preserving
-existing notes and memories. Tasks retain creation order and completion state
-after restart.
+adds missing tables and nullable task-date columns and sets `user_version=3`,
+preserving IDs, task creation order, notes, tags and memories. Legacy task dates
+remain NULL. A future/newer schema is refused rather than downgraded.
+
+Version 3 also stores:
+
+- `user_profile`: one local name/city/region/country record, independent of API keys.
+- `workspace_preference`: validated sort/filter/page/onboarding choices.
+- `note_folder`: stable IDs, immutable parent IDs and normalized sibling-name keys.
+- `note_folder_member`: one folder per note; note/folder deletion removes only
+  membership rows. Removing a folder subtree preserves note content.
+
+New note content/tags/membership and new task title/deadline are atomic writes.
+Profile clearing does not touch notes, tasks, folders or preferences. Tests use
+fresh temporary databases and populated legacy schemas; no test migrates the user's
+real database. Startup performs the migration when the updated application runs.
 
 ## Memory tables
 

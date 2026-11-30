@@ -1,14 +1,14 @@
 package view;
 
 import javax.swing.*;
+import interface_adapter.notes.FolderController;
 import java.awt.*;
-import java.awt.datatransfer.*;
 import java.awt.event.*;
 import java.util.function.Consumer;
 
-/** Session-only folder navigation; moves never edit note text or tags. */
+/** One scrolling library for the current folder's subfolders and notes. */
 final class NoteFolders extends JPanel {
-    private final WorkspaceSession session;
+    private final FolderController session;
     private final DefaultListModel<String> model = new DefaultListModel<>();
     private final JList<String> list = new JList<>(model);
     private final JButton back = new JButton("←");
@@ -17,30 +17,41 @@ final class NoteFolders extends JPanel {
     private final JLabel empty = WorkspaceTheme.label("No subfolders", 12, WorkspaceTheme.MUTED);
     private final Consumer<String> selected;
     private final Runnable moved;
-    private String current = WorkspaceSession.ALL;
+    private final java.util.function.BooleanSupplier mayLeave;
+    private final JList<?> notes;
+    private String current = FolderController.ALL;
 
-    NoteFolders(WorkspaceSession session, Consumer<String> selected, Runnable moved) {
+    NoteFolders(FolderController session, Consumer<String> selected, Runnable moved) {
+        this(session, selected, moved, () -> true);
+    }
+
+    NoteFolders(FolderController session, Consumer<String> selected, Runnable moved,
+                java.util.function.BooleanSupplier mayLeave) {
+        this(session, selected, moved, mayLeave, null, null);
+    }
+
+    NoteFolders(FolderController session, Consumer<String> selected, Runnable moved,
+                java.util.function.BooleanSupplier mayLeave, JList<?> notes, JButton newNote) {
         super(new BorderLayout(0, 8));
+        this.notes = notes;
+        this.mayLeave = mayLeave;
         this.session = session; this.selected = selected; this.moved = moved;
         setOpaque(false);
         JPanel top = WorkspaceTheme.transparent(new BorderLayout(0, 8));
         JPanel heading = WorkspaceTheme.transparent(new BorderLayout());
-        heading.add(WorkspaceTheme.label("FOLDERS", 11, WorkspaceTheme.MUTED), BorderLayout.WEST);
-        JButton add = new JButton("+"); add.setToolTipText("New folder in the current location");
+        heading.add(WorkspaceTheme.label("LIBRARY", 11, WorkspaceTheme.MUTED), BorderLayout.WEST);
+        JButton add = new JButton("New folder"); add.setToolTipText("New folder in the current location");
+        add.setIcon(new WorkspaceIcon("folder", 16, WorkspaceTheme.ACCENT));
         add.getAccessibleContext().setAccessibleName("New folder");
         add.addActionListener(e -> create());
         JButton options = new JButton("…"); options.setToolTipText("Folder actions");
         options.getAccessibleContext().setAccessibleName("Folder actions");
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem rename = new JMenuItem("Rename folder…"); rename.addActionListener(e -> rename());
-        JMenuItem remove = new JMenuItem("Delete folder…"); remove.addActionListener(e -> delete());
-        menu.add(rename); menu.add(remove);
-        options.addActionListener(e -> {
-            boolean custom = isCustom(actionTarget());
-            rename.setEnabled(custom); remove.setEnabled(custom); menu.show(options, 0, options.getHeight());
-        });
+        options.addActionListener(e -> folderMenu(current).show(options, 0, options.getHeight()));
         JPanel controls = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        controls.add(add); controls.add(options); heading.add(controls, BorderLayout.EAST);
+        controls.add(options); heading.add(controls, BorderLayout.EAST);
+        JPanel creation = WorkspaceTheme.transparent(new GridLayout(1, 0, 6, 0));
+        creation.add(add);
+        if (newNote != null) creation.add(newNote);
         JPanel navigation = WorkspaceTheme.transparent(new BorderLayout(8, 0));
         back.setMargin(new Insets(3, 8, 3, 8));
         back.setToolTipText("Back to parent folder");
@@ -52,7 +63,8 @@ final class NoteFolders extends JPanel {
         path.getAccessibleContext().setAccessibleName("Current folder path");
         address.add(location, BorderLayout.NORTH); address.add(path, BorderLayout.SOUTH);
         navigation.add(back, BorderLayout.WEST); navigation.add(address, BorderLayout.CENTER);
-        top.add(heading, BorderLayout.NORTH); top.add(navigation, BorderLayout.SOUTH);
+        top.add(heading, BorderLayout.NORTH); top.add(creation, BorderLayout.CENTER);
+        top.add(navigation, BorderLayout.SOUTH);
         list.setFixedCellHeight(34); list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.getAccessibleContext().setAccessibleName("Note folders");
         list.setToolTipText("Click a folder to open it, or select it and press Enter");
@@ -65,6 +77,16 @@ final class NoteFolders extends JPanel {
             }
         });
         list.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) { showContextMenu(event); }
+            @Override public void mouseReleased(MouseEvent event) { showContextMenu(event); }
+            private void showContextMenu(MouseEvent event) {
+                if (!event.isPopupTrigger()) return;
+                int index = list.locationToIndex(event.getPoint());
+                if (index < 0 || !list.getCellBounds(index, index).contains(event.getPoint())) return;
+                list.setSelectedIndex(index);
+                folderMenu(model.get(index)).show(list, event.getX(), event.getY());
+            }
+
             @Override public void mouseClicked(MouseEvent event) {
                 int index = list.locationToIndex(event.getPoint());
                 // Navigate on release, after Swing has finished selecting the clicked row.
@@ -80,36 +102,59 @@ final class NoteFolders extends JPanel {
             }
         });
         list.setDropMode(DropMode.ON);
-        list.setTransferHandler(new TransferHandler() {
-            @Override public boolean canImport(TransferSupport support) {
-                if (!support.isDrop() || !support.isDataFlavorSupported(DataFlavor.stringFlavor)) return false;
-                int index = ((JList.DropLocation) support.getDropLocation()).getIndex();
-                return index >= 0 && index < model.size() && !WorkspaceSession.ALL.equals(model.get(index));
-            }
-            @Override public boolean importData(TransferSupport support) {
-                if (!canImport(support)) return false;
-                try {
-                    String data = (String) support.getTransferable().getTransferData(DataFlavor.stringFlavor);
-                    if (!data.startsWith("desktop-note:")) return false;
-                    String folder = model.get(((JList.DropLocation) support.getDropLocation()).getIndex());
-                    session.moveNote(data.substring("desktop-note:".length()), folder);
-                    moved.run(); return true;
-                } catch (Exception error) { return false; }
-            }
-        });
-        JScrollPane scroll = new JScrollPane(list);
+        list.setTransferHandler(new FolderTransferHandler(list, session, mayLeave,
+                () -> { rebuild(null); moved.run(); },
+                message -> JOptionPane.showMessageDialog(NoteFolders.this, message)));
+        if (!GraphicsEnvironment.isHeadless()) list.setDragEnabled(true);
+        list.setVisibleRowCount(0);
+        JPanel entries = new LibraryContents();
+        entries.setBackground(WorkspaceTheme.SURFACE);
+        entries.add(list, BorderLayout.NORTH);
+        if (notes != null) {
+            notes.setVisibleRowCount(0);
+            entries.add(notes, BorderLayout.CENTER);
+            notes.getModel().addListDataListener(new javax.swing.event.ListDataListener() {
+                public void intervalAdded(javax.swing.event.ListDataEvent event) { updateEmpty(); }
+                public void intervalRemoved(javax.swing.event.ListDataEvent event) { updateEmpty(); }
+                public void contentsChanged(javax.swing.event.ListDataEvent event) { updateEmpty(); }
+            });
+        }
+        JScrollPane scroll = new JScrollPane(entries);
+        scroll.getAccessibleContext().setAccessibleName("Folder contents");
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getVerticalScrollBar().setUnitIncrement(34);
         JPanel contents = WorkspaceTheme.transparent(new BorderLayout());
         empty.setHorizontalAlignment(SwingConstants.CENTER);
         contents.add(scroll, BorderLayout.CENTER); contents.add(empty, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH); add(contents, BorderLayout.CENTER);
-        add(WorkspaceTheme.label("Folders are session-only", 10, WorkspaceTheme.MUTED), BorderLayout.SOUTH);
-        setPreferredSize(new Dimension(225, 225)); rebuild(null);
+        setPreferredSize(new Dimension(270, 320)); rebuild(null);
     }
     private static boolean isCustom(String id) {
-        return id != null && !WorkspaceSession.ALL.equals(id) && !WorkspaceSession.INBOX.equals(id);
+        return id != null && !FolderController.ALL.equals(id) && !FolderController.INBOX.equals(id);
     }
-    private String actionTarget() { return list.getSelectedValue() == null ? current : list.getSelectedValue(); }
+    JPopupMenu folderMenu(String id) {
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem rename = new JMenuItem("Rename folder…");
+        rename.setEnabled(isCustom(id));
+        rename.addActionListener(event -> rename(id));
+        JMenuItem up = new JMenuItem("Move up one level");
+        up.setEnabled(isCustom(id) && !FolderController.ALL.equals(session.parentFolder(id)));
+        up.addActionListener(event -> {
+            try {
+                session.moveFolder(id, session.parentFolder(session.parentFolder(id)));
+                rebuild(null);
+            } catch (IllegalArgumentException | IllegalStateException error) {
+                JOptionPane.showMessageDialog(this, error.getMessage());
+            }
+        });
+        JMenuItem remove = new JMenuItem("Delete folder…");
+        remove.setEnabled(isCustom(id));
+        remove.addActionListener(event -> delete(id));
+        menu.add(rename); menu.add(up); menu.addSeparator(); menu.add(remove);
+        return menu;
+    }
     private void openFolder(String id) {
+        if (!current.equals(id) && !mayLeave.getAsBoolean()) { list.clearSelection(); return; }
         current = id;
         rebuild(null);
     }
@@ -117,43 +162,60 @@ final class NoteFolders extends JPanel {
         String name = JOptionPane.showInputDialog(this, "Folder name", "New folder", JOptionPane.PLAIN_MESSAGE);
         if (name == null) return;
         try {
-            String parent = WorkspaceSession.INBOX.equals(current) ? WorkspaceSession.ALL : current;
+            String parent = FolderController.INBOX.equals(current) ? FolderController.ALL : current;
             String id = session.createFolder(parent, name);
             current = parent; rebuild(id);
-        } catch (IllegalArgumentException error) { JOptionPane.showMessageDialog(this, error.getMessage()); }
+        } catch (IllegalArgumentException | IllegalStateException error) { JOptionPane.showMessageDialog(this, error.getMessage()); }
     }
-    private void rename() {
-        String id = actionTarget();
+    private void rename(String id) {
         if (!isCustom(id)) return;
         String name = JOptionPane.showInputDialog(this, "New folder name", session.folderName(id));
         if (name == null) return;
         try { session.renameFolder(id, name); rebuild(id.equals(current) ? null : id); }
-        catch (IllegalArgumentException error) { JOptionPane.showMessageDialog(this, error.getMessage()); }
+        catch (IllegalArgumentException | IllegalStateException error) { JOptionPane.showMessageDialog(this, error.getMessage()); }
     }
-    private void delete() {
-        String id = actionTarget();
+    private void delete(String id) {
         if (!isCustom(id)) return;
         if (JOptionPane.showConfirmDialog(this, "Delete folder \"" + session.folderName(id)
                 + "\" and all its subfolders?\nTheir notes will move to Unfiled. No notes will be deleted.",
                 "Delete folder", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        if (id.equals(current)) current = session.parentFolder(id);
-        session.deleteFolder(id); rebuild(null);
+        try {
+            String parent = session.parentFolder(id);
+            session.deleteFolder(id);
+            if (id.equals(current)) current = parent;
+            rebuild(null);
+        } catch (IllegalArgumentException | IllegalStateException error) { JOptionPane.showMessageDialog(this, error.getMessage()); }
     }
     private void rebuild(String selection) {
         model.clear();
-        if (WorkspaceSession.ALL.equals(current)) {
-            model.addElement(WorkspaceSession.ALL); model.addElement(WorkspaceSession.INBOX);
-            session.children(WorkspaceSession.ALL).forEach(model::addElement);
-        } else if (isCustom(current)) session.children(current).forEach(model::addElement);
+        if (!FolderController.INBOX.equals(current)) session.children(current).forEach(model::addElement);
         if (selection != null) list.setSelectedValue(selection, true);
-        else if (!isCustom(current)) list.setSelectedValue(current, true);
-        location.setText(session.folderName(current));
+        location.setText(FolderController.ALL.equals(current) ? "Notes" : session.folderName(current));
         location.setToolTipText(session.folderPath(current));
-        String fullPath = WorkspaceSession.ALL.equals(current) ? WorkspaceSession.ALL
-                : WorkspaceSession.ALL + " / " + session.folderPath(current);
+        String fullPath = FolderController.ALL.equals(current) ? "Notes"
+                : "Notes / " + session.folderPath(current);
         path.setText(fullPath); path.setToolTipText(fullPath);
-        back.setEnabled(!WorkspaceSession.ALL.equals(current));
-        empty.setVisible(model.isEmpty());
+        back.setEnabled(!FolderController.ALL.equals(current));
+        updateEmpty();
         selected.accept(current);
+    }
+    private void updateEmpty() {
+        empty.setText(notes == null ? "No subfolders" : "This folder is empty");
+        empty.setVisible(model.isEmpty() && (notes == null || notes.getModel().getSize() == 0));
+        revalidate();
+        repaint();
+    }
+
+    private static final class LibraryContents extends JPanel implements Scrollable {
+        LibraryContents() { super(new BorderLayout()); }
+        public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 34; }
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(34, visible.height - 34);
+        }
+        public boolean getScrollableTracksViewportWidth() { return true; }
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport && getParent().getHeight() > getPreferredSize().height;
+        }
     }
 }

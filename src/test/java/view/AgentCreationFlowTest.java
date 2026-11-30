@@ -52,8 +52,7 @@ class AgentCreationFlowTest {
         AgentInteractor agent = new AgentInteractor(gateway, new AgentPresenter(new AgentViewModel()),
                 memory, new AgentToolDispatcher(executors));
         MarkdownTranscript transcript = onEdt(MarkdownTranscript::new);
-        WorkspaceSession session = new WorkspaceSession();
-        onEdt(() -> { transcript.setTaskCreatedListener(session::setDue); return null; });
+
         AgentCreationReview review = onEdt(transcript::newCreationReview);
         FutureTask<Void> work = new FutureTask<>(() -> {
             agent.execute(new AgentInputData("Create something", "test-model", "medium", review));
@@ -86,7 +85,8 @@ class AgentCreationFlowTest {
                 if (confirm) {
                     assertEquals("My reviewed title", tasks.findAll().get(0).getTitle());
                     assertEquals(java.time.LocalDateTime.of(2026, 12, 18, 23, 59),
-                            onEdt(() -> session.due(tasks.findAll().get(0).getId())));
+                            new SqliteTaskDAO(database).findAll().get(0).getDueAt()
+                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime());
                 }
                 assertTrue(notes.search(null, null).isEmpty());
             } else {

@@ -47,13 +47,10 @@ final class ChatCreationReview implements AgentCreationReview {
             if (card != null && result.isSuccess() && "add_task".equals(result.getName())) {
                 try {
                     String id = new org.json.JSONObject(result.getContent()).getString("id");
-                    boolean applied = transcript.applyTaskCreation(id, card.confirmedDue());
-                    if (!applied && card.confirmedDue() != null) {
-                        card.status.setText("Task created. Set its due date in My day.");
-                    }
+                    transcript.applyTaskCreation(id, card.confirmedDue());
                 } catch (RuntimeException error) {
-                    card.status.setText("Task created. Set its due date in My day.");
-                    transcript.addErrorMessage("The task was saved, but its session date could not be applied.");
+                    card.status.setText("Task saved. Reopen My day to refresh the list.");
+                    transcript.addErrorMessage("The task was saved, but the task list could not be refreshed.");
                 }
             }
             if (!result.isSuccess()) transcript.addErrorMessage(result.getContent());
