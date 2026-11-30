@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
@@ -30,6 +31,17 @@ public final class TaskDate {
             return new TaskDate(calendarDate(parsed.toLocalDate()), parsed);
         }
         return new TaskDate(calendarDate(LocalDate.parse(value)), null);
+    }
+
+    /** Resolves a deadline in the workspace zone. A date by itself is due at 23:59. */
+    public static Instant parseDeadline(String text, ZoneId zone) {
+        TaskDate date;
+        try {
+            date = parse(text);
+        } catch (DateTimeParseException exception) {
+            throw new DateTimeException("Use a valid deadline in yyyy-MM-dd or yyyy-MM-dd HH:mm format.", exception);
+        }
+        return date == null ? null : date.toDeadline(zone);
     }
 
     public LocalDate getDate() {

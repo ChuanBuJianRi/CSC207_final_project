@@ -226,7 +226,7 @@ final class TodoDetailsPanel extends JPanel {
                     (TaskDetails.Priority) priority.getSelectedItem(), tags.getText().strip(), notes.getText());
             String enteredDeadline = deadline.getText().strip();
             Instant dueAt = savedValues.get(DEADLINE_FIELD).equals(enteredDeadline)
-                    ? savedDeadline : parseDeadline(enteredDeadline);
+                    ? savedDeadline : TaskDate.parseDeadline(enteredDeadline, ZoneId.systemDefault());
             String editedTitle = title.getText();
             controller.saveDetails(taskId, details, dueAt,
                     editedTitle.equals(savedValues.get(TITLE_FIELD)) ? null : editedTitle);
@@ -237,6 +237,8 @@ final class TodoDetailsPanel extends JPanel {
             setFeedback(exception.getMessage());
         } catch (NumberFormatException exception) {
             setFeedback("Enter estimated minutes as a whole number.");
+        } catch (IllegalArgumentException exception) {
+            setFeedback(exception.getMessage());
         }
         return false;
     }
@@ -370,11 +372,6 @@ final class TodoDetailsPanel extends JPanel {
 
     private static String deadlineText(Instant value) {
         return value == null ? "" : LocalDateTime.ofInstant(value, ZoneId.systemDefault()).toString().replace('T', ' ');
-    }
-
-    private static Instant parseDeadline(String text) {
-        TaskDate value = TaskDate.parse(text);
-        return value == null ? null : value.toDeadline(ZoneId.systemDefault());
     }
 
     private static String format(Instant value) {

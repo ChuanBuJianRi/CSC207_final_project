@@ -310,8 +310,15 @@ class TodoPanelTest {
             LocalDate today = LocalDate.now();
             field(panel, "Planned start").setText(today + " 09:00");
             field(panel, "Deadline").setText(today.toString());
-            field(panel, "Estimate (minutes)").setText("45");
+            field(panel, "Estimate (minutes)").setText("0");
             field(panel, "Tags").setText("CSC207, Demo");
+            button(panel, "Save details").doClick(0);
+            assertNull(store.findAll().get(0).getDueAt());
+            assertNull(store.findAll().get(0).getDetails().getEstimateMinutes());
+            assertNotNull(findComponent(panel, JLabel.class,
+                    label -> "Estimated minutes must be greater than zero.".equals(label.getText())));
+
+            field(panel, "Estimate (minutes)").setText("45");
             button(panel, "Save details").doClick(0);
             Task planned = (Task) tasks.getModel().getElementAt(0);
             assertEquals(today.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant(), planned.getDueAt());
