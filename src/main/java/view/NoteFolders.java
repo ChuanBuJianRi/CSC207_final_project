@@ -13,11 +13,11 @@ final class NoteFolders extends JPanel {
     private final JList<String> list = new JList<>(model);
     private final JButton back = new JButton("←");
     private final JLabel location = WorkspaceTheme.label("All notes", 13, WorkspaceTheme.INK);
+    private final JLabel path = WorkspaceTheme.label("All notes", 11, WorkspaceTheme.MUTED);
     private final JLabel empty = WorkspaceTheme.label("No subfolders", 12, WorkspaceTheme.MUTED);
     private final Consumer<String> selected;
     private final Runnable moved;
     private String current = WorkspaceSession.ALL;
-    private boolean rebuilding;
 
     NoteFolders(WorkspaceSession session, Consumer<String> selected, Runnable moved) {
         super(new BorderLayout(0, 8));
@@ -47,11 +47,15 @@ final class NoteFolders extends JPanel {
         back.getAccessibleContext().setAccessibleName("Back to parent folder");
         back.addActionListener(e -> openFolder(session.parentFolder(current)));
         location.setFont(location.getFont().deriveFont(Font.BOLD));
-        navigation.add(back, BorderLayout.WEST); navigation.add(location, BorderLayout.CENTER);
+        JPanel address = WorkspaceTheme.transparent(new BorderLayout(0, 3));
+        location.getAccessibleContext().setAccessibleName("Current folder");
+        path.getAccessibleContext().setAccessibleName("Current folder path");
+        address.add(location, BorderLayout.NORTH); address.add(path, BorderLayout.SOUTH);
+        navigation.add(back, BorderLayout.WEST); navigation.add(address, BorderLayout.CENTER);
         top.add(heading, BorderLayout.NORTH); top.add(navigation, BorderLayout.SOUTH);
         list.setFixedCellHeight(34); list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.getAccessibleContext().setAccessibleName("Note folders");
-        list.setToolTipText("Double-click a folder to open it, or select it and press Enter");
+        list.setToolTipText("Click a folder to open it, or select it and press Enter");
         list.setCellRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> l, Object value, int i, boolean select, boolean focus) {
                 super.getListCellRendererComponent(l, session.folderName((String) value), i, select, focus);
@@ -60,14 +64,12 @@ final class NoteFolders extends JPanel {
                 setIconTextGap(8); setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8)); return this;
             }
         });
-        list.addListSelectionListener(e -> {
-            String id = list.getSelectedValue();
-            if (!e.getValueIsAdjusting() && !rebuilding && id != null && !isCustom(id)) openFolder(id);
-        });
         list.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent event) {
                 int index = list.locationToIndex(event.getPoint());
-                if (SwingUtilities.isLeftMouseButton(event) && event.getClickCount() == 2 && index >= 0
+                // Navigate on release, after Swing has finished selecting the clicked row.
+                // Ignore the second click of a double-click so it cannot enter a child at the same position.
+                if (SwingUtilities.isLeftMouseButton(event) && event.getClickCount() == 1 && index >= 0
                         && list.getCellBounds(index, index).contains(event.getPoint())) openFolder(model.get(index));
             }
         });
@@ -138,18 +140,20 @@ final class NoteFolders extends JPanel {
         session.deleteFolder(id); rebuild(null);
     }
     private void rebuild(String selection) {
-        rebuilding = true;
         model.clear();
-        if (!isCustom(current)) {
+        if (WorkspaceSession.ALL.equals(current)) {
             model.addElement(WorkspaceSession.ALL); model.addElement(WorkspaceSession.INBOX);
             session.children(WorkspaceSession.ALL).forEach(model::addElement);
-        } else session.children(current).forEach(model::addElement);
+        } else if (isCustom(current)) session.children(current).forEach(model::addElement);
         if (selection != null) list.setSelectedValue(selection, true);
         else if (!isCustom(current)) list.setSelectedValue(current, true);
         location.setText(session.folderName(current));
         location.setToolTipText(session.folderPath(current));
+        String fullPath = WorkspaceSession.ALL.equals(current) ? WorkspaceSession.ALL
+                : WorkspaceSession.ALL + " / " + session.folderPath(current);
+        path.setText(fullPath); path.setToolTipText(fullPath);
         back.setEnabled(!WorkspaceSession.ALL.equals(current));
         empty.setVisible(model.isEmpty());
-        rebuilding = false; selected.accept(current);
+        selected.accept(current);
     }
 }
