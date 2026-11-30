@@ -3,6 +3,7 @@ package view;
 import com.formdev.flatlaf.FlatLightLaf;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 
 /** Shared presentation tokens. No domain or persistence behavior. */
 public final class WorkspaceTheme {
@@ -101,4 +102,31 @@ public final class WorkspaceTheme {
         panel.setOpaque(false);
         return panel;
     }
+
+    static JPanel roundedCard(JPanel content) {
+        return new RoundedCard(content);
+    }
+
+    private static final class RoundedCard extends JPanel {
+        private RoundedCard(JPanel content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+            add(content, BorderLayout.NORTH);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D canvas = (Graphics2D) graphics.create();
+            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D outline = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, 16, 16);
+            canvas.setColor(SURFACE);
+            canvas.fill(outline);
+            canvas.setColor(LINE);
+            canvas.draw(outline);
+            canvas.dispose();
+        }
+    }
+
 }

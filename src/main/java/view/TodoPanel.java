@@ -331,11 +331,7 @@ public final class TodoPanel extends JPanel {
     }
 
     private boolean showDeleteDialog(Task task) {
-        Object[] options = {"Delete", "Cancel"};
-        String message = "Permanently delete this task?\n\n"
-                + task.getTitle() + "\nTask ID: " + task.getId();
-        return JOptionPane.showOptionDialog(this, message, "Delete task", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0;
+        return TaskConfirmationDialog.askToDelete(this, task.getTitle());
     }
 
     private void updateView(PropertyChangeEvent event) {
