@@ -13,12 +13,24 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,6 +47,8 @@ import java.util.Objects;
  * The selected task's editable planning fields and recorded times.
  */
 final class TodoDetailsPanel extends JPanel {
+    private static final int COLUMN_GAP = 16;
+    private static final int TWO_COLUMN_WIDTH = 700;
     private static final DateTimeFormatter ACTUAL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
             .withZone(ZoneId.systemDefault());
 
@@ -50,7 +64,7 @@ final class TodoDetailsPanel extends JPanel {
     private final JTextField estimateMinutes = new JTextField(7);
     private final JComboBox<TaskDetails.Priority> priority = new JComboBox<>(TaskDetails.Priority.values());
     private final JTextField tags = new JTextField(16);
-    private final JTextArea notes = new JTextArea(7, 20);
+    private final JTextArea notes = new JTextArea(5, 20);
     private final Map<String, Draft> drafts = new HashMap<>();
 
     private String taskId;
@@ -71,67 +85,82 @@ final class TodoDetailsPanel extends JPanel {
                 controller.editTask(taskId, updated);
             }
         });
-        JPanel navigation = WorkspaceTheme.transparent(new BorderLayout());
-        JPanel backArea = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        backArea.add(back);
-        navigation.add(backArea, BorderLayout.WEST);
-        navigation.add(rename, BorderLayout.EAST);
+        JButton save = WorkspaceTheme.primary("Save details");
+        save.addActionListener(event -> save(controller));
+        JPanel actions = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.TRAILING, 8, 0));
+        actions.add(rename);
+        actions.add(save);
+        JPanel navigation = WorkspaceTheme.transparent(new BorderLayout(8, 0));
+        navigation.add(back, BorderLayout.WEST);
+        navigation.add(actions, BorderLayout.EAST);
 
         title.putClientProperty("html.disable", Boolean.TRUE);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 23f));
-        JPanel heading = WorkspaceTheme.transparent(new BorderLayout(10, 9));
+        activity.setForeground(WorkspaceTheme.MUTED);
+        feedback.setForeground(WorkspaceTheme.MUTED);
+        feedback.setVisible(false);
+        JPanel taskSummary = WorkspaceTheme.transparent(new BorderLayout(0, 6));
+        taskSummary.add(title, BorderLayout.NORTH);
+        taskSummary.add(activity, BorderLayout.CENTER);
+        taskSummary.add(feedback, BorderLayout.SOUTH);
+        JPanel heading = WorkspaceTheme.transparent(new BorderLayout(0, 12));
         heading.add(navigation, BorderLayout.NORTH);
-        heading.add(title, BorderLayout.CENTER);
-        heading.add(activity, BorderLayout.EAST);
+        heading.add(new DetailCard(taskSummary), BorderLayout.CENTER);
         add(heading, BorderLayout.NORTH);
 
-        JPanel scheduleFields = new JPanel(new GridLayout(0, 2, 10, 10));
-        field(scheduleFields, "Planned start", plannedStart);
-        field(scheduleFields, "Planned finish", plannedFinish);
-        field(scheduleFields, "Deadline", deadline);
-        field(scheduleFields, "Estimate (minutes)", estimateMinutes);
+        JPanel scheduleFields = WorkspaceTheme.transparent(new GridLayout(0, 2, 12, 12));
+        scheduleFields.add(field("Planned start", plannedStart));
+        scheduleFields.add(field("Planned finish", plannedFinish));
+        scheduleFields.add(field("Deadline", deadline));
+        scheduleFields.add(field("Estimate (minutes)", estimateMinutes));
+        String dateHint = "Use yyyy-MM-dd or yyyy-MM-dd HH:mm";
+        plannedStart.setToolTipText(dateHint);
+        plannedFinish.setToolTipText(dateHint);
+        deadline.setToolTipText(dateHint + ". A date-only deadline is due at 23:59.");
 
-        JPanel actualTimes = new JPanel(new GridLayout(0, 1, 0, 5));
+        JPanel scheduleHints = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 3));
+        scheduleHints.add(WorkspaceTheme.label(dateHint, 12, WorkspaceTheme.MUTED));
+        scheduleHints.add(WorkspaceTheme.label("Date-only deadlines are due at 23:59.", 12, WorkspaceTheme.MUTED));
+        JPanel actualTimes = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 5));
+        actualStart.setForeground(WorkspaceTheme.MUTED);
+        actualFinish.setForeground(WorkspaceTheme.MUTED);
         actualTimes.add(actualStart);
         actualTimes.add(actualFinish);
-        JPanel schedule = new JPanel(new BorderLayout(0, 12));
-        schedule.add(new JLabel("Use yyyy-MM-dd or yyyy-MM-dd HH:mm. A date-only deadline is due at 23:59."), BorderLayout.NORTH);
+        JPanel schedule = WorkspaceTheme.transparent(new BorderLayout(0, 14));
+        schedule.add(scheduleHints, BorderLayout.NORTH);
         schedule.add(scheduleFields, BorderLayout.CENTER);
         schedule.add(actualTimes, BorderLayout.SOUTH);
 
-        JPanel organizationFields = new JPanel(new GridLayout(0, 2, 10, 10));
-        field(organizationFields, "Priority", priority);
+        JPanel organizationFields = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 12));
+        organizationFields.add(field("Priority", priority));
         tags.setToolTipText("Separate tags with commas.");
-        field(organizationFields, "Tags", tags);
+        organizationFields.add(field("Tags", tags));
         notes.setLineWrap(true);
         notes.setWrapStyleWord(true);
+        notes.setMargin(new Insets(8, 10, 8, 10));
+        JScrollPane notesScroll = new JScrollPane(notes);
+        notesScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         JLabel notesLabel = new JLabel("Notes");
         notesLabel.setLabelFor(notes);
-        JPanel notesArea = new JPanel(new BorderLayout(0, 6));
+        JPanel notesArea = WorkspaceTheme.transparent(new BorderLayout(0, 6));
         notesArea.add(notesLabel, BorderLayout.NORTH);
-        notesArea.add(new JScrollPane(notes), BorderLayout.CENTER);
-        JPanel organization = new JPanel(new BorderLayout(0, 12));
+        notesArea.add(notesScroll, BorderLayout.CENTER);
+        JPanel organization = WorkspaceTheme.transparent(new BorderLayout(0, 12));
         organization.add(organizationFields, BorderLayout.NORTH);
         organization.add(notesArea, BorderLayout.CENTER);
 
-        JPanel columns = new JPanel(new GridLayout(1, 2, 20, 0));
-        columns.add(section("Schedule", schedule));
-        columns.add(section("Organization", organization));
-        JPanel form = WorkspaceTheme.transparent(new BorderLayout());
-        form.add(columns, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(form, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+        DetailColumns columns = new DetailColumns(section("Schedule", schedule), section("Organization", organization));
+        JScrollPane scroll = new JScrollPane(columns, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getViewport().setBackground(WorkspaceTheme.BG);
+        scroll.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                columns.updateWidth(scroll.getViewport().getExtentSize().width);
+            }
+        });
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
         add(scroll, BorderLayout.CENTER);
-
-        JButton save = WorkspaceTheme.primary("Save details");
-        save.addActionListener(event -> save(controller));
-        JPanel actions = WorkspaceTheme.transparent(new BorderLayout(8, 0));
-        actions.add(feedback, BorderLayout.CENTER);
-        actions.add(save, BorderLayout.EAST);
-        add(actions, BorderLayout.SOUTH);
     }
 
     void showTask(Task task) {
@@ -183,6 +212,7 @@ final class TodoDetailsPanel extends JPanel {
 
     void setFeedback(String message) {
         feedback.setText(message);
+        feedback.setVisible(!message.isBlank());
     }
 
     void markSaved(String id) {
@@ -235,18 +265,109 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     private static JPanel section(String name, JPanel content) {
-        JPanel section = new JPanel(new BorderLayout());
-        section.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(name),
-                BorderFactory.createEmptyBorder(12, 14, 14, 14)));
-        section.add(content, BorderLayout.NORTH);
-        return section;
+        JLabel heading = WorkspaceTheme.label(name, 16, WorkspaceTheme.INK);
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD));
+        JPanel section = WorkspaceTheme.transparent(new BorderLayout(0, 14));
+        section.add(heading, BorderLayout.NORTH);
+        section.add(content, BorderLayout.CENTER);
+        return new DetailCard(section);
     }
 
-    private static void field(JPanel fields, String text, JComponent input) {
+    private static JPanel field(String text, JComponent input) {
         JLabel label = new JLabel(text);
         label.setLabelFor(input);
-        fields.add(label);
-        fields.add(input);
+        JPanel field = WorkspaceTheme.transparent(new BorderLayout(0, 5));
+        field.add(label, BorderLayout.NORTH);
+        field.add(input, BorderLayout.CENTER);
+        return field;
+    }
+
+    private static final class DetailCard extends JPanel {
+        private DetailCard(JPanel content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+            add(content, BorderLayout.NORTH);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D canvas = (Graphics2D) graphics.create();
+            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D outline = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, 16, 16);
+            canvas.setColor(WorkspaceTheme.SURFACE);
+            canvas.fill(outline);
+            canvas.setColor(WorkspaceTheme.LINE);
+            canvas.draw(outline);
+            canvas.dispose();
+        }
+    }
+
+    private static final class DetailColumns extends JPanel implements Scrollable {
+        private final GridBagLayout grid = new GridBagLayout();
+        private final JPanel schedule;
+        private final JPanel organization;
+        private boolean sideBySide;
+
+        private DetailColumns(JPanel schedule, JPanel organization) {
+            this.schedule = schedule;
+            this.organization = organization;
+            setLayout(grid);
+            setOpaque(false);
+            add(schedule);
+            add(organization);
+            arrange(false);
+        }
+
+        private void updateWidth(int width) {
+            boolean wide = width >= TWO_COLUMN_WIDTH;
+            if (wide != sideBySide) {
+                arrange(wide);
+                revalidate();
+            }
+        }
+
+        private void arrange(boolean wide) {
+            sideBySide = wide;
+            GridBagConstraints position = new GridBagConstraints();
+            position.weightx = 1;
+            position.anchor = GridBagConstraints.FIRST_LINE_START;
+            position.fill = GridBagConstraints.HORIZONTAL;
+            position.gridx = 0;
+            position.gridy = 0;
+            position.insets = wide ? new Insets(0, 0, 0, COLUMN_GAP) : new Insets(0, 0, COLUMN_GAP, 0);
+            grid.setConstraints(schedule, position);
+            position.gridx = wide ? 1 : 0;
+            position.gridy = wide ? 0 : 1;
+            position.insets = new Insets(0, 0, 0, 0);
+            grid.setConstraints(organization, position);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(18, visibleRect.height - 18);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 
     private static final class Draft {
