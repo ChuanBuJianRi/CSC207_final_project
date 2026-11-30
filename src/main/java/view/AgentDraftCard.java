@@ -1,5 +1,7 @@
 package view;
 
+import entity.TaskDate;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import use_case.agent.AgentToolCall;
@@ -7,6 +9,10 @@ import use_case.agent.AgentToolResult;
 
 import javax.swing.*;
 import java.awt.*;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.concurrent.CompletableFuture;
 
 /** Editable creation proposal; the existing tool executes only after confirmation. */
@@ -16,7 +22,7 @@ final class AgentDraftCard extends JPanel {
     final JTextField tagsField = new JTextField();
     final JTextField dueField = new JTextField();
     final JButton clearDue = new JButton("Clear");
-    private java.time.LocalDateTime confirmedDue;
+    private LocalDateTime confirmedDue;
     final JButton confirm = WorkspaceTheme.primary("Confirm & create");
     final JButton discard = new JButton("Discard");
     final JLabel status = new JLabel(" ");
@@ -128,14 +134,14 @@ final class AgentDraftCard extends JPanel {
         } else {
             try {
                 confirmedDue = parseDue(dueField.getText());
-            } catch (java.time.DateTimeException error) {
-                status.setText("Use a valid date: yyyy-MM-dd HH:mm.");
+            } catch (DateTimeException error) {
+                status.setText(error.getMessage());
                 dueField.requestFocusInWindow();
                 return;
             }
             if (confirmedDue != null) {
                 edited.put("dueAt", confirmedDue.toString());
-                dueField.setText(confirmedDue.format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")));
+                dueField.setText(confirmedDue.toString().replace('T', ' '));
             }
         }
         setLocked();
@@ -143,18 +149,13 @@ final class AgentDraftCard extends JPanel {
         decision.complete(new AgentToolCall(proposed.getId(), proposed.getName(), edited.toString()));
     }
 
-    static java.time.LocalDateTime parseDue(String value) {
-        if (value == null || value.isBlank()) return null;
-        String text = value.strip();
-        if (text.matches("\\d{4}-\\d{2}-\\d{2}")) {
-            return java.time.LocalDate.parse(text).atTime(23, 59);
-        }
-        return java.time.LocalDateTime.parse(text.replace('T', ' '),
-                java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
-                        .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+    static LocalDateTime parseDue(String value) {
+        ZoneId zone = ZoneId.systemDefault();
+        Instant due = TaskDate.parseDeadline(value, zone);
+        return due == null ? null : LocalDateTime.ofInstant(due, zone);
     }
 
-    java.time.LocalDateTime confirmedDue() { return confirmedDue; }
+    LocalDateTime confirmedDue() { return confirmedDue; }
 
     void cancel() {
         if (!decision.isDone()) {
@@ -166,7 +167,7 @@ final class AgentDraftCard extends JPanel {
 
     void showResult(AgentToolResult result) {
         status.setText(result.isSuccess() ? (note ? "Note created." : confirmedDue == null
-                ? "Task created." : "Task created. Due date set for this session.")
+                ? "Task created." : "Task created. Deadline saved.")
                 : "Not created. Draft kept for copying.");
         status.setToolTipText(result.isSuccess() ? null : result.getContent());
     }

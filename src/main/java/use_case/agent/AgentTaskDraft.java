@@ -12,7 +12,7 @@ final class AgentTaskDraft {
                 "{\"type\":\"object\",\"properties\":{"
                         + "\"title\":{\"type\":\"string\",\"description\":\"Concise subject and action in the user's language; "
                         + "exclude deadline phrases and conversational instructions. Preserve course codes.\"},"
-                        + "\"dueAt\":{\"type\":\"string\",\"description\":\"Optional local deadline in yyyy-MM-ddTHH:mm format. "
+                        + "\"dueAt\":{\"type\":\"string\",\"description\":\"Optional local deadline as yyyy-MM-dd or yyyy-MM-ddTHH:mm. "
                         + "Omit when no deadline was requested. A date without a specified time uses 23:59. "
                         + "Do not guess an unknown exam/event date.\"},"
                         + "\"timingNote\":{\"type\":\"string\",\"description\":\"Brief explanation of the reference date "

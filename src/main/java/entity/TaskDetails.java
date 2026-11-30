@@ -33,6 +33,9 @@ public final class TaskDetails {
 
     public TaskDetails(TaskDate plannedStart, TaskDate plannedEnd, Integer estimateMinutes,
                        Priority priority, String tags, String notes) {
+        if (estimateMinutes != null && estimateMinutes < 1) {
+            throw new IllegalArgumentException("Estimated minutes must be greater than zero.");
+        }
         this.plannedStart = plannedStart;
         this.plannedEnd = plannedEnd;
         this.estimateMinutes = estimateMinutes;
