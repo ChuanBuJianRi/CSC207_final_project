@@ -96,20 +96,30 @@ final class LocationPicker extends JPanel {
         updating = true;
         DefaultComboBoxModel<LocationCatalog.Region> regions = new DefaultComboBoxModel<>(); regions.addElement(null);
         LocationCatalog.Country selected = (LocationCatalog.Country) country.getSelectedItem();
-        if (selected != null) selected.regions.forEach(regions::addElement);
+        if (selected != null) {
+            regions.addAll(selected.regions);
+        }
         region.setModel(regions); region.setSelectedIndex(0); region.setEnabled(selected != null && !selected.regions.isEmpty());
-        resetCities(); updating = false; updateHint();
+        refreshCities();
+        updating = false;
+        updateHint();
     }
     private void regionChanged() {
-        updating = true; resetCities();
-        LocationCatalog.Region selected = (LocationCatalog.Region) region.getSelectedItem();
-        if (selected != null) selected.cities.forEach(city::addItem);
-        city.setSelectedIndex(0); city.setEnabled(selected != null && !selected.cities.isEmpty());
-        updating = false; updateHint();
+        updating = true;
+        refreshCities();
+        updating = false;
+        updateHint();
     }
-    private void resetCities() {
-        DefaultComboBoxModel<String> cities = new DefaultComboBoxModel<>(); cities.addElement(null);
-        city.setModel(cities); city.setSelectedIndex(0); city.setEnabled(false);
+    private void refreshCities() {
+        LocationCatalog.Region selected = (LocationCatalog.Region) region.getSelectedItem();
+        DefaultComboBoxModel<String> cities = new DefaultComboBoxModel<>();
+        cities.addElement(null);
+        if (selected != null) {
+            cities.addAll(selected.cities);
+        }
+        city.setModel(cities);
+        city.setSelectedIndex(0);
+        city.setEnabled(selected != null && !selected.cities.isEmpty());
     }
     private void updateHint() {
         LocationCatalog.Country c = (LocationCatalog.Country) country.getSelectedItem();
