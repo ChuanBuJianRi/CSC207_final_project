@@ -88,7 +88,7 @@ Right-click a folder to rename it, or drag it onto another folder to move its wh
 subtree. Moves reject same-name conflicts and moving into itself or a descendant.
 
 Write Markdown in the editor. Use **Preview** to open the rendered HTML and
-Changes pane beside it; the editor starts with preview hidden. The preview renders GitHub-flavored Markdown
+Changes pane below it; the editor starts with preview hidden. The preview renders GitHub-flavored Markdown
 (tables, task lists, strikethrough, inserted text, autolinks, footnotes,
 images, clickable links) and LaTeX math (`$...$`, `$$...$$`, `\(...\)`,
 `\[...\]`). Use **Tags** to scroll through existing tags and select several by
@@ -103,7 +103,8 @@ Insertion opens Preview automatically. Large images scale proportionally to the
 preview width, including when the divider is resized. The Markdown still links to
 the original file, so keep that file available after saving the note.
 
-The Notes page also has an on-demand **Agent** window:
+The Notes page also has an on-demand **Assistant** window, opened from the
+**Assistant** button in the editor actions or the **AI assistant** footer button:
 
 - Quick actions: **Summarize**, **Rewrite**, **Generate tags**, **Continue**,
   **Explain**.

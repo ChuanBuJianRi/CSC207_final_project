@@ -18,6 +18,7 @@ class MarkdownRendererTest {
 
         assertTrue(html.contains("<img"));
         assertTrue(html.contains("src=\"file:"));
+        assertTrue(html.contains("align=\"absmiddle\""));
         assertTrue(html.contains("alt=\"e^{i\\pi}+1=0\""));
         assertFalse(html.contains("$e^{i\\pi}"));
     }

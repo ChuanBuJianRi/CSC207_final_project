@@ -237,6 +237,13 @@ public final class NotesPanel extends JPanel {
         JPanel actions = WorkspaceTheme.transparent(new BorderLayout());
         JPanel tools = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.LEFT, 6, 0));
         tools.add(previewToggle);
+        JButton assistant = new JButton("Assistant");
+        assistant.setIcon(new WorkspaceIcon("sparkles", 16, WorkspaceTheme.ACCENT));
+        assistant.setToolTipText("Open the notes assistant");
+        assistant.getAccessibleContext().setAccessibleName("Open notes assistant");
+        assistant.setEnabled(notesAgentPanel != null);
+        assistant.addActionListener(event -> openAssistant());
+        tools.add(assistant);
         JButton images = new JButton("Images");
         javax.swing.JPopupMenu imageMenu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem insert = new javax.swing.JMenuItem("Insert image…");
@@ -389,7 +396,7 @@ public final class NotesPanel extends JPanel {
         noteList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         noteList.getAccessibleContext().setAccessibleName("Notes");
         noteList.setCellRenderer(new NoteRenderer());
-        noteList.setFixedCellHeight(52);
+        noteList.setFixedCellHeight(58);
         installNoteMenu();
 
         markdownArea.setLineWrap(true);
@@ -424,7 +431,7 @@ public final class NotesPanel extends JPanel {
         previewTabs.getAccessibleContext().setAccessibleName("Preview or agent changes");
 
         sourcePreview = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT,
+                JSplitPane.VERTICAL_SPLIT,
                 titledScroll("", markdownArea),
                 previewTabs);
         sourcePreview.setResizeWeight(0.55);
@@ -490,9 +497,6 @@ public final class NotesPanel extends JPanel {
         JPanel center = new JPanel(new BorderLayout(8, 0));
         center.setOpaque(false);
         center.add(split, BorderLayout.CENTER);
-        if (notesAgentPanel != null) {
-            center.add(notesAgentPanel, BorderLayout.EAST);
-        }
         return center;
     }
 
@@ -787,6 +791,7 @@ public final class NotesPanel extends JPanel {
             titleField.setText(note.getTitle());
             tagPicker.setSelectedTags(note.getTags());
             markdownArea.setText(note.getMarkdown());
+            markdownArea.setCaretPosition(0);
         } finally {
             suppressDocumentEvents = false;
         }
@@ -1226,12 +1231,25 @@ public final class NotesPanel extends JPanel {
             super.getListCellRendererComponent(list, value, index, selected, focused);
             if (value instanceof Note) {
                 Note note = (Note) value;
-                String meta = note.getTags().isEmpty()
+                List<String> tags = note.getTags();
+                String tagText;
+                if (tags.isEmpty()) {
+                    tagText = "";
+                } else if (tags.size() <= 2) {
+                    tagText = String.join(" · ", tags);
+                } else {
+                    tagText = tags.get(0) + " · " + tags.get(1) + " +" + (tags.size() - 2);
+                }
+                String meta = tagText.isEmpty()
                         ? UPDATED_FORMAT.format(note.getUpdatedAt())
-                        : escapeHtml(String.join(" · ", note.getTags()))
-                        + " · " + UPDATED_FORMAT.format(note.getUpdatedAt());
-                setText("<html><b>" + escapeHtml(note.getTitle()) + "</b><br>"
+                        : escapeHtml(tagText) + " · " + UPDATED_FORMAT.format(note.getUpdatedAt());
+                String title = note.getTitle();
+                if (title.length() > 38) {
+                    title = title.substring(0, 37) + "…";
+                }
+                setText("<html><b>" + escapeHtml(title) + "</b><br>"
                         + "<font color='#64748b'>" + meta + "</font></html>");
+                setToolTipText(note.getTitle() + (tags.isEmpty() ? "" : "\n" + String.join(", ", tags)));
                 setIcon(new WorkspaceIcon("notes", 18, WorkspaceTheme.ACCENT));
                 setIconTextGap(8);
                 setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));

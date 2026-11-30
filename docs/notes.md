@@ -60,7 +60,7 @@ reset steps are in `database/README.md`.
 
 ## In-Notes agent pane
 
-`view.NotesAgentPanel` is a compact right-side assistant scoped to the open
+`view.NotesAgentPanel` is an on-demand assistant dialog scoped to the open
 note. It offers:
 
 - Quick actions: Summarize, Rewrite, Generate tags, Continue, Explain.
@@ -75,10 +75,11 @@ The panel only sends when a saved note is open and there are no unsaved
 edits. It shares the `AgentToolDispatcher` and local memory store with the
 Agent tab; its requests use the same notes tools.
 
-The pane can be closed with its `×` button or the toolbar **Agent** toggle;
-the toolbar **Preview** toggle closes/reopens the preview/changes panel.
-Closing either panel gives the Markdown editor more room, and selecting a
-quote automatically reopens the agent pane.
+The assistant opens from the **Assistant** button in the editor actions (or
+the global **AI assistant** footer button) and closes with its `×` button.
+The **Preview** toggle shows/hides the preview/changes pane below the editor,
+giving the Markdown editor more room when closed. Selecting a quote
+automatically opens the assistant.
 
 ### Selection quoting
 
