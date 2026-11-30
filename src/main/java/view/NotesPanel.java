@@ -1169,6 +1169,7 @@ public final class NotesPanel extends JPanel {
                     @Override public void windowClosing(java.awt.event.WindowEvent event) { setAgentPaneVisible(false); }
                 });
                 assistantDialog.setContentPane(notesAgentPanel);
+                WorkspaceTheme.styleDialog(assistantDialog);
                 assistantDialog.setSize(560, 780);
                 assistantDialog.setMinimumSize(new Dimension(460, 660));
                 assistantDialog.setLocationRelativeTo(this);
