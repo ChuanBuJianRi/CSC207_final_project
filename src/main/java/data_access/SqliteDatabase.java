@@ -1,18 +1,24 @@
 package data_access;
 
+import entity.TaskDate;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Opens the single local SQLite database used by the app and creates its schema.
  */
 public final class SqliteDatabase {
-    public static final int SCHEMA_VERSION = 3;
+    public static final int SCHEMA_VERSION = 4;
     public static final String DEFAULT_PATH = "data/notes.db";
     public static final String PATH_ENV = "NOTES_DB_PATH";
 
@@ -62,8 +68,10 @@ public final class SqliteDatabase {
         try (Connection connection = connect();
              Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA journal_mode = WAL");
-            try (java.sql.ResultSet version = statement.executeQuery("PRAGMA user_version")) {
-                if (version.next() && version.getInt(1) > SCHEMA_VERSION) {
+            int schemaVersion;
+            try (ResultSet version = statement.executeQuery("PRAGMA user_version")) {
+                schemaVersion = version.next() ? version.getInt(1) : 0;
+                if (schemaVersion > SCHEMA_VERSION) {
                     throw new IllegalStateException("This database was created by a newer app version.");
                 }
             }
@@ -94,6 +102,16 @@ public final class SqliteDatabase {
             addColumn(connection, "task", "created_at", "TEXT");
             addColumn(connection, "task", "due_at", "TEXT");
             addColumn(connection, "task", "completed_at", "TEXT");
+            addColumn(connection, "task", "planned_start", "TEXT");
+            addColumn(connection, "task", "planned_end", "TEXT");
+            addColumn(connection, "task", "estimate_minutes", "INTEGER CHECK (estimate_minutes > 0)");
+            addColumn(connection, "task", "priority", "TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('HIGH', 'NORMAL', 'LOW'))");
+            addColumn(connection, "task", "tags", "TEXT NOT NULL DEFAULT ''");
+            addColumn(connection, "task", "notes", "TEXT NOT NULL DEFAULT ''");
+            addColumn(connection, "task", "started_at", "TEXT");
+            if (schemaVersion < SCHEMA_VERSION && hasColumn(connection, "task", "deadline")) {
+                migratePlanningDeadlines(connection);
+            }
             statement.execute("CREATE TABLE IF NOT EXISTS user_profile (id INTEGER PRIMARY KEY CHECK (id = 1),"
                     + "name TEXT NOT NULL, city TEXT NOT NULL, region TEXT NOT NULL, country TEXT NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS workspace_preference (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
@@ -110,12 +128,36 @@ public final class SqliteDatabase {
     }
 
     private static void addColumn(Connection connection, String table, String column, String type) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             java.sql.ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
-            while (columns.next()) if (column.equals(columns.getString("name"))) return;
-        }
+        if (hasColumn(connection, table, column)) return;
         try (Statement statement = connection.createStatement()) {
             statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+        }
+    }
+
+    private static boolean hasColumn(Connection connection, String table, String column) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) {
+                if (column.equals(columns.getString("name"))) return true;
+            }
+            return false;
+        }
+    }
+
+    private static void migratePlanningDeadlines(Connection connection) throws SQLException {
+        ZoneId localZone = ZoneId.systemDefault();
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery(
+                     "SELECT id, deadline FROM task WHERE due_at IS NULL AND NULLIF(TRIM(deadline), '') IS NOT NULL");
+             PreparedStatement update = connection.prepareStatement("UPDATE task SET due_at = ? WHERE id = ?")) {
+            while (rows.next()) {
+                TaskDate deadline = TaskDate.parse(rows.getString("deadline"));
+                LocalDateTime local = deadline.hasTime() ? deadline.asStart() : deadline.getDate().atTime(23, 59);
+                update.setString(1, local.atZone(localZone).toInstant().toString());
+                update.setString(2, rows.getString("id"));
+                update.addBatch();
+            }
+            update.executeBatch();
         }
     }
 }

@@ -3,6 +3,8 @@ package data_access;
 import entity.Memory;
 import entity.Note;
 import entity.Task;
+import entity.TaskDate;
+import entity.TaskDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,12 +13,14 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SqliteTaskDAOTest {
     @TempDir
@@ -71,6 +75,46 @@ class SqliteTaskDAOTest {
         assertEquals(1, loaded.size());
         assertEquals("Original title", loaded.get(0).getTitle());
         assertFalse(loaded.get(0).isCompleted());
+    }
+
+    @Test
+    void upgradesBothVersionThreeLayoutsAndKeepsARemovedDeadlineCleared() throws Exception {
+        SqliteDatabase database = new SqliteDatabase(tempDir.resolve("planning.db"));
+        try (Connection connection = database.connect(); Statement sql = connection.createStatement()) {
+            sql.execute("CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,"
+                    + " title TEXT NOT NULL, completed INTEGER NOT NULL, due_at TEXT, deadline TEXT)");
+            sql.execute("INSERT INTO task (id, title, completed, deadline) VALUES ('planning', 'Existing plan', 0, '2026-12-04')");
+            sql.execute("INSERT INTO task (id, title, completed, due_at, deadline) "
+                    + "VALUES ('main', 'Existing deadline', 1, '2026-12-05T16:00:00Z', '2026-12-04')");
+            sql.execute("PRAGMA user_version = 3");
+        }
+        database.initializeSchema();
+        SqliteTaskDAO tasks = new SqliteTaskDAO(database);
+        Instant migrated = TaskDate.parse("2026-12-04").toDeadline(ZoneId.systemDefault());
+        assertEquals(migrated, tasks.findAll().get(0).getDueAt());
+        assertEquals(Instant.parse("2026-12-05T16:00:00Z"), tasks.findAll().get(1).getDueAt());
+        assertNull(tasks.findAll().get(1).getCompletedAt());
+
+        TaskDetails details = new TaskDetails(TaskDate.parse("2026-12-01 10:00"), null,
+                90, TaskDetails.Priority.HIGH, "CSC207, Report", "Draft first");
+        tasks.updateDetails("planning", details.withEstimatedEnd(), null);
+        Instant started = tasks.markStarted("planning").orElseThrow().getStartedAt();
+        assertEquals(started, tasks.markStarted("planning").orElseThrow().getStartedAt());
+        Task completed = tasks.markCompleted("planning").orElseThrow();
+        tasks.rename("planning", "Submit the report");
+
+        SqliteDatabase reopened = new SqliteDatabase(database.getPath());
+        reopened.initializeSchema();
+        Task loaded = new SqliteTaskDAO(reopened).findAll().get(0);
+        assertNull(loaded.getDueAt());
+        assertEquals("Submit the report", loaded.getTitle());
+        assertEquals("2026-12-01T11:30", loaded.getDetails().getPlannedEnd().toString());
+        assertEquals(90, loaded.getDetails().getEstimateMinutes());
+        assertEquals(TaskDetails.Priority.HIGH, loaded.getDetails().getPriority());
+        assertTrue(loaded.getDetails().hasTag("csc207"));
+        assertEquals("Draft first", loaded.getDetails().getNotes());
+        assertEquals(started, loaded.getStartedAt());
+        assertEquals(completed.getCompletedAt(), loaded.getCompletedAt());
     }
 
     @Test

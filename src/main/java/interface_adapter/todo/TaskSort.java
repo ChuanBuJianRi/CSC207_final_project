@@ -8,7 +8,7 @@ import java.util.List;
 
 /** Pending tasks first, with the chosen presentation order within each completion group. */
 public enum TaskSort {
-    NEWEST("Newest first"), OLDEST("Oldest first"), TITLE("Title A–Z"), DUE("Due soonest");
+    NEWEST("Newest first"), OLDEST("Oldest first"), TITLE("Title A–Z"), DUE("Due soonest"), PRIORITY("Priority");
     private final String label;
     TaskSort(String label) { this.label = label; }
     public List<Task> apply(List<Task> input) {
@@ -26,6 +26,9 @@ public enum TaskSort {
                 break;
             case DUE:
                 tasks.sort(Comparator.comparing(Task::getDueAt, Comparator.nullsLast(Comparator.naturalOrder())));
+                break;
+            case PRIORITY:
+                tasks.sort(Comparator.comparing(task -> task.getDetails().getPriority()));
                 break;
             default: break;
         }

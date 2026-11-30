@@ -1,7 +1,10 @@
 package data_access;
 
 import entity.Task;
+import entity.TaskDetails;
 import use_case.todo.TaskDataAccessInterface;
+import use_case.todo.details.TaskDetailsDataAccess;
+import use_case.todo.plan_task.TaskPlanningDataAccess;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,7 +14,7 @@ import java.util.Optional;
 /**
  * Stores tasks for the lifetime of this DAO instance.
  */
-public final class InMemoryTaskDAO implements TaskDataAccessInterface, use_case.todo.details.TaskDetailsDataAccess {
+public final class InMemoryTaskDAO implements TaskDataAccessInterface, TaskDetailsDataAccess, TaskPlanningDataAccess {
     private final Map<String, Task> tasks = new LinkedHashMap<>();
 
     @Override
@@ -41,6 +44,16 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface, use_case.
 
     @Override public synchronized Optional<Task> setDueAt(String taskId, java.time.Instant at) {
         return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withDueAt(at)));
+    }
+
+    @Override
+    public synchronized Optional<Task> markStarted(String taskId) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withStartedAt(java.time.Instant.now())));
+    }
+
+    @Override
+    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details, java.time.Instant deadline) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withDetails(details, deadline)));
     }
 
     @Override

@@ -74,7 +74,7 @@ files. No database password or embedding API key is required.
 
 `SqliteDatabase` provides the shared path and connection factory. Its base schema
 contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
-timeout, WAL mode, and records base schema version 3. The semantic adapter adds
+timeout, WAL mode, and records base schema version 4. The semantic adapter adds
 its derived vector/configuration tables lazily. Its own connections also enable
 foreign keys and the same busy timeout.
 
@@ -91,7 +91,10 @@ CREATE TABLE note_tag (
 CREATE TABLE task (
     creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
-    created_at TEXT, due_at TEXT, completed_at TEXT
+    created_at TEXT, due_at TEXT, completed_at TEXT, started_at TEXT,
+    planned_start TEXT, planned_end TEXT, estimate_minutes INTEGER CHECK (estimate_minutes > 0),
+    priority TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('HIGH', 'NORMAL', 'LOW')),
+    tags TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX idx_note_updated ON note(updated_at DESC);
 CREATE INDEX idx_note_tag_tag ON note_tag(tag);
@@ -102,9 +105,14 @@ case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
 without requiring model assets. Semantic indexing of note bodies is not automatic:
 Notes tools operate on the authoritative note records, while the memory index
 stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
-adds missing tables and nullable task-date columns and sets `user_version=3`,
-preserving IDs, task creation order, notes, tags and memories. Legacy task dates
-remain NULL. A future/newer schema is refused rather than downgraded.
+adds missing tables and planning columns and sets `user_version=4`. It preserves
+existing IDs, creation order, deadlines, and actual timestamps. The migration
+copies an earlier planning preview's local deadline into `due_at` only when
+that task has no saved deadline in `due_at`. Unknown task dates remain NULL.
+The application refuses to open a database with a newer schema.
+
+Planned start and finish are local dates or local date-times. Creation, deadline,
+and actual start and completion are stored as UTC instants.
 
 Version 3 also stores:
 

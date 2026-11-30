@@ -1,5 +1,10 @@
 package interface_adapter.todo;
 
+import entity.TaskDetails;
+import use_case.todo.plan_task.PlanTaskInputBoundary;
+
+import java.time.Instant;
+
 import use_case.todo.add_task.AddTaskInputBoundary;
 import use_case.todo.add_task.AddTaskInputData;
 import use_case.todo.complete_task.CompleteTaskInputBoundary;
@@ -17,6 +22,8 @@ public final class TodoController {
     private final DeleteTaskInputBoundary deleteTask;
     private final use_case.todo.details.TaskDetailsInputBoundary details;
 
+    private final PlanTaskInputBoundary planning;
+
     public TodoController(AddTaskInputBoundary addTask, ListTasksInputBoundary listTasks,
                           CompleteTaskInputBoundary completeTask, EditTaskInputBoundary editTask,
                           DeleteTaskInputBoundary deleteTask) {
@@ -26,6 +33,14 @@ public final class TodoController {
     public TodoController(AddTaskInputBoundary addTask, ListTasksInputBoundary listTasks,
                           CompleteTaskInputBoundary completeTask, EditTaskInputBoundary editTask,
                           DeleteTaskInputBoundary deleteTask, use_case.todo.details.TaskDetailsInputBoundary details) {
+        this(addTask, listTasks, completeTask, editTask, deleteTask, details, null);
+    }
+
+    public TodoController(AddTaskInputBoundary addTask, ListTasksInputBoundary listTasks,
+                          CompleteTaskInputBoundary completeTask, EditTaskInputBoundary editTask,
+                          DeleteTaskInputBoundary deleteTask, use_case.todo.details.TaskDetailsInputBoundary details,
+                          PlanTaskInputBoundary planning) {
+        this.planning = planning;
         this.details = details;
         this.addTask = addTask;
         this.listTasks = listTasks;
@@ -57,6 +72,18 @@ public final class TodoController {
         if (completed) completeTask(taskId);
         else if (details != null) details.setCompleted(taskId, false);
         else throw new IllegalStateException("Reopening tasks is unavailable.");
+    }
+
+    public boolean supportsPlanning() {
+        return planning != null;
+    }
+
+    public void saveDetails(String taskId, TaskDetails taskDetails, Instant deadline) {
+        planning.saveDetails(taskId, taskDetails, deadline);
+    }
+
+    public void startTask(String taskId) {
+        planning.start(taskId);
     }
 
     public void completeTask(String taskId) {

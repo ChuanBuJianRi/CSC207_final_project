@@ -81,7 +81,7 @@ a mutable global JDBC connection.
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
 | Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
-| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Schema 3 adds missing tables/nullable columns transactionally, preserves existing rows, and refuses newer unknown schemas. |
+| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Schema upgrades through version 4 add tables and columns transactionally, preserve existing rows, and refuse newer unknown schemas. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
 | UI responsiveness | Run database, model, and network work off the Swing event thread. | The Agent panels use background workers. Additional callers must preserve this boundary. |
@@ -156,6 +156,14 @@ add/list/complete/edit/delete use cases. Tasks and completion state survive rest
 instant when repeated; reopening clears it. Creation writes the title and optional
 deadline together. Sorting stays in `TaskSort`/`NoteSort`; DAO task order remains
 oldest insertion first. Unknown legacy timestamps stay null.
+
+`TaskPlanningDataAccess` stores the planned start/finish, estimate, priority,
+tags and notes, plus the first actual start. A details save updates the plan
+and the existing `due_at` deadline in one statement. That deadline is the
+same one used by My day and the Agent. Reopening clears completion time and
+preserves the plan and first actual start. Schema version 4 adds the planning
+columns and migrates deadlines from the earlier planning preview for tasks
+whose `due_at` is empty.
 
 ### Local profiles, preferences and note folders
 

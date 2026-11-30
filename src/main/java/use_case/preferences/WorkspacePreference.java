@@ -3,7 +3,7 @@ package use_case.preferences;
 import java.util.List;
 
 public enum WorkspacePreference {
-    TASK_SORT("NEWEST", "OLDEST", "TITLE", "DUE"),
+    TASK_SORT("NEWEST", "OLDEST", "TITLE", "DUE", "PRIORITY"),
     NOTE_SORT("UPDATED", "CREATED", "TITLE"),
     TASK_FILTER("ALL", "PENDING", "DONE"),
     LAST_PAGE("Todo", "Notes"),

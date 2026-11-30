@@ -67,7 +67,11 @@ Current modules:
   saved atomically with the task; relative exam deadlines require a known
   exam date. Date-only deadlines default to 23:59 local time, shown before confirmation.
 - **Todo** — add, edit, complete, reopen, and delete tasks saved locally in SQLite.
-  Search by title, filter by status, and choose a saved sort order. Deletion asks for confirmation.
+  Search by title or tag and use the status and date filters. Choose a saved sort order.
+  Open **Details** to set the planned start and finish, estimate, deadline,
+  priority, tags, or notes. Choose **Start** to record when work begins.
+  The task list shows a countdown to its deadline or planned finish, and the
+  details page shows the recorded start and completion times. Deletion asks for confirmation.
 - **Notes** — Markdown notes with tags, search, and a split source/live
   preview.
 - **Weather** — Xweather forecasts by location and date.

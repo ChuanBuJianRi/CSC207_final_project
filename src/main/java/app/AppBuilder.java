@@ -164,7 +164,8 @@ public class AppBuilder {
         CompleteTaskInteractor completeTask = new CompleteTaskInteractor(taskDataAccess, presenter);
         return new TodoController(addTask, listTasks, completeTask,
                 new EditTaskInteractor(taskDataAccess, presenter), new DeleteTaskInteractor(taskDataAccess, presenter),
-                new use_case.todo.details.TaskDetailsInteractor(taskDataAccess, presenter));
+                new use_case.todo.details.TaskDetailsInteractor(taskDataAccess, presenter),
+                new use_case.todo.plan_task.PlanTaskInteractor(taskDataAccess, presenter));
     }
 
     private static final class NotesModule {

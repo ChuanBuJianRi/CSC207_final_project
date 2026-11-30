@@ -1,12 +1,17 @@
 package data_access;
 
 import entity.Task;
+import entity.TaskDate;
+import entity.TaskDetails;
+import use_case.todo.details.TaskDetailsDataAccess;
+import use_case.todo.plan_task.TaskPlanningDataAccess;
 import use_case.todo.TaskDataAccessInterface;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -14,8 +19,9 @@ import java.util.Optional;
 /**
  * Stores Todo tasks in the shared local SQLite database.
  */
-public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.todo.details.TaskDetailsDataAccess {
-    private static final String COLUMNS = "id, title, completed, created_at, due_at, completed_at";
+public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetailsDataAccess, TaskPlanningDataAccess {
+    private static final String COLUMNS = "id, title, completed, created_at, due_at, completed_at, started_at,"
+            + " planned_start, planned_end, estimate_minutes, priority, tags, notes";
     private final SqliteDatabase database;
 
     public SqliteTaskDAO(SqliteDatabase database) {
@@ -24,7 +30,7 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.to
 
     @Override
     public void save(Task task) {
-        String sql = "INSERT INTO task (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO task (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, task.getId());
@@ -33,6 +39,14 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.to
             statement.setString(4, timestamp(task.getCreatedAt()));
             statement.setString(5, timestamp(task.getDueAt()));
             statement.setString(6, timestamp(task.getCompletedAt()));
+            statement.setString(7, timestamp(task.getStartedAt()));
+            TaskDetails details = task.getDetails();
+            statement.setString(8, text(details.getPlannedStart()));
+            statement.setString(9, text(details.getPlannedEnd()));
+            statement.setObject(10, details.getEstimateMinutes());
+            statement.setString(11, details.getPriority().name());
+            statement.setString(12, details.getTags());
+            statement.setString(13, details.getNotes());
             statement.executeUpdate();
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not save the task.", exception);
@@ -75,6 +89,21 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.to
     }
 
     @Override
+    public Optional<Task> markStarted(String taskId) {
+        return updateTask("UPDATE task SET started_at = CASE WHEN completed = 0 "
+                + "THEN COALESCE(started_at, ?) ELSE started_at END WHERE id = ? RETURNING " + COLUMNS,
+                timestamp(Instant.now()), taskId);
+    }
+
+    @Override
+    public Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline) {
+        return updateTask("UPDATE task SET planned_start = ?, planned_end = ?, estimate_minutes = ?, "
+                + "priority = ?, tags = ?, notes = ?, due_at = ? WHERE id = ? RETURNING " + COLUMNS,
+                text(details.getPlannedStart()), text(details.getPlannedEnd()), details.getEstimateMinutes(),
+                details.getPriority().name(), details.getTags(), details.getNotes(), timestamp(deadline), taskId);
+    }
+
+    @Override
     public Optional<Task> rename(String taskId, String title) {
         return updateTask("UPDATE task SET title = ? WHERE id = ? RETURNING " + COLUMNS, title, taskId);
     }
@@ -90,11 +119,11 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.to
         }
     }
 
-    private Optional<Task> updateTask(String sql, String... parameters) {
+    private Optional<Task> updateTask(String sql, Object... parameters) {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int index = 0; index < parameters.length; index++) {
-                statement.setString(index + 1, parameters[index]);
+                statement.setObject(index + 1, parameters[index]);
             }
             try (ResultSet rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(readTask(rows)) : Optional.empty();
@@ -105,8 +134,18 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.to
     }
 
     private Task readTask(ResultSet row) throws SQLException {
+        int minutes = row.getInt("estimate_minutes");
+        Integer estimate = row.wasNull() ? null : minutes;
+        TaskDetails details = new TaskDetails(TaskDate.parse(row.getString("planned_start")),
+                TaskDate.parse(row.getString("planned_end")), estimate,
+                TaskDetails.Priority.valueOf(row.getString("priority")), row.getString("tags"), row.getString("notes"));
         return new Task(row.getString("id"), row.getString("title"), row.getBoolean("completed"),
-                instant(row.getString("created_at")), instant(row.getString("due_at")), instant(row.getString("completed_at")));
+                instant(row.getString("created_at")), instant(row.getString("due_at")), instant(row.getString("completed_at")),
+                instant(row.getString("started_at")), details);
+    }
+
+    private static String text(TaskDate value) {
+        return value == null ? null : value.toString();
     }
 
     private static String timestamp(java.time.Instant value) { return value == null ? null : value.toString(); }
