@@ -120,6 +120,11 @@ public final class SqliteDatabase {
             statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_folder_sibling_name ON note_folder(COALESCE(parent_id, ''), name_key)");
             statement.execute("CREATE TABLE IF NOT EXISTS note_folder_member (note_id TEXT PRIMARY KEY REFERENCES note(id) ON DELETE CASCADE,"
                     + " folder_id TEXT NOT NULL REFERENCES note_folder(id) ON DELETE CASCADE)");
+            statement.execute("CREATE TABLE IF NOT EXISTS calendar_event ("
+                    + "creation_order INTEGER PRIMARY KEY,"
+                    + "id TEXT NOT NULL UNIQUE,"
+                    + "title TEXT NOT NULL,"
+                    + "event_time TEXT NOT NULL)");
             statement.execute("PRAGMA user_version = " + SCHEMA_VERSION);
             connection.commit();
         } catch (SQLException exception) {

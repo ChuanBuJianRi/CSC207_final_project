@@ -22,12 +22,19 @@ public class MainFrame extends JFrame {
 
     public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
                      SettingsController settings) {
-        this(weather, agent, todo, notes, settings, null, null);
+        this(weather, agent, todo, notes, settings, null, null, null);
     }
 
     public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
                      SettingsController settings, interface_adapter.profile.ProfileController profileController,
                      interface_adapter.preferences.PreferencesController preferences) {
+        this(weather, agent, todo, notes, settings, profileController, preferences, null);
+    }
+
+    public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
+                     SettingsController settings, interface_adapter.profile.ProfileController profileController,
+                     interface_adapter.preferences.PreferencesController preferences,
+                     CalendarPanel calendar) {
         super(AppBranding.NAME);
         setIconImages(AppBranding.windowIcons());
         this.profileController = profileController;
@@ -58,8 +65,16 @@ public class MainFrame extends JFrame {
         JPanel navigation = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 10));
         JToggleButton todoTab = nav("My day", "todo", true);
         JToggleButton notesTab = nav("Notes", "notes", false);
-        ButtonGroup group = new ButtonGroup(); group.add(todoTab); group.add(notesTab);
-        navigation.add(todoTab); navigation.add(notesTab);
+        JToggleButton calendarTab = calendar == null ? null : nav("Calendar", "calendar", false);
+        ButtonGroup group = new ButtonGroup();
+        group.add(todoTab);
+        group.add(notesTab);
+        navigation.add(todoTab);
+        navigation.add(notesTab);
+        if (calendarTab != null) {
+            group.add(calendarTab);
+            navigation.add(calendarTab);
+        }
         JPanel navContainer = WorkspaceTheme.transparent(new BorderLayout());
         navContainer.add(navigation, BorderLayout.NORTH);
         sidebar.add(navContainer, BorderLayout.CENTER);
@@ -75,7 +90,18 @@ public class MainFrame extends JFrame {
                 todoTab.setSelected(true);
             }
         });
-        content.add(todo, "Todo"); content.add(notes, "Notes");
+        content.add(todo, "Todo");
+        content.add(notes, "Notes");
+        if (calendar != null) {
+            content.add(calendar, "Calendar");
+            calendarTab.addActionListener(e -> {
+                if (todo.closeDetails()) {
+                    showPage("Calendar");
+                } else {
+                    todoTab.setSelected(true);
+                }
+            });
+        }
 
         JPanel utilities = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton forecast = weather.compactButton();
@@ -141,9 +167,15 @@ public class MainFrame extends JFrame {
         } else refreshProfile();
         if (preferences != null) {
             currentPage = preferences.get(use_case.preferences.WorkspacePreference.LAST_PAGE);
+            if ("Calendar".equals(currentPage) && calendar == null) {
+                currentPage = "Todo";
+            }
             pages.show(content, currentPage);
             todoTab.setSelected("Todo".equals(currentPage));
             notesTab.setSelected("Notes".equals(currentPage));
+            if (calendarTab != null) {
+                calendarTab.setSelected("Calendar".equals(currentPage));
+            }
         }
         addWindowListener(new WindowAdapter() {
             @Override public void windowOpened(WindowEvent event) {

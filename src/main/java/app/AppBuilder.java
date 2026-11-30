@@ -5,7 +5,11 @@ import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
 import data_access.SqliteVectorDataAccess;
 import data_access.SqliteNoteDAO;
+import data_access.SqliteEventDAO;
 import data_access.SqliteTaskDAO;
+import interface_adapter.calendar.CalendarController;
+import interface_adapter.calendar.CalendarPresenter;
+import interface_adapter.calendar.CalendarViewModel;
 import data_access.XweatherWeatherClient;
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentPresenter;
@@ -45,7 +49,11 @@ import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import use_case.weather.GetWeatherInputBoundary;
 import use_case.weather.GetWeatherInteractor;
+import use_case.calendar.create_event.CreateEventInteractor;
+import use_case.calendar.delete_event.DeleteEventInteractor;
+import use_case.calendar.list_events.ListEventsInteractor;
 import view.AgentPanel;
+import view.CalendarPanel;
 import view.MainFrame;
 import view.NotesPanel;
 import view.TodoPanel;
@@ -91,7 +99,9 @@ public class AppBuilder {
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
         notes.panel.setPreferences(preferences);
-        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController, profile, preferences);
+        CalendarPanel calendarPanel = buildCalendarPanel(new SqliteEventDAO(database), todoViewModel, todoController);
+        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel,
+                settingsController, profile, preferences, calendarPanel);
     }
 
     private WeatherPanel buildWeatherPanel() {
@@ -155,6 +165,18 @@ public class AppBuilder {
         AgentInteractor interactor = new AgentInteractor(
                 openaiClient, presenter, memoryDataAccess, dispatcher);
         return new AgentPanel(new AgentController(interactor), viewModel, defaultModel);
+    }
+
+    private CalendarPanel buildCalendarPanel(SqliteEventDAO eventDataAccess,
+                                             TodoViewModel todoViewModel,
+                                             TodoController todoController) {
+        CalendarViewModel viewModel = new CalendarViewModel();
+        CalendarPresenter presenter = new CalendarPresenter(viewModel);
+        CalendarController controller = new CalendarController(
+                new CreateEventInteractor(eventDataAccess, presenter),
+                new ListEventsInteractor(eventDataAccess, presenter),
+                new DeleteEventInteractor(eventDataAccess, presenter));
+        return new CalendarPanel(controller, viewModel, todoViewModel, todoController);
     }
 
     private TodoController buildTodoController(SqliteTaskDAO taskDataAccess, TodoViewModel viewModel) {

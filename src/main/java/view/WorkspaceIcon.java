@@ -76,6 +76,12 @@ public final class WorkspaceIcon implements Icon {
             case "check":
                 g.setColor(WorkspaceTheme.ACCENT); g.fillRoundRect(2, 2, 20, 20, 7, 7);
                 g.setColor(Color.WHITE); g.drawLine(7, 12, 10, 15); g.drawLine(10, 15, 17, 8); break;
+            case "calendar":
+                g.drawRoundRect(3, 5, 18, 16, 4, 4);
+                g.drawLine(3, 10, 21, 10);
+                g.drawLine(8, 3, 8, 7);
+                g.drawLine(16, 3, 16, 7);
+                break;
             case "todo":
                 g.drawRoundRect(3,3,18,18,5,5); g.drawLine(7,12,10,15); g.drawLine(10,15,17,8); break;
             case "circle": g.drawRoundRect(3, 3, 18, 18, 7, 7); break;
