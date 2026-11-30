@@ -1,8 +1,12 @@
 package entity;
 
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
 
 /**
  * A local calendar date with an optional time.
@@ -42,6 +46,15 @@ public final class TaskDate {
 
     public LocalDateTime asEnd() {
         return hasTime() ? dateTime : date.plusDays(1).atStartOfDay();
+    }
+
+    public Instant toDeadline(ZoneId zone) {
+        LocalDateTime local = hasTime() ? dateTime : date.atTime(23, 59);
+        List<ZoneOffset> offsets = zone.getRules().getValidOffsets(local);
+        if (offsets.size() != 1) {
+            throw new DateTimeException("Choose an unambiguous deadline outside a daylight-saving transition.");
+        }
+        return local.toInstant(offsets.get(0));
     }
 
     public TaskDate plusMinutes(int minutes) {

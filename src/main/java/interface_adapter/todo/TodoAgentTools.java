@@ -45,7 +45,7 @@ public final class TodoAgentTools {
                                 parameters("title", "The task title.")),
                         (arguments, output) -> {
                             String title = requiredString(arguments, "title");
-                            new AddTaskInteractor(tasks, output).execute(new AddTaskInputData(title));
+                            new AddTaskInteractor(tasks, output).execute(new AddTaskInputData(title, deadline(arguments)));
                         }, onTasksChanged),
                 tool(new AgentToolDefinition("list_tasks",
                                 "List tasks in creation order, with IDs, titles and completion status.",
@@ -149,9 +149,28 @@ public final class TodoAgentTools {
                 .put("required", required).toString();
     }
 
+    private static java.time.Instant deadline(JSONObject arguments) {
+        if (!arguments.has("dueAt") || arguments.isNull("dueAt")) return null;
+        Object raw = arguments.get("dueAt");
+        if (!(raw instanceof String)) throw new IllegalArgumentException("dueAt must be a local date and time.");
+        if (((String) raw).isBlank()) return null;
+        try {
+            java.time.LocalDateTime local = java.time.LocalDateTime.parse((String) raw);
+            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+            java.util.List<java.time.ZoneOffset> offsets = zone.getRules().getValidOffsets(local);
+            if (offsets.size() != 1) throw new IllegalArgumentException("Choose an unambiguous deadline outside a daylight-saving transition.");
+            return local.toInstant(offsets.get(0));
+        } catch (java.time.format.DateTimeParseException error) {
+            throw new IllegalArgumentException("dueAt must use yyyy-MM-ddTHH:mm.");
+        }
+    }
+
     private static JSONObject taskJson(Task task) {
         return new JSONObject().put("id", task.getId()).put("title", task.getTitle())
-                .put("completed", task.isCompleted());
+                .put("completed", task.isCompleted())
+                .put("createdAt", task.getCreatedAt() == null ? JSONObject.NULL : task.getCreatedAt().toString())
+                .put("dueAt", task.getDueAt() == null ? JSONObject.NULL : task.getDueAt().toString())
+                .put("completedAt", task.getCompletedAt() == null ? JSONObject.NULL : task.getCompletedAt().toString());
     }
 
     private static final class ResultCapture implements AddTaskOutputBoundary,

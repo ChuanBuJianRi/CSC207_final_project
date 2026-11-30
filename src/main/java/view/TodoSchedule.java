@@ -5,10 +5,8 @@ import entity.TaskDate;
 
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
 
 /**
  * Date-based views and the relative time shown next to tasks.
@@ -36,44 +34,20 @@ final class TodoSchedule {
             }
 
             TaskDate start = task.getDetails().getPlannedStart();
-            TaskDate target = target(task);
+            ZonedDateTime target = target(task, now);
             LocalDate today = now.toLocalDate();
-            boolean overdue = target != null && !now.isBefore(target.asEnd().atZone(now.getZone()));
+            LocalDate targetDate = targetDate(task, target);
+            boolean overdue = target != null && now.isAfter(target);
             switch (this) {
                 case TODAY:
-                    return overdue || isOn(start, today) || isOn(target, today);
+                    return overdue || isOn(start, today) || today.equals(targetDate);
                 case UPCOMING:
-                    return !overdue && (isAfter(start, today) || isAfter(target, today));
+                    return !overdue && (isAfter(start, today) || (targetDate != null && targetDate.isAfter(today)));
                 case OVERDUE:
                     return overdue;
                 default:
                     return false;
             }
-        }
-
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
-
-    enum Order {
-        ADDED("Creation order", (first, second) -> 0),
-        DUE("Nearest due date", Comparator.comparing(TodoSchedule::targetEnd,
-                Comparator.nullsLast(Comparator.naturalOrder()))),
-        PRIORITY("Priority", Comparator.comparing(task -> task.getDetails().getPriority())),
-        TITLE("Title", Comparator.comparing(Task::getTitle, String.CASE_INSENSITIVE_ORDER));
-
-        private final String label;
-        private final Comparator<Task> comparator;
-
-        Order(String label, Comparator<Task> comparator) {
-            this.label = label;
-            this.comparator = comparator;
-        }
-
-        Comparator<Task> comparator() {
-            return comparator;
         }
 
         @Override
@@ -89,20 +63,19 @@ final class TodoSchedule {
         if (task.isCompleted()) {
             return "";
         }
-        TaskDate target = target(task);
+        ZonedDateTime target = target(task, now);
         if (target != null) {
-            boolean deadline = task.getDetails().getDeadline() != null;
-            boolean overdue = !now.isBefore(target.asEnd().atZone(now.getZone()));
-            String prefix = deadline ? (overdue ? "Overdue " : "Due in ") : (overdue ? "Behind plan " : "Planned in ");
-            if (!target.hasTime()) {
-                long days = ChronoUnit.DAYS.between(now.toLocalDate(), target.getDate());
-                if (days == 0) {
-                    return deadline ? "Due today" : "Planned finish today";
-                }
-                return prefix + Math.abs(days) + "d";
+            boolean overdue = now.isAfter(target);
+            if (task.getDueAt() != null) {
+                return (overdue ? "Overdue " : "Due in ") + durationLabel(Duration.between(now, target).abs());
             }
-            Duration remaining = Duration.between(now, target.asEnd().atZone(now.getZone())).abs();
-            return prefix + durationLabel(remaining);
+            TaskDate finish = task.getDetails().getPlannedEnd();
+            String prefix = overdue ? "Behind plan " : "Planned in ";
+            if (!finish.hasTime()) {
+                long days = ChronoUnit.DAYS.between(now.toLocalDate(), finish.getDate());
+                return days == 0 ? "Planned finish today" : prefix + Math.abs(days) + "d";
+            }
+            return prefix + durationLabel(Duration.between(now, target).abs());
         }
         TaskDate start = task.getDetails().getPlannedStart();
         return start != null && now.isBefore(start.asStart().atZone(now.getZone())) ? "Starts " + start.toString().replace('T', ' ') : "";
@@ -121,14 +94,20 @@ final class TodoSchedule {
         return hours > 0 ? hours + "h " + minutes % 60 + "m" : minutes + "m";
     }
 
-    private static TaskDate target(Task task) {
-        TaskDate deadline = task.getDetails().getDeadline();
-        return deadline == null ? task.getDetails().getPlannedEnd() : deadline;
+    private static ZonedDateTime target(Task task, ZonedDateTime now) {
+        if (task.getDueAt() != null) {
+            return task.getDueAt().atZone(now.getZone());
+        }
+        TaskDate finish = task.getDetails().getPlannedEnd();
+        return finish == null ? null : finish.asEnd().atZone(now.getZone());
     }
 
-    private static LocalDateTime targetEnd(Task task) {
-        TaskDate target = target(task);
-        return target == null ? null : target.asEnd();
+    private static LocalDate targetDate(Task task, ZonedDateTime target) {
+        if (task.getDueAt() != null) {
+            return target.toLocalDate();
+        }
+        TaskDate finish = task.getDetails().getPlannedEnd();
+        return finish == null ? null : finish.getDate();
     }
 
     private static boolean isOn(TaskDate date, LocalDate day) {

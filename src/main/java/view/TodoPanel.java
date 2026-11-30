@@ -1,43 +1,35 @@
 package view;
 
 import entity.Task;
-import entity.TaskDetails;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoViewModel;
 
-import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
-import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.JToggleButton;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Rectangle;
-import java.awt.event.ActionEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.beans.PropertyChangeEvent;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -47,63 +39,76 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 
 public final class TodoPanel extends JPanel {
+    private static final int ROW_INSET = 18;
+    private static final int CHECK_SIZE = 24;
+    private static final int COLUMN_GAP = 14;
+    private static final int DUE_COLUMN_WIDTH = 190;
+    private static final java.awt.Color[] CARD_COLORS = {
+        new java.awt.Color(235, 243, 255), new java.awt.Color(240, 237, 252),
+        new java.awt.Color(232, 245, 250), new java.awt.Color(237, 241, 252)
+    };
+    private static final java.awt.Color[] CARD_ACCENTS = {
+        new java.awt.Color(105, 149, 222), new java.awt.Color(158, 139, 208),
+        new java.awt.Color(104, 171, 194), new java.awt.Color(131, 149, 203)
+    };
     private static final String TASK_LIST = "taskList";
     private static final String TASK_DETAILS = "taskDetails";
-    private static final Color ACCENT = new Color(34, 73, 142);
 
     private final CardLayout pages = new CardLayout();
     private final JPanel listPage = new JPanel(new BorderLayout(0, 12));
+    private final TodoDetailsPanel detailsPage;
+    private final JButton detailsButton = new JButton("Details");
+    private final JButton startButton = new JButton("Start");
+    private final JTextField tagFilter = new JTextField(10);
+    private final Timer countdownRefresh = new Timer(15_000, event -> renderTasks());
+    private TodoSchedule.View scheduleView = TodoSchedule.View.ALL;
+    private String detailsId;
+
+    private final java.util.Map<String, Integer> taskColors = new java.util.HashMap<>();
+    private final JButton newDue = new JButton("Set due date");
+    private java.time.LocalDateTime pendingDue;
+    private final TodoController controller;
     private final JTextField titleField = new JTextField(24);
     private final JTextField searchField = new JTextField(16);
     private final JComboBox<StatusFilter> statusFilter = new JComboBox<>(StatusFilter.values());
-    private final JTextField tagFilter = new JTextField(10);
-    private final JComboBox<TodoSchedule.Order> sort = new JComboBox<>(TodoSchedule.Order.values());
     private final DefaultListModel<Task> tasks = new DefaultListModel<>();
     private final JList<Task> taskList = new JList<>(tasks);
     private final JLabel counts = new JLabel();
     private final JLabel feedback = new JLabel(" ");
-    private final JButton detailsButton = new JButton("Details");
-    private final JButton startButton = new JButton("Start");
     private final JButton editButton = new JButton("Edit");
     private final JButton deleteButton = new JButton("Delete");
     private final JButton completeButton = new JButton("Complete");
     private final TodoViewModel viewModel;
-    private final TodoDetailsPanel detailsPanel;
-    private final Timer countdownRefresh = new Timer(15_000, event -> renderTasks());
-    private TodoSchedule.View view = TodoSchedule.View.ALL;
-    private boolean rendering;
-    private String detailsId;
+    private final JComboBox<interface_adapter.todo.TaskSort> sortOrder =
+            new JComboBox<>(interface_adapter.todo.TaskSort.values());
+    private interface_adapter.preferences.PreferencesController preferences;
+    private boolean restoringPreferences;
 
     public TodoPanel(TodoController controller, TodoViewModel viewModel) {
-        this.viewModel = viewModel;
         setLayout(pages);
+        this.viewModel = viewModel;
+        this.controller = controller;
+        detailsPage = new TodoDetailsPanel(controller, this::showList);
         listPage.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-        detailsPanel = new TodoDetailsPanel(controller, this::showTaskList);
+        listPage.setOpaque(false);
 
-        JLabel heading = new JLabel("Tasks");
+        JLabel heading = new JLabel("My day");
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 24f));
         JPanel overview = new JPanel(new BorderLayout(12, 0));
-        overview.add(heading, BorderLayout.WEST);
+        JPanel headingText = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 8));
+        headingText.add(heading);
+        overview.add(headingText, BorderLayout.WEST);
         overview.add(counts, BorderLayout.EAST);
-
-        JPanel quickViews = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 5));
-        ButtonGroup quickViewGroup = new ButtonGroup();
-        for (TodoSchedule.View choice : TodoSchedule.View.values()) {
-            JToggleButton button = new JToggleButton(choice.toString(), choice == view);
-            button.addActionListener(event -> {
-                view = choice;
-                renderTasks();
-            });
-            quickViewGroup.add(button);
-            quickViews.add(button);
-        }
-        overview.add(quickViews, BorderLayout.SOUTH);
 
         JLabel titleLabel = new JLabel("New task");
         titleLabel.setLabelFor(titleField);
-        JButton addButton = primaryButton("Add");
-        addButton.addActionListener(event -> controller.addTask(titleField.getText()));
-        titleField.addActionListener(event -> controller.addTask(titleField.getText()));
+        titleField.putClientProperty("JTextField.placeholderText", "What would you like to get done?");
+        searchField.putClientProperty("JTextField.placeholderText", "Find a task…");
+        JButton addButton = WorkspaceTheme.primary("Add");
+        addButton.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
+                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        titleField.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
+                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
 
         JLabel searchLabel = new JLabel("Search");
         searchLabel.setLabelFor(searchField);
@@ -112,60 +117,78 @@ public final class TodoPanel extends JPanel {
         filters.add(searchLabel);
         filters.add(searchField);
         filters.add(statusFilter);
-        JLabel tagLabel = new JLabel("Tag");
-        tagLabel.setLabelFor(tagFilter);
-        filters.add(tagLabel);
-        filters.add(tagFilter);
-        JLabel sortLabel = new JLabel("Sort");
-        sortLabel.setLabelFor(sort);
-        filters.add(sortLabel);
-        filters.add(sort);
+        sortOrder.getAccessibleContext().setAccessibleName("Task sort order");
+        filters.add(sortOrder);
+        filters.add(newDue);
+        newDue.addActionListener(event -> editDue(null));
 
         JPanel header = new JPanel(new BorderLayout(8, 12));
         header.add(overview, BorderLayout.NORTH);
         header.add(titleLabel, BorderLayout.WEST);
         header.add(titleField, BorderLayout.CENTER);
         header.add(addButton, BorderLayout.EAST);
-        header.add(filters, BorderLayout.SOUTH);
+        if (controller.supportsPlanning()) {
+            JPanel taskFilters = WorkspaceTheme.transparent(new BorderLayout(0, 6));
+            taskFilters.add(filters, BorderLayout.NORTH);
+            JPanel views = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.LEADING, 6, 0));
+            ButtonGroup group = new ButtonGroup();
+            for (TodoSchedule.View view : TodoSchedule.View.values()) {
+                JToggleButton button = new JToggleButton(view.toString(), view == scheduleView);
+                button.addActionListener(event -> {
+                    scheduleView = view;
+                    renderTasks();
+                });
+                group.add(button);
+                views.add(button);
+            }
+            JLabel tagLabel = new JLabel("Tag");
+            tagLabel.setLabelFor(tagFilter);
+            views.add(tagLabel);
+            views.add(tagFilter);
+            taskFilters.add(views, BorderLayout.SOUTH);
+            header.add(taskFilters, BorderLayout.SOUTH);
+        } else {
+            header.add(filters, BorderLayout.SOUTH);
+        }
 
         taskList.getAccessibleContext().setAccessibleName("Tasks");
         taskList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         taskList.setVisibleRowCount(8);
-        taskList.setFixedCellHeight(54);
+        taskList.setFixedCellHeight(72);
+        taskList.setBackground(WorkspaceTheme.BG);
         taskList.setCellRenderer(new TaskRow());
-        detailsButton.addActionListener(event -> openDetails());
-        bind(taskList, JComponent.WHEN_FOCUSED, "ENTER", "openTaskDetails", this::openDetails);
-        bind(detailsPanel, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, "ESCAPE", "backToTasks",
-                this::showTaskList);
-        taskList.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent event) {
-                if (event.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(event)) {
-                    int index = taskList.locationToIndex(event.getPoint());
-                    Rectangle row = index < 0 ? null : taskList.getCellBounds(index, index);
-                    if (row != null && row.contains(event.getPoint())) {
-                        taskList.setSelectedIndex(index);
-                        openDetails();
+
+        taskList.addListSelectionListener(event -> updateActions());
+        taskList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent event) {
+                if (!SwingUtilities.isLeftMouseButton(event)) return;
+                int index = taskList.locationToIndex(event.getPoint());
+                if (index < 0 || !taskList.getCellBounds(index, index).contains(event.getPoint())) return;
+                Task task = tasks.get(index);
+                if (event.getX() < 48) {
+                    if (event.getClickCount() == 1 && (!task.isCompleted() || controller.supportsDetails())) {
+                        controller.setCompleted(task.getId(), !task.isCompleted());
                     }
+                    return;
+                }
+                boolean hitDeadline = event.getX() >= taskList.getWidth() - ROW_INSET - DUE_COLUMN_WIDTH;
+                if (controller.supportsPlanning()
+                        && (event.getClickCount() == 2 || (hitDeadline && event.getClickCount() == 1))) {
+                    taskList.setSelectedIndex(index);
+                    showDetails();
+                } else if (hitDeadline && event.getClickCount() == 1) {
+                    editDue(task);
                 }
             }
         });
-
-        taskList.addListSelectionListener(event -> {
-            if (!rendering && !event.getValueIsAdjusting()) {
-                showSelection();
-            }
-        });
-        startButton.addActionListener(event -> {
-            Task selected = taskList.getSelectedValue();
-            if (selected != null) {
-                controller.startTask(selected.getId());
-            }
+        taskList.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("SPACE"), "completeTask");
+        taskList.getActionMap().put("completeTask", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) { completeButton.doClick(); }
         });
         completeButton.addActionListener(event -> {
             Task selected = taskList.getSelectedValue();
             if (selected != null) {
-                controller.completeTask(selected.getId());
+                controller.setCompleted(selected.getId(), !selected.isCompleted());
             }
         });
         editButton.addActionListener(event -> {
@@ -188,23 +211,58 @@ public final class TodoPanel extends JPanel {
         JPanel management = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
         management.add(editButton);
         management.add(deleteButton);
-        management.add(startButton);
-        management.add(detailsButton);
+        if (controller.supportsPlanning()) {
+            management.add(detailsButton);
+            management.add(startButton);
+            detailsButton.addActionListener(event -> showDetails());
+            startButton.addActionListener(event -> {
+                Task task = taskList.getSelectedValue();
+                if (task != null) controller.startTask(task.getId());
+            });
+            bindKey(taskList, javax.swing.JComponent.WHEN_FOCUSED, "ENTER", "showDetails", this::showDetails);
+            bindKey(detailsPage, javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT,
+                    "ESCAPE", "showTaskList", this::showList);
+        } else {
+            JButton dueButton = new JButton("Edit due date");
+            dueButton.addActionListener(event -> {
+                Task task = taskList.getSelectedValue();
+                if (task != null) editDue(task);
+                else feedback.setText("Select a task first.");
+            });
+            management.add(dueButton);
+        }
         JPanel actions = new JPanel(new BorderLayout(8, 0));
         actions.add(management, BorderLayout.WEST);
         actions.add(feedback, BorderLayout.CENTER);
         actions.add(completeButton, BorderLayout.EAST);
 
-        JScrollPane listScroll = new JScrollPane(taskList);
+        setBackground(WorkspaceTheme.BG);
+        header.setOpaque(false); overview.setOpaque(false); filters.setOpaque(false);
+        actions.setOpaque(false); management.setOpaque(false);
+        counts.setForeground(WorkspaceTheme.MUTED);
+        counts.setFont(counts.getFont().deriveFont(12f));
         listPage.add(header, BorderLayout.NORTH);
-        listPage.add(listScroll, BorderLayout.CENTER);
+        JScrollPane taskScroll = new JScrollPane(taskList);
+        taskScroll.setBorder(BorderFactory.createEmptyBorder());
+        taskScroll.getViewport().setBackground(WorkspaceTheme.BG);
+        taskScroll.setColumnHeaderView(taskColumnHeader());
+        listPage.add(taskScroll, BorderLayout.CENTER);
         listPage.add(actions, BorderLayout.SOUTH);
         add(listPage, TASK_LIST);
-        add(detailsPanel, TASK_DETAILS);
-        pages.show(this, TASK_LIST);
-        viewModel.addPropertyChangeListener(this::updateView);
-        statusFilter.addActionListener(event -> renderTasks());
-        sort.addActionListener(event -> renderTasks());
+        add(detailsPage, TASK_DETAILS);
+        viewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) updateView(event);
+            else SwingUtilities.invokeLater(() -> updateView(event));
+        });
+        statusFilter.addActionListener(event -> {
+            savePreference(use_case.preferences.WorkspacePreference.TASK_FILTER, ((StatusFilter) statusFilter.getSelectedItem()).name());
+            renderTasks();
+        });
+        sortOrder.addActionListener(event -> {
+            savePreference(use_case.preferences.WorkspacePreference.TASK_SORT,
+                    ((interface_adapter.todo.TaskSort) sortOrder.getSelectedItem()).name());
+            renderTasks();
+        });
         DocumentListener filterChanged = new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -223,21 +281,25 @@ public final class TodoPanel extends JPanel {
         };
         searchField.getDocument().addDocumentListener(filterChanged);
         tagFilter.getDocument().addDocumentListener(filterChanged);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) {
+                    renderTasks();
+                    countdownRefresh.start();
+                } else {
+                    countdownRefresh.stop();
+                }
+            }
+        });
         renderTasks();
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentShown(ComponentEvent event) {
                 controller.loadTasks();
-                if (isShowing()) {
-                    countdownRefresh.start();
-                }
-            }
-
-            @Override
-            public void componentHidden(ComponentEvent event) {
-                countdownRefresh.stop();
             }
         });
+        // The first CardLayout page is already visible and may never receive componentShown.
+        controller.loadTasks();
     }
 
     /**
@@ -275,6 +337,8 @@ public final class TodoPanel extends JPanel {
                 feedback.setText(" ");
                 break;
             case TodoViewModel.TASK_ADDED:
+                pendingDue = null;
+                newDue.setText("Set due date");
                 renderTasks();
                 titleField.setText("");
                 feedback.setText("Task added.");
@@ -282,23 +346,15 @@ public final class TodoPanel extends JPanel {
                 break;
             case TodoViewModel.TASK_CHANGED:
                 renderTasks();
-                String update = (String) event.getNewValue();
-                feedback.setText(update);
-                if (detailsId != null) {
-                    detailsPanel.setFeedback(update);
-                }
+                showFeedback((String) event.getNewValue());
                 break;
             case TodoViewModel.TASK_PLANNED:
-                detailsPanel.markSaved(((Task) event.getNewValue()).getId());
+                detailsPage.markSaved(((Task) event.getNewValue()).getId());
                 renderTasks();
                 feedback.setText("Task details saved.");
                 break;
             case TodoViewModel.ERROR:
-                String message = (String) event.getNewValue();
-                feedback.setText(message);
-                if (detailsId != null) {
-                    detailsPanel.setFeedback(message);
-                }
+                showFeedback((String) event.getNewValue());
                 break;
             default:
                 break;
@@ -308,177 +364,264 @@ public final class TodoPanel extends JPanel {
     private void renderTasks() {
         Task selected = taskList.getSelectedValue();
         String query = searchField.getText().strip().toLowerCase(Locale.ROOT);
-        String tag = tagFilter.getText().strip();
         StatusFilter filter = (StatusFilter) statusFilter.getSelectedItem();
-        TodoSchedule.Order order = (TodoSchedule.Order) sort.getSelectedItem();
+        String tag = tagFilter.getText().strip();
         ZonedDateTime now = ZonedDateTime.now();
-        List<Task> matches = new ArrayList<>();
+        int selectedIndex = -1;
         int pending = 0;
-        int active = 0;
         int done = 0;
 
-        for (Task task : viewModel.getTasks()) {
+        List<Task> allTasks = ((interface_adapter.todo.TaskSort) sortOrder.getSelectedItem()).apply(viewModel.getTasks());
+        List<Task> visibleTasks = new ArrayList<>();
+        for (Task task : allTasks) {
+            taskColors.computeIfAbsent(task.getId(), id -> taskColors.size() % CARD_COLORS.length);
             if (task.isCompleted()) {
                 done++;
-            } else if (task.getStartedAt() != null) {
-                active++;
             } else {
                 pending++;
             }
-            if (view.matches(task, now) && filter.matches(task)
+            if (filter.matches(task) && scheduleView.matches(task, now)
                     && (tag.isEmpty() || task.getDetails().hasTag(tag))
-                    && task.getTitle().toLowerCase(Locale.ROOT).contains(query)) {
-                matches.add(task);
+                    && (query.isEmpty() || task.getTitle().toLowerCase(Locale.ROOT).contains(query))) {
+                if (selected != null && selected.getId().equals(task.getId())) {
+                    selectedIndex = visibleTasks.size();
+                }
+                visibleTasks.add(task);
             }
         }
 
-        matches.sort(order.comparator());
-        rendering = true;
-        try {
-            tasks.clear();
-            tasks.addAll(matches);
-            if (selected != null) {
-                for (int index = 0; index < matches.size(); index++) {
-                    if (selected.getId().equals(matches.get(index).getId())) {
-                        taskList.setSelectedIndex(index);
-                        break;
-                    }
-                }
-            }
-        } finally {
-            rendering = false;
-        }
-        String summary = pending + " pending  ·  " + active + " in progress  ·  " + done + " done";
-        if (pending + active + done == 0) {
+        tasks.clear();
+        tasks.addAll(visibleTasks);
+        taskList.setSelectedIndex(selectedIndex);
+        String summary = pending + " pending  ·  " + done + " done";
+        if (pending + done == 0) {
             counts.setText("No tasks yet");
         } else if (tasks.isEmpty()) {
             counts.setText("No matching tasks  ·  " + summary);
         } else {
             counts.setText(summary + "  ·  " + tasks.size() + " shown");
         }
-        showSelection();
+        updateActions();
         refreshDetails();
     }
 
-    private void openDetails() {
+    private void showDetails() {
         Task selected = taskList.getSelectedValue();
-        if (selected == null) {
-            return;
+        if (selected != null) {
+            detailsId = selected.getId();
+            detailsPage.showTask(selected);
+            pages.show(this, TASK_DETAILS);
+            detailsPage.focusBack();
         }
-        detailsId = selected.getId();
-        detailsPanel.showTask(selected);
-        pages.show(this, TASK_DETAILS);
-        detailsPanel.focusBack();
     }
 
-    private void showTaskList() {
+    private void showList() {
         detailsId = null;
-        detailsPanel.showTask(null);
+        detailsPage.showTask(null);
         pages.show(this, TASK_LIST);
         taskList.requestFocusInWindow();
     }
 
     private void refreshDetails() {
-        if (detailsId == null) {
-            return;
-        }
+        if (detailsId == null) return;
         for (Task task : viewModel.getTasks()) {
             if (detailsId.equals(task.getId())) {
-                detailsPanel.showTask(task);
+                detailsPage.showTask(task);
                 return;
             }
         }
-        showTaskList();
+        showList();
     }
 
-    private void showSelection() {
-        Task selected = taskList.getSelectedValue();
-        detailsButton.setEnabled(selected != null);
-        editButton.setEnabled(selected != null);
-        deleteButton.setEnabled(selected != null);
-        completeButton.setEnabled(selected != null && !selected.isCompleted());
-        startButton.setEnabled(selected != null && !selected.isCompleted() && selected.getStartedAt() == null);
+    private void showFeedback(String message) {
+        feedback.setText(message);
+        if (detailsId != null) detailsPage.setFeedback(message);
     }
 
-    static JButton primaryButton(String text) {
-        JButton button = new JButton(text);
-        button.setBackground(ACCENT);
-        button.setForeground(Color.WHITE);
-        button.setOpaque(true);
-        button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ACCENT),
-                BorderFactory.createEmptyBorder(7, 14, 7, 14)));
-        return button;
-    }
-
-    private static void bind(JComponent component, int condition, String key, String name, Runnable action) {
-        component.getInputMap(condition).put(KeyStroke.getKeyStroke(key), name);
-        component.getActionMap().put(name, new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent event) {
-                action.run();
-            }
+    private static void bindKey(javax.swing.JComponent component, int scope, String key, String name, Runnable action) {
+        component.getInputMap(scope).put(javax.swing.KeyStroke.getKeyStroke(key), name);
+        component.getActionMap().put(name, new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) { action.run(); }
         });
     }
 
-    private static final class TaskRow extends JPanel implements ListCellRenderer<Task> {
-        private final JLabel title = new JLabel();
-        private final JLabel tags = new JLabel();
-        private final JLabel status = new JLabel("", JLabel.TRAILING);
-        private final JLabel time = new JLabel("", JLabel.TRAILING);
-        private final JPanel description = new JPanel(new BorderLayout(0, 2));
-        private final JPanel schedule = new JPanel(new BorderLayout(0, 2));
+    private void updateActions() {
+        Task selected = taskList.getSelectedValue();
+        detailsButton.setEnabled(selected != null);
+        startButton.setEnabled(selected != null && !selected.isCompleted() && selected.getStartedAt() == null);
+        editButton.setEnabled(selected != null);
+        deleteButton.setEnabled(selected != null);
+        completeButton.setEnabled(selected != null && (!selected.isCompleted() || controller.supportsDetails()));
+        completeButton.setText(selected != null && selected.isCompleted() ? "Reopen" : "Complete");
+    }
 
+    /** Agent creation already persists its deadline atomically through the Todo use case. */
+    public void applyAgentTaskDraft(String taskId, java.time.LocalDateTime due) {
+        controller.loadTasks();
+    }
+
+    public void setPreferences(interface_adapter.preferences.PreferencesController preferences) {
+        this.preferences = preferences;
+        restoringPreferences = true;
+        try {
+            sortOrder.setSelectedItem(interface_adapter.todo.TaskSort.valueOf(
+                    preferences.get(use_case.preferences.WorkspacePreference.TASK_SORT)));
+            statusFilter.setSelectedItem(StatusFilter.valueOf(preferences.get(use_case.preferences.WorkspacePreference.TASK_FILTER)));
+        } finally { restoringPreferences = false; }
+        renderTasks();
+    }
+
+    private void savePreference(use_case.preferences.WorkspacePreference key, String value) {
+        if (preferences == null || restoringPreferences) return;
+        try { preferences.set(key, value); }
+        catch (IllegalStateException error) { feedback.setText(error.getMessage()); }
+    }
+
+    private void editDue(Task task) {
+        java.time.LocalDateTime value = task == null ? pendingDue : localTime(task.getDueAt());
+        javax.swing.JSpinner picker = new javax.swing.JSpinner(new javax.swing.SpinnerDateModel());
+        picker.setEditor(new javax.swing.JSpinner.DateEditor(picker, "yyyy-MM-dd HH:mm"));
+        if (value != null) picker.setValue(java.util.Date.from(value.atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        JPanel form = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 12));
+        form.add(new JLabel(task == null ? "Due date for the next task" : task.getTitle()));
+        form.add(picker);
+        form.add(new JLabel("Local time · saved with your task."));
+        int choice = JOptionPane.showOptionDialog(this, form, "Due date", JOptionPane.DEFAULT_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, new String[]{"Apply", "Clear", "Cancel"}, "Apply");
+        if (choice != 0 && choice != 1) return;
+        try { picker.commitEdit(); } catch (java.text.ParseException error) {
+            feedback.setText("Enter a valid date and time."); return;
+        }
+        java.time.LocalDateTime time = choice == 1 ? null : ((java.util.Date) picker.getValue()).toInstant()
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+        if (task == null) {
+            pendingDue = time; newDue.setText(time == null ? "Set due date" : "Due " + formatDue(time));
+            feedback.setText(time == null ? "No due date for the next task." : "Due date will be saved with the new task.");
+        } else if (controller.supportsDetails()) {
+            controller.setDueAt(task.getId(), time == null ? null : time.atZone(java.time.ZoneId.systemDefault()).toInstant());
+        } else feedback.setText("Task scheduling is unavailable.");
+        taskList.repaint();
+    }
+
+    private static java.time.LocalDateTime localTime(java.time.Instant value) {
+        return value == null ? null : value.atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    private static String formatDue(java.time.LocalDateTime time) {
+        return time.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH));
+    }
+
+    private JPanel taskColumnHeader() {
+        JPanel columns = new JPanel(new BorderLayout(COLUMN_GAP, 0));
+        columns.setBackground(WorkspaceTheme.BG);
+        columns.setBorder(BorderFactory.createEmptyBorder(6,
+                ROW_INSET + CHECK_SIZE + COLUMN_GAP, 10, ROW_INSET));
+        JLabel name = new JLabel("Task name");
+        JLabel due = new JLabel("Due date");
+        for (JLabel label : new JLabel[]{name, due}) {
+            label.setForeground(WorkspaceTheme.MUTED);
+            label.setFont(label.getFont().deriveFont(Font.BOLD, 12f));
+        }
+        due.setPreferredSize(new java.awt.Dimension(DUE_COLUMN_WIDTH, 18));
+        columns.add(name, BorderLayout.CENTER);
+        columns.add(due, BorderLayout.EAST);
+        return columns;
+    }
+
+    private final class TaskRow extends JPanel implements ListCellRenderer<Task> {
+        private final JLabel check = new JLabel();
+        private final JLabel title = new JLabel();
+        private final JLabel created = new JLabel();
+        private final JLabel status = new JLabel();
+        private final JLabel timing = new JLabel();
+        private java.awt.Color cardColor;
+        private java.awt.Color cardAccent;
+        private boolean selected;
+        private boolean focused;
         private TaskRow() {
-            super(new BorderLayout(14, 0));
-            description.setOpaque(false);
-            schedule.setOpaque(false);
+            super(new BorderLayout(COLUMN_GAP, 0));
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(12, ROW_INSET, 12, ROW_INSET));
+            status.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            status.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
             title.putClientProperty("html.disable", Boolean.TRUE);
-            tags.putClientProperty("html.disable", Boolean.TRUE);
-            description.add(title, BorderLayout.CENTER);
-            description.add(tags, BorderLayout.SOUTH);
-            schedule.add(status, BorderLayout.CENTER);
-            schedule.add(time, BorderLayout.SOUTH);
-            add(description, BorderLayout.CENTER);
+            created.setFont(created.getFont().deriveFont(Font.PLAIN, 11f));
+            created.setForeground(WorkspaceTheme.MUTED);
+            JPanel details = WorkspaceTheme.transparent(new java.awt.GridLayout(2, 1, 0, 3));
+            details.add(title);
+            details.add(created);
+            JPanel schedule = WorkspaceTheme.transparent(new java.awt.GridLayout(2, 1, 0, 3));
+            schedule.setPreferredSize(new java.awt.Dimension(DUE_COLUMN_WIDTH, CHECK_SIZE));
+            timing.setFont(timing.getFont().deriveFont(Font.PLAIN, 11f));
+            timing.setForeground(WorkspaceTheme.MUTED);
+            schedule.add(status);
+            schedule.add(timing);
+            add(check, BorderLayout.WEST);
+            add(details, BorderLayout.CENTER);
             add(schedule, BorderLayout.EAST);
         }
-
-        @Override
-        public void validate() {
-            // A renderer can be painted before it has a native peer.
-            doLayout();
-            description.doLayout();
-            schedule.doLayout();
-        }
-
-        @Override
-        public Component getListCellRendererComponent(JList<? extends Task> list, Task task, int index,
-                                                      boolean selected, boolean focused) {
-            Color background = selected ? list.getSelectionBackground() : list.getBackground();
-            Color foreground = selected ? list.getSelectionForeground() : list.getForeground();
-            setBackground(background);
-            setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, list.getBackground().darker()),
-                    BorderFactory.createEmptyBorder(5, 14, 5, 14)));
-            title.setForeground(foreground);
-            title.setFont(list.getFont().deriveFont(Font.BOLD));
-            title.setText(task.getTitle());
-            tags.setForeground(foreground);
-            tags.setFont(list.getFont().deriveFont(Font.PLAIN));
-            String tagText = task.getDetails().getTags();
-            tags.setText(tagText);
-            tags.setVisible(!tagText.isBlank());
-            status.setForeground(foreground);
-            time.setForeground(foreground);
-            String state = task.isCompleted() ? "Done" : task.getStartedAt() == null ? "Pending" : "In progress";
-            TaskDetails.Priority priority = task.getDetails().getPriority();
-            if (priority != TaskDetails.Priority.NORMAL) {
-                state += "  ·  " + priority;
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            super.paintComponent(graphics);
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(cardColor);
+            g.fillRoundRect(1, 4, getWidth() - 3, getHeight() - 8, 16, 16);
+            g.setColor(cardAccent);
+            g.fillRoundRect(7, 18, 4, getHeight() - 36, 4, 4);
+            if (selected || focused) {
+                g.setColor(WorkspaceTheme.ACCENT);
+                g.setStroke(new java.awt.BasicStroke(focused ? 2f : 1f));
+                g.drawRoundRect(1, 4, getWidth() - 3, getHeight() - 8, 16, 16);
             }
-            String relativeTime = TodoSchedule.timeLabel(task, ZonedDateTime.now());
-            status.setText(state);
-            status.setFont(list.getFont().deriveFont(Font.BOLD));
-            time.setText(relativeTime);
-            time.setVisible(!relativeTime.isEmpty());
+            g.dispose();
+        }
+        @Override public void validate() {
+            doLayout();
+            for (Component child : getComponents()) {
+                if (child instanceof JPanel) ((JPanel) child).doLayout();
+            }
+        }
+        @Override public Component getListCellRendererComponent(JList<? extends Task> list, Task task, int index,
+                                                                 boolean selected, boolean focused) {
+            this.selected = selected;
+            this.focused = focused;
+            int color = taskColors.getOrDefault(task.getId(), 0);
+            cardColor = task.isCompleted() ? new java.awt.Color(239, 242, 247) : CARD_COLORS[color];
+            cardAccent = task.isCompleted() ? new java.awt.Color(184, 196, 214) : CARD_ACCENTS[color];
+            title.setForeground(task.isCompleted() ? WorkspaceTheme.MUTED : WorkspaceTheme.INK);
+            title.setText(task.getTitle());
+            java.time.LocalDate date = task.getCreatedAt() == null ? null
+                    : task.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+            created.setText(date == null ? "Created · Date unavailable" : "Created · " + date);
+            created.setToolTipText(date == null ? "The task's creation date was not recorded."
+                    : "Saved task creation date.");
+            java.util.Map<java.awt.font.TextAttribute, Object> attributes = new java.util.HashMap<>(list.getFont().getAttributes());
+            attributes.put(java.awt.font.TextAttribute.SIZE, 15f);
+            attributes.put(java.awt.font.TextAttribute.STRIKETHROUGH, task.isCompleted());
+            title.setFont(new Font(attributes));
+            check.setIcon(new WorkspaceIcon(task.isCompleted() ? "check" : "circle", CHECK_SIZE, WorkspaceTheme.MUTED));
+            java.time.LocalDateTime due = localTime(task.getDueAt());
+            String time = TodoSchedule.timeLabel(task, ZonedDateTime.now());
+            String state = task.isCompleted() ? "Completed" : task.getStartedAt() != null ? "In progress" : "Pending";
+            status.setText(due == null ? state : formatDue(due));
+            timing.setText(time.isEmpty() && !task.isCompleted() && due != null ? state : time);
+            status.setForeground(WorkspaceTheme.INK);
+            String mood;
+            switch (task.completionTiming()) {
+                case ON_TIME: mood = "happy"; break;
+                case WITHIN_ONE_DAY: mood = "neutral"; break;
+                case LATE: mood = "sad"; break;
+                default: mood = ""; break;
+            }
+            status.setIcon(mood.isEmpty() ? null : new WorkspaceIcon(mood, 24,
+                    mood.equals("happy") ? WorkspaceTheme.ACCENT : mood.equals("sad") ? new java.awt.Color(184,91,78) : new java.awt.Color(177,135,64)));
+            status.setIconTextGap(10);
+            status.setToolTipText(mood.isEmpty() ? (due == null ? "Task details" : "Due " + formatDue(due)) : mood.equals("happy") ? "Completed on time"
+                    : mood.equals("neutral") ? "Completed within 24 hours after due date" : "Completed over 24 hours late");
+            getAccessibleContext().setAccessibleName(task.getTitle() + ", " + state
+                    + ", " + created.getText() + (due == null ? "" : ", due " + formatDue(due))
+                    + (time.isEmpty() ? "" : ", " + time)
+                    + (mood.isEmpty() ? "" : ", " + status.getToolTipText()));
             return this;
         }
     }
@@ -486,8 +629,7 @@ public final class TodoPanel extends JPanel {
     private enum StatusFilter {
         ALL("All tasks"),
         PENDING("Pending"),
-        DONE("Done"),
-        IN_PROGRESS("In progress");
+        DONE("Done");
 
         private final String label;
 
@@ -496,16 +638,7 @@ public final class TodoPanel extends JPanel {
         }
 
         boolean matches(Task task) {
-            switch (this) {
-                case PENDING:
-                    return !task.isCompleted() && task.getStartedAt() == null;
-                case IN_PROGRESS:
-                    return !task.isCompleted() && task.getStartedAt() != null;
-                case DONE:
-                    return task.isCompleted();
-                default:
-                    return true;
-            }
+            return this == ALL || task.isCompleted() == (this == DONE);
         }
 
         @Override

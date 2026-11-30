@@ -6,12 +6,20 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 public class WeatherPresenter implements GetWeatherOutputBoundary {
     private final WeatherViewModel viewModel;
 
+    private final Consumer<Runnable> publish;
+
     public WeatherPresenter(WeatherViewModel viewModel) {
+        this(viewModel, Runnable::run);
+    }
+
+    public WeatherPresenter(WeatherViewModel viewModel, Consumer<Runnable> publish) {
         this.viewModel = viewModel;
+        this.publish = publish;
     }
 
     @Override
@@ -28,11 +36,12 @@ public class WeatherPresenter implements GetWeatherOutputBoundary {
                     day.getCondition()));
         }
 
-        viewModel.showForecast(outputData.getLocation(), rows);
+        WeatherSummary summary = rows.isEmpty() ? null : new WeatherSummary(outputData);
+        publish.accept(() -> viewModel.showForecast(outputData.getLocation(), rows, summary));
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        viewModel.showError(errorMessage);
+        publish.accept(() -> viewModel.showError(errorMessage));
     }
 }

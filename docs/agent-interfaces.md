@@ -23,9 +23,11 @@ interfaces in `use_case.agent`.
 
 ```java
 void execute(AgentInputData agentInputData);
+default void clearConversation() { }
 ```
 
-Implemented by `AgentInteractor`.
+Implemented by `AgentInteractor`. `clearConversation()` clears its recent in-memory
+conversation context, not persisted semantic memories.
 
 ### `AgentInputData`
 
@@ -34,9 +36,17 @@ Implemented by `AgentInteractor`.
 | `userMessage` | Text typed by the user. |
 | `model` | Model id, for example `gpt-6.1-sol` or `deepseek-chat`. |
 | `effort` | `low`, `medium`, `high`, or `""` for the model default. |
+| `creationReview` | Optional request-scoped `AgentCreationReview`; creation tools are rejected without a review handler. |
 
 Constructors: `AgentInputData(userMessage, model)` sets effort to `""`;
-`AgentInputData(userMessage, model, effort)`.
+`AgentInputData(userMessage, model, effort)`;
+`AgentInputData(userMessage, model, effort, creationReview)`.
+
+`AgentCreationReview.review(AgentToolCall)` runs on the Agent worker and returns the
+user-edited call, or null to discard it. `completed(AgentToolResult)` receives the raw
+save outcome before reviewed fields are appended to the model-facing result. The view
+uses a successful task result's ID to apply the reviewed deadline to My day's session
+state. Call ID and tool name must be preserved; changing them rejects the draft.
 
 ### `AgentOutputBoundary`
 
@@ -191,7 +201,7 @@ See [shared data access](data-access.md) and [database setup](../database/README
 
 | Class | Public methods |
 | --- | --- |
-| `AgentController` | `execute(String userMessage, String model, String effort)` |
+| `AgentController` | `execute(String userMessage, String model, String effort)`, an overload with `AgentCreationReview`, and `clearConversation()` |
 | `AgentPresenter` | Success sets `response`, `model`, and clears `errorMessage`. Fail sets `errorMessage` only. |
 | `AgentViewModel` | Getters and setters for `response`, `model`, `errorMessage`, all `""` by default. |
 | `AgentToolDispatcher` | `getDefinitions()`, `execute(AgentToolCall)`, constructor with a list of executors. |
@@ -237,3 +247,19 @@ next request without a restart.
   content array is replayed so thinking blocks survive the loop.
 
 The tool execution path is documented in `agent-tools.md`.
+
+
+## Agent settings boundary
+
+`SettingsController(AgentSettingsInputBoundary)` delegates to the Agent settings
+use case instead of depending on concrete HTTP/file adapters. `AppBuilder` injects
+`new AgentSettingsInteractor(openaiClient, appSettings)`. The input boundary exposes
+`getApiKey`, `getBaseUrl`, `getDefaultModel`, and `save(apiKey, baseUrl)`.
+
+The interactor depends on `ModelConfiguration` (active connection access) and
+`AgentSettingsDataAccess` (durable `save`). These interfaces live in
+`use_case.agent.settings`; `OpenaiClient` and `AppSettings` implement them.
+Save trims the input, writes durable settings, then updates the active connection.
+A storage exception propagates to the existing dialog and leaves active settings
+unchanged. Blank base URL behavior remains compatible with the previous settings flow.
+See [the class diagram and dependency rules](architecture.md#class-level-example-agent-configuration).

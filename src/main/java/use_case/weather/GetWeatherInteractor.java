@@ -54,7 +54,7 @@ public class GetWeatherInteractor implements GetWeatherInputBoundary {
                 .sorted(Comparator.comparing(WeatherReport::getDate))
                 .limit(7)
                 .map(report -> new GetWeatherOutputData.Day(
-                        report.getDate(), report.getTemperature(), report.getCondition()))
+                        report.getDate(), report.getTemperature(), report.getCondition(), report.getConditionCode()))
                 .collect(Collectors.toList());
 
         outputBoundary.prepareSuccessView(

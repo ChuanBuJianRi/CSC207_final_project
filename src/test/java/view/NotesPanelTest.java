@@ -60,7 +60,8 @@ class NotesPanelTest {
         };
         FutureTask<NotesPanel> task = new FutureTask<>(() -> new NotesPanel(
                 controller, viewModel, new AgentController(agentBoundary), agentViewModel,
-                message -> confirm));
+                null, message -> confirm, new interface_adapter.notes.FolderController(
+                        new use_case.notes.folders.FolderInteractor(new data_access.SqliteFolderDAO(database)))));
         SwingUtilities.invokeAndWait(task);
         panel = task.get();
         SwingUtilities.invokeAndWait(() -> panel.refresh());
@@ -69,8 +70,12 @@ class NotesPanelTest {
     @Test
     void createsANoteAndShowsItInTheList() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            panel.newButton.doClick(0);
             panel.titleField.setText("Algorithms");
-            panel.tagsField.setText("CSC207, Study");
+            panel.tagPicker.newTag.setText("CSC207");
+            panel.tagPicker.newTag.postActionEvent();
+            panel.tagPicker.newTag.setText("Study");
+            panel.tagPicker.newTag.postActionEvent();
             panel.markdownArea.setText("# Big O\n\n**O(n log n)**");
             assertTrue(panel.saveButton.isEnabled());
             panel.saveButton.doClick(0);
@@ -99,6 +104,43 @@ class NotesPanelTest {
         assertTrue(preview.contains("Heading"));
         assertTrue(preview.contains("<strong>bold</strong>"));
         assertTrue(panel.markdownArea.getText().contains("# Heading"));
+    }
+
+    @Test void insertingDesktopFileOpensPreviewAndPreservesMarkdownOnInvalidDrop() throws Exception {
+        Path image = tempDir.resolve("desktop screenshot.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(900, 600,
+                java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image.toFile());
+        Path invalid = tempDir.resolve("not an image.txt");
+        java.nio.file.Files.writeString(invalid, "text");
+        SwingUtilities.invokeAndWait(() -> {
+            panel.newButton.doClick(0);
+            assertFalse(panel.previewTabs.isVisible());
+            javax.swing.TransferHandler handler = panel.markdownArea.getTransferHandler();
+            assertTrue(handler.importData(new javax.swing.TransferHandler.TransferSupport(
+                    panel.markdownArea, files(List.of(image.toFile())))));
+            assertTrue(panel.previewTabs.isVisible());
+            assertTrue(panel.previewToggle.isSelected());
+            assertTrue(panel.previewPane.getText().contains("<img"));
+            assertTrue(panel.markdownArea.getText().contains("desktop%20screenshot.png"));
+            String before = panel.markdownArea.getText();
+            assertFalse(handler.importData(new javax.swing.TransferHandler.TransferSupport(
+                    panel.markdownArea, files(List.of(image.toFile(), invalid.toFile())))));
+            assertEquals(before, panel.markdownArea.getText());
+            panel.saveButton.doClick(0);
+            assertEquals(before, dataAccess.findById(panel.noteList.getSelectedValue().getId()).orElseThrow().getMarkdown());
+        });
+    }
+
+    private static java.awt.datatransfer.Transferable files(List<java.io.File> files) {
+        return new java.awt.datatransfer.Transferable() {
+            public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
+                return new java.awt.datatransfer.DataFlavor[]{java.awt.datatransfer.DataFlavor.javaFileListFlavor};
+            }
+            public boolean isDataFlavorSupported(java.awt.datatransfer.DataFlavor flavor) {
+                return java.awt.datatransfer.DataFlavor.javaFileListFlavor.equals(flavor);
+            }
+            public Object getTransferData(java.awt.datatransfer.DataFlavor flavor) { return files; }
+        };
     }
 
     @Test
@@ -174,10 +216,15 @@ class NotesPanelTest {
     }
 
     @Test
-    void typingWithoutASelectedNoteCreatesANewNote() throws Exception {
+    void newNoteIsSavedWithADefaultTitleAndOpensForWriting() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.markdownArea.isEnabled());
+            panel.newButton.doClick(0);
             assertTrue(panel.markdownArea.isEnabled());
             assertTrue(panel.titleField.isEnabled());
+            assertEquals("Untitled note", panel.titleField.getText());
+            assertEquals("Untitled note", panel.noteList.getSelectedValue().getTitle());
+            assertTrue(dataAccess.findById(panel.noteList.getSelectedValue().getId()).isPresent());
             panel.titleField.setText("Draft title");
             panel.markdownArea.setText("Draft body");
             assertTrue(panel.saveButton.isEnabled());
@@ -194,7 +241,11 @@ class NotesPanelTest {
     @Test
     void panelsCanBeClosedAndReopened() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
+            assertFalse(panel.notesAgentPanel.isVisible());
+            panel.openAssistant();
             assertTrue(panel.notesAgentPanel.isVisible());
+            assertFalse(panel.previewTabs.isVisible());
+            panel.previewToggle.doClick(0);
             assertTrue(panel.previewTabs.isVisible());
 
             panel.notesAgentPanel.closeButton.doClick(0);

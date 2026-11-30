@@ -1,7 +1,6 @@
 package use_case.todo;
 
 import entity.Task;
-import entity.TaskDetails;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +28,10 @@ public interface TaskDataAccessInterface {
      */
     Optional<Task> markCompleted(String taskId);
 
+    default Optional<Task> markCompleted(String taskId, java.time.Instant completedAt) {
+        return markCompleted(taskId);
+    }
+
     /**
      * Updates only the title. Returns the resulting task, or empty for an unknown ID.
      * Throws IllegalStateException on storage failure.
@@ -40,15 +43,4 @@ public interface TaskDataAccessInterface {
      * Throws IllegalStateException on storage failure.
      */
     boolean delete(String taskId);
-
-    /**
-     * Records the first actual start and returns the current task.
-     * Completed tasks retain their current state.
-     */
-    Optional<Task> markStarted(String taskId);
-
-    /**
-     * Updates planning fields while preserving the task's title and progress.
-     */
-    Optional<Task> updateDetails(String taskId, TaskDetails details);
 }

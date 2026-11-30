@@ -81,7 +81,7 @@ a mutable global JDBC connection.
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
 | Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
-| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and adds missing task planning columns and upgrades older databases to `user_version=3`. |
+| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Schema upgrades through version 4 add tables and columns transactionally, preserve existing rows, and refuse newer unknown schemas. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
 | UI responsiveness | Run database, model, and network work off the Swing event thread. | The Agent panels use background workers. Additional callers must preserve this boundary. |
@@ -101,6 +101,7 @@ concrete storage adapter before its full application flow can be used.
 ```java
 // use_case.notes.NoteDataAccessInterface
 void save(Note note);
+void saveInFolder(Note note, String folderId);
 boolean update(Note note);
 boolean delete(String noteId);
 Optional<Note> findById(String noteId);
@@ -135,12 +136,9 @@ List<Task> findAll();
 Optional<Task> markCompleted(String taskId);
 Optional<Task> rename(String taskId, String title);
 boolean delete(String taskId);
-Optional<Task> markStarted(String taskId);
-Optional<Task> updateDetails(String taskId, TaskDetails details);
 ```
 
-`Task` contains `id`, `title`, and completion status, plus planning details and
-optional actual start and completion timestamps. The current implementation is
+`Task` contains `id`, `title`, `completed`, and nullable UTC `createdAt`, `dueAt`, `completedAt`. The current implementation is
 `SqliteTaskDAO(SqliteDatabase database)`:
 
 - `save` adds a new task and rejects duplicate ids.
@@ -149,14 +147,43 @@ optional actual start and completion timestamps. The current implementation is
   it returns the already completed task.
 - `rename` changes the title and preserves the task's ID, completion state, and order.
 - `delete` returns false if the task no longer exists.
-- `markStarted` records the first actual start on a pending task.
-- `updateDetails` updates the dates, estimate, priority, tags, and notes while preserving progress.
 
 `AppBuilder` initializes the shared schema and injects this DAO into the
-add/list/complete/edit/delete and planning use cases. Tasks and completion state survive restart.
+add/list/complete/edit/delete use cases. Tasks and completion state survive restart.
 `InMemoryTaskDAO` remains available for isolated tests. Storage failures throw
-`IllegalStateException`. Due dates and storage-level filters are not defined
-by the current task boundary.
+`IllegalStateException`. `TaskDetailsDataAccess` adds atomic `setDueAt` and
+`setCompletion` operations. `markCompleted(id, instant)` keeps the original completion
+instant when repeated; reopening clears it. Creation writes the title and optional
+deadline together. Sorting stays in `TaskSort`/`NoteSort`; DAO task order remains
+oldest insertion first. Unknown legacy timestamps stay null.
+
+`TaskPlanningDataAccess` stores the planned start/finish, estimate, priority,
+tags and notes, plus the first actual start. A details save updates the plan
+and the existing `due_at` deadline in one statement. That deadline is the
+same one used by My day and the Agent. Reopening clears completion time and
+preserves the plan and first actual start. Schema version 4 adds the planning
+columns and migrates deadlines from the earlier planning preview for tasks
+whose `due_at` is empty.
+
+### Local profiles, preferences and note folders
+
+Schema version 3 adds `user_profile`, `workspace_preference`, `note_folder` and
+`note_folder_member`. Profile and preference ports are separate from API credentials.
+`FolderDataAccess.load` reads hierarchy/membership in a consistent transaction.
+Folder IDs are stable; parent IDs cannot be changed by the current API. Sibling
+names have a normalized uniqueness key; duplicate/invalid parents fail safely.
+Deleting a folder cascades through subfolders and memberships, preserving notes.
+`FolderInteractor.moveFolder` validates the destination, sibling names and ancestry
+through `FolderSnapshot`; the storage port changes only `parent_id`. Folder IDs,
+descendants and note memberships remain stable during a move. Presentation treats
+unfiled notes as root-level entries rather than flattening all folder contents.
+`saveInFolder(note, folderId)` atomically commits note/tags/membership. A null folder
+means Unfiled; invalid folder IDs roll back the note. The legacy default supports
+only unfiled saves; production uses the SQLite override.
+
+Migration adds nullable task columns without replacing existing rows or inventing
+historical dates. It is repeatable and refuses a newer schema version. All these
+records share the existing SQLite file and inherit its path and foreign-key rules.
 
 ### Calendar events — implemented boundary, storage pending
 
@@ -188,18 +215,20 @@ List<WeatherReport> getForecast(String city, String province, String country);
 
 `XweatherWeatherClient` implements this boundary and returns available daily
 forecasts for the next seven local dates. Each `WeatherReport` contains a city,
-`LocalDate` date, Celsius temperature, and condition text. Request failures throw
+`LocalDate` date, daily-average Celsius temperature, condition text and a normalized condition code. Request failures throw
 `IllegalStateException`; provider-specific HTTP/JSON handling stays in the client.
 `AppBuilder` injects it into `GetWeatherInteractor` and the Weather panel.
 
 `XweatherWeatherClient.fromEnvironment()` reads `XWEATHER_CLIENT_ID` and
-`XWEATHER_CLIENT_SECRET` from process environment variables only, not root `.env`.
+`XWEATHER_CLIENT_SECRET` from the process environment first, with the existing local `.env` fallback.
 These credentials are separate from local persistence and embedding setup. See
 [Weather integration](weather-tool.md) for the provider flow.
 
-A SQLite cache is optional future work. If added, define location keys, fetch
-times, expiry, and whether stale results may be returned. A cache miss, an expired
-entry, and an unavailable provider should have distinguishable behavior.
+Each profile refresh makes a provider request. There is no forecast cache or TTL.
+A failure displays the provider error and clears the failed query's values. The
+header uses `WeatherViewModel.getSummary()` for the first available day. Profile
+storage belongs to the Profile module. See [the shell integration](optimization.md#weather-owner)
+for the startup and change notification contract.
 
 ### Common method semantics
 

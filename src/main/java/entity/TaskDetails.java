@@ -26,17 +26,15 @@ public final class TaskDetails {
 
     private final TaskDate plannedStart;
     private final TaskDate plannedEnd;
-    private final TaskDate deadline;
     private final Integer estimateMinutes;
     private final Priority priority;
     private final String tags;
     private final String notes;
 
-    public TaskDetails(TaskDate plannedStart, TaskDate plannedEnd, TaskDate deadline, Integer estimateMinutes,
+    public TaskDetails(TaskDate plannedStart, TaskDate plannedEnd, Integer estimateMinutes,
                        Priority priority, String tags, String notes) {
         this.plannedStart = plannedStart;
         this.plannedEnd = plannedEnd;
-        this.deadline = deadline;
         this.estimateMinutes = estimateMinutes;
         this.priority = Objects.requireNonNull(priority);
         this.tags = Objects.requireNonNull(tags);
@@ -44,14 +42,14 @@ public final class TaskDetails {
     }
 
     public static TaskDetails empty() {
-        return new TaskDetails(null, null, null, null, Priority.NORMAL, "", "");
+        return new TaskDetails(null, null, null, Priority.NORMAL, "", "");
     }
 
     public TaskDetails withEstimatedEnd() {
         if (plannedEnd != null || plannedStart == null || !plannedStart.hasTime() || estimateMinutes == null) {
             return this;
         }
-        return new TaskDetails(plannedStart, plannedStart.plusMinutes(estimateMinutes), deadline,
+        return new TaskDetails(plannedStart, plannedStart.plusMinutes(estimateMinutes),
                 estimateMinutes, priority, tags, notes);
     }
 
@@ -61,10 +59,6 @@ public final class TaskDetails {
 
     public TaskDate getPlannedEnd() {
         return plannedEnd;
-    }
-
-    public TaskDate getDeadline() {
-        return deadline;
     }
 
     public Integer getEstimateMinutes() {

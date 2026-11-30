@@ -3,11 +3,11 @@ package view;
 import entity.Task;
 import entity.TaskDate;
 import entity.TaskDetails;
+import interface_adapter.todo.TaskSort;
 import org.junit.jupiter.api.Test;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,9 +24,9 @@ class TodoScheduleTest {
 
         assertTrue(TodoSchedule.View.TODAY.matches(task, today));
         assertFalse(TodoSchedule.View.OVERDUE.matches(task, today));
-        assertEquals("Due today", TodoSchedule.timeLabel(task, today));
+        assertEquals("Due in 11h 59m", TodoSchedule.timeLabel(task, today));
         assertTrue(TodoSchedule.View.OVERDUE.matches(task, today.plusDays(1)));
-        assertEquals("Overdue 1d", TodoSchedule.timeLabel(task, today.plusDays(1)));
+        assertEquals("Overdue 12h 1m", TodoSchedule.timeLabel(task, today.plusDays(1)));
     }
 
     @Test
@@ -52,18 +52,17 @@ class TodoScheduleTest {
         Task undated = task("undated", null, null, null, false, TaskDetails.Priority.HIGH);
         Task late = task("late", null, null, "2026-12-01", false, TaskDetails.Priority.LOW);
         Task soon = task("soon", null, "2026-11-28 14:30", null, false, TaskDetails.Priority.NORMAL);
-        List<Task> tasks = new ArrayList<>(List.of(undated, late, soon));
+        List<Task> tasks = List.of(undated, late, soon);
 
-        tasks.sort(TodoSchedule.Order.DUE.comparator());
-        assertEquals(List.of(soon, late, undated), tasks);
-        tasks.sort(TodoSchedule.Order.PRIORITY.comparator());
-        assertEquals(List.of(undated, soon, late), tasks);
+        assertEquals(List.of(late, soon, undated), TaskSort.DUE.apply(tasks));
+        assertEquals(List.of(undated, soon, late), TaskSort.PRIORITY.apply(tasks));
     }
 
     private Task task(String id, String start, String finish, String deadline, boolean completed,
                       TaskDetails.Priority priority) {
         TaskDetails details = new TaskDetails(TaskDate.parse(start), TaskDate.parse(finish),
-                TaskDate.parse(deadline), null, priority, "", "");
-        return new Task(id, id, completed, details, null, null);
+                null, priority, "", "");
+        TaskDate date = TaskDate.parse(deadline);
+        return new Task(id, id, completed, null, date == null ? null : date.toDeadline(zone), null, null, details);
     }
 }

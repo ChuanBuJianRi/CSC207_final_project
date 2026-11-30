@@ -2,6 +2,7 @@ package interface_adapter.agent;
 
 import use_case.agent.AgentInputBoundary;
 import use_case.agent.AgentInputData;
+import use_case.agent.AgentCreationReview;
 
 public class AgentController {
     private final AgentInputBoundary agentInputBoundary;
@@ -13,4 +14,10 @@ public class AgentController {
     public void execute(String userMessage, String model, String effort) {
         agentInputBoundary.execute(new AgentInputData(userMessage, model, effort));
     }
+
+    public void execute(String userMessage, String model, String effort, AgentCreationReview review) {
+        agentInputBoundary.execute(new AgentInputData(userMessage, model, effort, review));
+    }
+
+    public void clearConversation() { agentInputBoundary.clearConversation(); }
 }

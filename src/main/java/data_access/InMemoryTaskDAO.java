@@ -3,8 +3,9 @@ package data_access;
 import entity.Task;
 import entity.TaskDetails;
 import use_case.todo.TaskDataAccessInterface;
+import use_case.todo.details.TaskDetailsDataAccess;
+import use_case.todo.plan_task.TaskPlanningDataAccess;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,7 @@ import java.util.Optional;
 /**
  * Stores tasks for the lifetime of this DAO instance.
  */
-public final class InMemoryTaskDAO implements TaskDataAccessInterface {
+public final class InMemoryTaskDAO implements TaskDataAccessInterface, TaskDetailsDataAccess, TaskPlanningDataAccess {
     private final Map<String, Task> tasks = new LinkedHashMap<>();
 
     @Override
@@ -30,40 +31,35 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public synchronized Optional<Task> markCompleted(String taskId) {
-        Task task = tasks.computeIfPresent(taskId, (id, current) -> {
-            if (current.isCompleted()) {
-                return current;
-            }
-            return new Task(id, current.getTitle(), true, current.getDetails(),
-                    current.getStartedAt(), Instant.now());
-        });
-        return Optional.ofNullable(task);
+        return setCompletion(taskId, true, java.time.Instant.now());
+    }
+
+    @Override public synchronized Optional<Task> markCompleted(String taskId, java.time.Instant at) {
+        return setCompletion(taskId, true, at);
+    }
+
+    @Override public synchronized Optional<Task> setCompletion(String taskId, boolean completed, java.time.Instant at) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withCompletion(completed, at)));
+    }
+
+    @Override public synchronized Optional<Task> setDueAt(String taskId, java.time.Instant at) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withDueAt(at)));
+    }
+
+    @Override
+    public synchronized Optional<Task> markStarted(String taskId) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withStartedAt(java.time.Instant.now())));
+    }
+
+    @Override
+    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details, java.time.Instant deadline) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withDetails(details, deadline)));
     }
 
     @Override
     public synchronized Optional<Task> rename(String taskId, String title) {
         Task task = tasks.computeIfPresent(taskId,
-                (id, current) -> new Task(id, title, current.isCompleted(), current.getDetails(),
-                        current.getStartedAt(), current.getCompletedAt()));
-        return Optional.ofNullable(task);
-    }
-
-    @Override
-    public synchronized Optional<Task> markStarted(String taskId) {
-        Task task = tasks.computeIfPresent(taskId, (id, current) -> {
-            if (current.isCompleted() || current.getStartedAt() != null) {
-                return current;
-            }
-            return new Task(id, current.getTitle(), false, current.getDetails(), Instant.now(), null);
-        });
-        return Optional.ofNullable(task);
-    }
-
-    @Override
-    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details) {
-        Task task = tasks.computeIfPresent(taskId, (id, current) ->
-                new Task(id, current.getTitle(), current.isCompleted(), details,
-                        current.getStartedAt(), current.getCompletedAt()));
+                (id, current) -> current.withTitle(title));
         return Optional.ofNullable(task);
     }
 

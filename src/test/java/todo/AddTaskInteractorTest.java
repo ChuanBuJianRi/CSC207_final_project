@@ -2,7 +2,6 @@ package todo;
 
 import data_access.InMemoryTaskDAO;
 import entity.Task;
-import entity.TaskDetails;
 import org.junit.jupiter.api.Test;
 import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInputData;
@@ -76,16 +75,6 @@ class AddTaskInteractorTest {
             @Override
             public boolean delete(String taskId) {
                 throw new AssertionError("Must not delete a task.");
-            }
-
-            @Override
-            public Optional<Task> markStarted(String taskId) {
-                throw new AssertionError("Must not start a task.");
-            }
-
-            @Override
-            public Optional<Task> updateDetails(String taskId, TaskDetails details) {
-                throw new AssertionError("Must not change task details.");
             }
 
             @Override

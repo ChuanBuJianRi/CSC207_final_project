@@ -22,8 +22,10 @@ import java.awt.GridLayout;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,13 +51,15 @@ final class TodoDetailsPanel extends JPanel {
     private final JComboBox<TaskDetails.Priority> priority = new JComboBox<>(TaskDetails.Priority.values());
     private final JTextField tags = new JTextField(16);
     private final JTextArea notes = new JTextArea(7, 20);
-    private final Map<String, List<String>> drafts = new HashMap<>();
+    private final Map<String, Draft> drafts = new HashMap<>();
 
     private String taskId;
+    private Instant savedDeadline;
     private List<String> savedValues;
 
     TodoDetailsPanel(TodoController controller, Runnable goBack) {
         super(new BorderLayout(0, 18));
+        setBackground(WorkspaceTheme.BG);
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
         back.addActionListener(event -> goBack.run());
@@ -67,15 +71,15 @@ final class TodoDetailsPanel extends JPanel {
                 controller.editTask(taskId, updated);
             }
         });
-        JPanel navigation = new JPanel(new BorderLayout());
-        JPanel backArea = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        JPanel navigation = WorkspaceTheme.transparent(new BorderLayout());
+        JPanel backArea = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.LEADING, 0, 0));
         backArea.add(back);
         navigation.add(backArea, BorderLayout.WEST);
         navigation.add(rename, BorderLayout.EAST);
 
         title.putClientProperty("html.disable", Boolean.TRUE);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 23f));
-        JPanel heading = new JPanel(new BorderLayout(10, 9));
+        JPanel heading = WorkspaceTheme.transparent(new BorderLayout(10, 9));
         heading.add(navigation, BorderLayout.NORTH);
         heading.add(title, BorderLayout.CENTER);
         heading.add(activity, BorderLayout.EAST);
@@ -91,7 +95,7 @@ final class TodoDetailsPanel extends JPanel {
         actualTimes.add(actualStart);
         actualTimes.add(actualFinish);
         JPanel schedule = new JPanel(new BorderLayout(0, 12));
-        schedule.add(new JLabel("Date format: yyyy-MM-dd or yyyy-MM-dd HH:mm"), BorderLayout.NORTH);
+        schedule.add(new JLabel("Use yyyy-MM-dd or yyyy-MM-dd HH:mm. A date-only deadline is due at 23:59."), BorderLayout.NORTH);
         schedule.add(scheduleFields, BorderLayout.CENTER);
         schedule.add(actualTimes, BorderLayout.SOUTH);
 
@@ -113,17 +117,18 @@ final class TodoDetailsPanel extends JPanel {
         JPanel columns = new JPanel(new GridLayout(1, 2, 20, 0));
         columns.add(section("Schedule", schedule));
         columns.add(section("Organization", organization));
-        JPanel form = new JPanel(new BorderLayout());
+        JPanel form = WorkspaceTheme.transparent(new BorderLayout());
         form.add(columns, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(form, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getViewport().setBackground(WorkspaceTheme.BG);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getVerticalScrollBar().setUnitIncrement(18);
         add(scroll, BorderLayout.CENTER);
 
-        JButton save = TodoPanel.primaryButton("Save details");
+        JButton save = WorkspaceTheme.primary("Save details");
         save.addActionListener(event -> save(controller));
-        JPanel actions = new JPanel(new BorderLayout(8, 0));
+        JPanel actions = WorkspaceTheme.transparent(new BorderLayout(8, 0));
         actions.add(feedback, BorderLayout.CENTER);
         actions.add(save, BorderLayout.EAST);
         add(actions, BorderLayout.SOUTH);
@@ -134,6 +139,7 @@ final class TodoDetailsPanel extends JPanel {
         if (task == null) {
             taskId = null;
             savedValues = null;
+            savedDeadline = null;
             return;
         }
         if (!task.getId().equals(taskId)) {
@@ -142,10 +148,12 @@ final class TodoDetailsPanel extends JPanel {
 
         taskId = task.getId();
         TaskDetails details = task.getDetails();
+        savedDeadline = task.getDueAt();
         savedValues = List.of(dateText(details.getPlannedStart()), dateText(details.getPlannedEnd()),
-                dateText(details.getDeadline()), Objects.toString(details.getEstimateMinutes(), ""),
+                deadlineText(savedDeadline), Objects.toString(details.getEstimateMinutes(), ""),
                 details.getPriority().name(), details.getTags(), details.getNotes());
-        List<String> fields = drafts.getOrDefault(taskId, savedValues);
+        Draft draft = drafts.get(taskId);
+        List<String> fields = draft == null ? savedValues : draft.applyTo(savedValues);
         if (!fields.equals(inputValues())) {
             plannedStart.setText(fields.get(0));
             plannedFinish.setText(fields.get(1));
@@ -194,11 +202,15 @@ final class TodoDetailsPanel extends JPanel {
             String minutesText = estimateMinutes.getText().strip();
             Integer minutes = minutesText.isEmpty() ? null : Integer.valueOf(minutesText);
             TaskDetails details = new TaskDetails(TaskDate.parse(plannedStart.getText()),
-                    TaskDate.parse(plannedFinish.getText()), TaskDate.parse(deadline.getText()), minutes,
+                    TaskDate.parse(plannedFinish.getText()), minutes,
                     (TaskDetails.Priority) priority.getSelectedItem(), tags.getText().strip(), notes.getText());
-            controller.saveDetails(taskId, details);
-        } catch (DateTimeException exception) {
+            String enteredDeadline = deadline.getText().strip();
+            Instant dueAt = savedValues.get(2).equals(enteredDeadline) ? savedDeadline : parseDeadline(enteredDeadline);
+            controller.saveDetails(taskId, details, dueAt);
+        } catch (java.time.format.DateTimeParseException exception) {
             setFeedback("Use yyyy-MM-dd or yyyy-MM-dd HH:mm for dates.");
+        } catch (DateTimeException exception) {
+            setFeedback(exception.getMessage());
         } catch (NumberFormatException exception) {
             setFeedback("Enter estimated minutes as a whole number.");
         }
@@ -212,7 +224,7 @@ final class TodoDetailsPanel extends JPanel {
         if (current.equals(savedValues)) {
             drafts.remove(taskId);
         } else {
-            drafts.put(taskId, current);
+            drafts.put(taskId, new Draft(savedValues, current));
         }
     }
 
@@ -237,8 +249,37 @@ final class TodoDetailsPanel extends JPanel {
         fields.add(input);
     }
 
+    private static final class Draft {
+        private final List<String> base;
+        private final List<String> edited;
+
+        private Draft(List<String> base, List<String> edited) {
+            this.base = base;
+            this.edited = edited;
+        }
+
+        private List<String> applyTo(List<String> stored) {
+            List<String> result = new ArrayList<>(stored);
+            for (int index = 0; index < stored.size(); index++) {
+                if (!edited.get(index).equals(base.get(index))) {
+                    result.set(index, edited.get(index));
+                }
+            }
+            return result;
+        }
+    }
+
     private static String dateText(TaskDate value) {
         return Objects.toString(value, "").replace('T', ' ');
+    }
+
+    private static String deadlineText(Instant value) {
+        return value == null ? "" : LocalDateTime.ofInstant(value, ZoneId.systemDefault()).toString().replace('T', ' ');
+    }
+
+    private static Instant parseDeadline(String text) {
+        TaskDate value = TaskDate.parse(text);
+        return value == null ? null : value.toDeadline(ZoneId.systemDefault());
     }
 
     private static String format(Instant value) {

@@ -29,11 +29,18 @@ public final class SqliteNoteDAO implements NoteDataAccessInterface {
     }
 
     @Override
-    public void save(Note note) {
+    public void save(Note note) { saveInFolder(note, null); }
+
+    @Override public void saveInFolder(Note note, String folderId) {
         try (Connection connection = database.connect()) {
             connection.setAutoCommit(false);
             try {
                 insertNote(connection, note);
+                if (folderId != null) {
+                    try (PreparedStatement member = connection.prepareStatement("INSERT INTO note_folder_member (note_id, folder_id) VALUES (?, ?)")) {
+                        member.setString(1, note.getId()); member.setString(2, folderId); member.executeUpdate();
+                    }
+                }
                 replaceTags(connection, note);
                 connection.commit();
             } catch (SQLException exception) {

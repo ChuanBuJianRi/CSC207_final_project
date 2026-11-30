@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-label="StudyDesk production dependencies">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3164cd"/></marker></defs>
+<rect width="1200" height="760" fill="#f6f8fd"/>
+<text x="40" y="42" font-family="Arial, sans-serif" font-size="27" fill="#1c2c46" font-weight="bold" text-anchor="start">StudyDesk | dependency direction</text>
+<text x="40" y="72" font-family="Arial, sans-serif" font-size="16" fill="#6c7c94" font-weight="normal" text-anchor="start">Arrows point toward code that is depended on. They are not runtime call order.</text>
+<rect x="40" y="100" width="1120" height="83" rx="16" fill="#e8f0ff" stroke="#dae4f2" stroke-width="2"/>
+<text x="600.0" y="132" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">AppBuilder: composition root</text>
+<text x="600.0" y="159" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Constructs and injects views, controllers, presenters, use cases, API adapters and storage.</text>
+<rect x="40" y="225" width="320" height="126" rx="16" fill="#ffffff" stroke="#dae4f2" stroke-width="2"/>
+<text x="200.0" y="257" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">Swing views</text>
+<text x="200.0" y="284" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">MainFrame / NotesPanel / TodoPanel</text>
+<text x="200.0" y="307" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">AgentDraftCard / SettingsDialog</text>
+<text x="200.0" y="330" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Input, rendering and UI review</text>
+<rect x="440" y="225" width="320" height="126" rx="16" fill="#ffffff" stroke="#dae4f2" stroke-width="2"/>
+<text x="600.0" y="257" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">Interface adapters</text>
+<text x="600.0" y="284" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Controllers / presenters / view models</text>
+<text x="600.0" y="307" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">AgentToolDispatcher</text>
+<text x="600.0" y="330" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Translate input and publish output</text>
+<rect x="840" y="225" width="320" height="126" rx="16" fill="#ffffff" stroke="#dae4f2" stroke-width="2"/>
+<text x="1000.0" y="257" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">External adapters</text>
+<text x="1000.0" y="284" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">SQLite DAOs / OpenaiClient</text>
+<text x="1000.0" y="307" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">XweatherWeatherClient / AppSettings</text>
+<text x="1000.0" y="330" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Implement inward-facing ports</text>
+<line x1="360" y1="280" x2="438" y2="280" stroke="#3164cd" stroke-width="2"/>
+<polygon points="438.0,280.0 426.0,275.0 426.0,285.0" fill="#3164cd"/>
+<rect x="330" y="435" width="540" height="126" rx="16" fill="#e8f0ff" stroke="#dae4f2" stroke-width="2"/>
+<text x="600.0" y="467" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">Use cases + boundary interfaces</text>
+<text x="600.0" y="494" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Validate and coordinate application operations</text>
+<text x="600.0" y="517" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">AgentSettingsInteractor / AgentInteractor / feature interactors</text>
+<text x="600.0" y="540" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Data-access, model, input, output and review ports</text>
+<line x1="200" y1="351" x2="330" y2="470" stroke="#3164cd" stroke-width="2"/>
+<polygon points="330.0,470.0 324.5,458.2 317.8,465.6" fill="#3164cd"/>
+<text x="170" y="400" font-family="Arial, sans-serif" font-size="14" fill="#3164cd" font-weight="normal" text-anchor="middle">Review boundary / DTOs</text>
+<line x1="600" y1="351" x2="600" y2="433" stroke="#3164cd" stroke-width="2"/>
+<polygon points="600.0,433.0 605.0,421.0 595.0,421.0" fill="#3164cd"/>
+<text x="685" y="401" font-family="Arial, sans-serif" font-size="14" fill="#3164cd" font-weight="normal" text-anchor="middle">Use-case boundaries</text>
+<line x1="1000" y1="351" x2="870" y2="470" stroke="#3164cd" stroke-width="2"/>
+<polygon points="870.0,470.0 882.2,465.6 875.5,458.2" fill="#3164cd"/>
+<text x="1030" y="400" font-family="Arial, sans-serif" font-size="14" fill="#3164cd" font-weight="normal" text-anchor="middle">Implements ports</text>
+<rect x="330" y="635" width="540" height="80" rx="16" fill="#ffffff" stroke="#dae4f2" stroke-width="2"/>
+<text x="600.0" y="667" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">Entities</text>
+<text x="600.0" y="694" font-family="Arial, sans-serif" font-size="15" fill="#1c2c46" font-weight="normal" text-anchor="middle">Task / Note / Memory / WeatherReport / Event</text>
+<line x1="600" y1="561" x2="600" y2="633" stroke="#3164cd" stroke-width="2"/>
+<polygon points="600.0,633.0 605.0,621.0 595.0,621.0" fill="#3164cd"/>
+<text x="675" y="607" font-family="Arial, sans-serif" font-size="14" fill="#3164cd" font-weight="normal" text-anchor="middle">Domain state</text>
+<text x="40" y="743" font-family="Arial, sans-serif" font-size="14" fill="#6c7c94" font-weight="normal" text-anchor="start">Adapters also use entities. See architecture.md for exact rules and remaining UI prototype debt.</text>
+</svg>
