@@ -9,33 +9,23 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dialog;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.awt.geom.RoundRectangle2D;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -107,7 +97,7 @@ final class TodoDetailsPanel extends JPanel {
         taskSummary.add(feedback, BorderLayout.SOUTH);
         JPanel heading = WorkspaceTheme.transparent(new BorderLayout(0, 12));
         heading.add(navigation, BorderLayout.NORTH);
-        heading.add(new DetailCard(taskSummary), BorderLayout.CENTER);
+        heading.add(WorkspaceTheme.roundedCard(taskSummary), BorderLayout.CENTER);
         add(heading, BorderLayout.NORTH);
 
         JPanel scheduleFields = WorkspaceTheme.transparent(new GridLayout(0, 2, 12, 12));
@@ -260,55 +250,13 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     static UnsavedDecision askAboutUnsavedChanges(Component parent) {
-        UnsavedChangesDialog dialog = new UnsavedChangesDialog(SwingUtilities.getWindowAncestor(parent));
-        dialog.setLocationRelativeTo(parent);
-        dialog.setVisible(true);
-        return dialog.decision;
-    }
-
-    private static final class UnsavedChangesDialog extends JDialog {
-        private UnsavedDecision decision = UnsavedDecision.CANCEL;
-
-        private UnsavedChangesDialog(Window owner) {
-            super(owner, "Task details", Dialog.ModalityType.DOCUMENT_MODAL);
-            setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-            setResizable(false);
-
-            JPanel message = WorkspaceTheme.transparent(new BorderLayout(0, 8));
-            message.add(WorkspaceTheme.label("Save changes before leaving?", 22, WorkspaceTheme.INK), BorderLayout.NORTH);
-            message.add(WorkspaceTheme.label("Discarding will remove your unsaved edits.", 13, WorkspaceTheme.MUTED),
-                    BorderLayout.CENTER);
-
-            JButton discard = new JButton("Discard");
-            discard.addActionListener(event -> closeWith(UnsavedDecision.DISCARD));
-            JButton cancel = new JButton("Cancel");
-            cancel.addActionListener(event -> dispose());
-            JButton save = WorkspaceTheme.primary("Save");
-            save.addActionListener(event -> closeWith(UnsavedDecision.SAVE));
-
-            JPanel confirmation = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.TRAILING, 8, 0));
-            confirmation.add(cancel);
-            confirmation.add(save);
-            JPanel actions = WorkspaceTheme.transparent(new BorderLayout(8, 0));
-            actions.add(discard, BorderLayout.WEST);
-            actions.add(confirmation, BorderLayout.EAST);
-
-            JPanel body = new JPanel(new BorderLayout(0, 16));
-            body.setBackground(WorkspaceTheme.BG);
-            body.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-            body.add(new DetailCard(message), BorderLayout.CENTER);
-            body.add(actions, BorderLayout.SOUTH);
-            setContentPane(body);
-            getRootPane().setDefaultButton(cancel);
-            getRootPane().registerKeyboardAction(event -> dispose(), KeyStroke.getKeyStroke("ESCAPE"),
-                    JComponent.WHEN_IN_FOCUSED_WINDOW);
-            pack();
-            SwingUtilities.invokeLater(cancel::requestFocusInWindow);
-        }
-
-        private void closeWith(UnsavedDecision choice) {
-            decision = choice;
-            dispose();
+        switch (TaskConfirmationDialog.askToSave(parent)) {
+            case CONFIRM:
+                return UnsavedDecision.SAVE;
+            case DISCARD:
+                return UnsavedDecision.DISCARD;
+            default:
+                return UnsavedDecision.CANCEL;
         }
     }
 
@@ -328,7 +276,7 @@ final class TodoDetailsPanel extends JPanel {
         JPanel section = WorkspaceTheme.transparent(new BorderLayout(0, 14));
         section.add(heading, BorderLayout.NORTH);
         section.add(content, BorderLayout.CENTER);
-        return new DetailCard(section);
+        return WorkspaceTheme.roundedCard(section);
     }
 
     private static JPanel field(String text, JComponent input) {
@@ -338,28 +286,6 @@ final class TodoDetailsPanel extends JPanel {
         field.add(label, BorderLayout.NORTH);
         field.add(input, BorderLayout.CENTER);
         return field;
-    }
-
-    private static final class DetailCard extends JPanel {
-        private DetailCard(JPanel content) {
-            super(new BorderLayout());
-            setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
-            add(content, BorderLayout.NORTH);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            super.paintComponent(graphics);
-            Graphics2D canvas = (Graphics2D) graphics.create();
-            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            RoundRectangle2D outline = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, 16, 16);
-            canvas.setColor(WorkspaceTheme.SURFACE);
-            canvas.fill(outline);
-            canvas.setColor(WorkspaceTheme.LINE);
-            canvas.draw(outline);
-            canvas.dispose();
-        }
     }
 
     private static final class DetailColumns extends JPanel implements Scrollable {
