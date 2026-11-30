@@ -77,7 +77,8 @@ public final class MarkdownRenderer {
             } else {
                 String img = "<img src=\"" + image.url + "\" alt=\""
                         + escapeHtml(piece.expression) + "\" width=\"" + image.width
-                        + "\" height=\"" + image.height + "\">";
+                        + "\" height=\"" + image.height + "\""
+                        + (piece.display ? "" : " align=\"absmiddle\"") + ">";
                 replacement = piece.display
                         ? "<div align='center'>" + img + "</div>" : img;
             }
