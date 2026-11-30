@@ -9,16 +9,20 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -28,6 +32,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -255,17 +260,55 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     static UnsavedDecision askAboutUnsavedChanges(Component parent) {
-        String[] options = {"Save", "Discard", "Cancel"};
-        int choice = JOptionPane.showOptionDialog(parent,
-                "Save your changes to this task before leaving?", "Unsaved task changes",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[2]);
-        switch (choice) {
-            case 0:
-                return UnsavedDecision.SAVE;
-            case 1:
-                return UnsavedDecision.DISCARD;
-            default:
-                return UnsavedDecision.CANCEL;
+        UnsavedChangesDialog dialog = new UnsavedChangesDialog(SwingUtilities.getWindowAncestor(parent));
+        dialog.setLocationRelativeTo(parent);
+        dialog.setVisible(true);
+        return dialog.decision;
+    }
+
+    private static final class UnsavedChangesDialog extends JDialog {
+        private UnsavedDecision decision = UnsavedDecision.CANCEL;
+
+        private UnsavedChangesDialog(Window owner) {
+            super(owner, "Task details", Dialog.ModalityType.DOCUMENT_MODAL);
+            setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+            setResizable(false);
+
+            JPanel message = WorkspaceTheme.transparent(new BorderLayout(0, 8));
+            message.add(WorkspaceTheme.label("Save changes before leaving?", 22, WorkspaceTheme.INK), BorderLayout.NORTH);
+            message.add(WorkspaceTheme.label("Discarding will remove your unsaved edits.", 13, WorkspaceTheme.MUTED),
+                    BorderLayout.CENTER);
+
+            JButton discard = new JButton("Discard");
+            discard.addActionListener(event -> closeWith(UnsavedDecision.DISCARD));
+            JButton cancel = new JButton("Cancel");
+            cancel.addActionListener(event -> dispose());
+            JButton save = WorkspaceTheme.primary("Save");
+            save.addActionListener(event -> closeWith(UnsavedDecision.SAVE));
+
+            JPanel confirmation = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.TRAILING, 8, 0));
+            confirmation.add(cancel);
+            confirmation.add(save);
+            JPanel actions = WorkspaceTheme.transparent(new BorderLayout(8, 0));
+            actions.add(discard, BorderLayout.WEST);
+            actions.add(confirmation, BorderLayout.EAST);
+
+            JPanel body = new JPanel(new BorderLayout(0, 16));
+            body.setBackground(WorkspaceTheme.BG);
+            body.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+            body.add(new DetailCard(message), BorderLayout.CENTER);
+            body.add(actions, BorderLayout.SOUTH);
+            setContentPane(body);
+            getRootPane().setDefaultButton(cancel);
+            getRootPane().registerKeyboardAction(event -> dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW);
+            pack();
+            SwingUtilities.invokeLater(cancel::requestFocusInWindow);
+        }
+
+        private void closeWith(UnsavedDecision choice) {
+            decision = choice;
+            dispose();
         }
     }
 
