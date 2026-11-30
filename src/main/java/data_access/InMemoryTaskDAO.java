@@ -52,8 +52,8 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface, TaskDetai
     }
 
     @Override
-    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details, java.time.Instant deadline) {
-        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withDetails(details, deadline)));
+    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details, java.time.Instant deadline, String title) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withDetails(details, deadline, title)));
     }
 
     @Override

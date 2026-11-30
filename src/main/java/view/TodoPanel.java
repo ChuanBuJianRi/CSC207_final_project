@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.function.Function;
 
 public final class TodoPanel extends JPanel {
     private static final int ROW_INSET = 18;
@@ -57,6 +58,7 @@ public final class TodoPanel extends JPanel {
     private final CardLayout pages = new CardLayout();
     private final JPanel listPage = new JPanel(new BorderLayout(0, 12));
     private final TodoDetailsPanel detailsPage;
+    private final Function<Component, TodoDetailsPanel.UnsavedDecision> unsavedPrompt;
     private final JButton detailsButton = new JButton("Details");
     private final JButton startButton = new JButton("Start");
     private final JTextField tagFilter = new JTextField(10);
@@ -85,10 +87,16 @@ public final class TodoPanel extends JPanel {
     private boolean restoringPreferences;
 
     public TodoPanel(TodoController controller, TodoViewModel viewModel) {
+        this(controller, viewModel, TodoDetailsPanel::askAboutUnsavedChanges);
+    }
+
+    TodoPanel(TodoController controller, TodoViewModel viewModel,
+              Function<Component, TodoDetailsPanel.UnsavedDecision> unsavedPrompt) {
         setLayout(pages);
+        this.unsavedPrompt = unsavedPrompt;
         this.viewModel = viewModel;
         this.controller = controller;
-        detailsPage = new TodoDetailsPanel(controller, this::showList);
+        detailsPage = new TodoDetailsPanel(controller, this::closeDetails);
         listPage.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
         listPage.setOpaque(false);
 
@@ -221,7 +229,7 @@ public final class TodoPanel extends JPanel {
             });
             bindKey(taskList, javax.swing.JComponent.WHEN_FOCUSED, "ENTER", "showDetails", this::showDetails);
             bindKey(detailsPage, javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT,
-                    "ESCAPE", "showTaskList", this::showList);
+                    "ESCAPE", "showTaskList", this::closeDetails);
         } else {
             JButton dueButton = new JButton("Edit due date");
             dueButton.addActionListener(event -> {
@@ -413,6 +421,17 @@ public final class TodoPanel extends JPanel {
             pages.show(this, TASK_DETAILS);
             detailsPage.focusBack();
         }
+    }
+
+    boolean closeDetails() {
+        if (detailsId == null) {
+            return true;
+        }
+        if (!detailsPage.confirmLeave(() -> unsavedPrompt.apply(detailsPage))) {
+            return false;
+        }
+        showList();
+        return true;
     }
 
     private void showList() {

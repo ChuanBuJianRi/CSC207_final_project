@@ -96,11 +96,12 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetails
     }
 
     @Override
-    public Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline) {
+    public Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline, String title) {
         return updateTask("UPDATE task SET planned_start = ?, planned_end = ?, estimate_minutes = ?, "
-                + "priority = ?, tags = ?, notes = ?, due_at = ? WHERE id = ? RETURNING " + COLUMNS,
+                + "priority = ?, tags = ?, notes = ?, due_at = ?, title = COALESCE(?, title) "
+                + "WHERE id = ? RETURNING " + COLUMNS,
                 text(details.getPlannedStart()), text(details.getPlannedEnd()), details.getEstimateMinutes(),
-                details.getPriority().name(), details.getTags(), details.getNotes(), timestamp(deadline), taskId);
+                details.getPriority().name(), details.getTags(), details.getNotes(), timestamp(deadline), title, taskId);
     }
 
     @Override

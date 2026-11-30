@@ -97,11 +97,10 @@ class SqliteTaskDAOTest {
 
         TaskDetails details = new TaskDetails(TaskDate.parse("2026-12-01 10:00"), null,
                 90, TaskDetails.Priority.HIGH, "CSC207, Report", "Draft first");
-        tasks.updateDetails("planning", details.withEstimatedEnd(), null);
+        tasks.updateDetails("planning", details.withEstimatedEnd(), null, "Submit the report");
         Instant started = tasks.markStarted("planning").orElseThrow().getStartedAt();
         assertEquals(started, tasks.markStarted("planning").orElseThrow().getStartedAt());
         Task completed = tasks.markCompleted("planning").orElseThrow();
-        tasks.rename("planning", "Submit the report");
 
         SqliteDatabase reopened = new SqliteDatabase(database.getPath());
         reopened.initializeSchema();

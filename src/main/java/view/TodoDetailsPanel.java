@@ -17,8 +17,8 @@ import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -38,22 +38,25 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * The selected task's editable planning fields and recorded times.
  */
 final class TodoDetailsPanel extends JPanel {
+    enum UnsavedDecision { SAVE, DISCARD, CANCEL }
+
+    private static final int TITLE_FIELD = 7;
+    private static final int DEADLINE_FIELD = 2;
     private static final int COLUMN_GAP = 16;
     private static final int TWO_COLUMN_WIDTH = 700;
     private static final DateTimeFormatter ACTUAL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
             .withZone(ZoneId.systemDefault());
 
     private final JButton back = new JButton("Back to tasks");
-    private final JLabel title = new JLabel();
+    private final JTextField title = new JTextField();
     private final JLabel activity = new JLabel();
     private final JLabel actualStart = new JLabel();
     private final JLabel actualFinish = new JLabel();
@@ -65,7 +68,7 @@ final class TodoDetailsPanel extends JPanel {
     private final JComboBox<TaskDetails.Priority> priority = new JComboBox<>(TaskDetails.Priority.values());
     private final JTextField tags = new JTextField(16);
     private final JTextArea notes = new JTextArea(5, 20);
-    private final Map<String, Draft> drafts = new HashMap<>();
+    private final TodoController controller;
 
     private String taskId;
     private Instant savedDeadline;
@@ -76,31 +79,25 @@ final class TodoDetailsPanel extends JPanel {
         setBackground(WorkspaceTheme.BG);
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
+        this.controller = controller;
         back.addActionListener(event -> goBack.run());
-        JButton rename = new JButton("Edit title");
-        rename.addActionListener(event -> {
-            String updated = (String) JOptionPane.showInputDialog(this, "Task title", "Edit task",
-                    JOptionPane.PLAIN_MESSAGE, null, null, title.getText());
-            if (updated != null && taskId != null) {
-                controller.editTask(taskId, updated);
-            }
-        });
         JButton save = WorkspaceTheme.primary("Save details");
-        save.addActionListener(event -> save(controller));
-        JPanel actions = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.TRAILING, 8, 0));
-        actions.add(rename);
-        actions.add(save);
+        save.addActionListener(event -> save());
         JPanel navigation = WorkspaceTheme.transparent(new BorderLayout(8, 0));
         navigation.add(back, BorderLayout.WEST);
-        navigation.add(actions, BorderLayout.EAST);
+        navigation.add(save, BorderLayout.EAST);
 
-        title.putClientProperty("html.disable", Boolean.TRUE);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 23f));
+        JLabel titleLabel = WorkspaceTheme.label("Task title", 16, WorkspaceTheme.INK);
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD));
+        titleLabel.setLabelFor(title);
+        JPanel titleRow = WorkspaceTheme.transparent(new BorderLayout(12, 0));
+        titleRow.add(titleLabel, BorderLayout.WEST);
+        titleRow.add(title, BorderLayout.CENTER);
         activity.setForeground(WorkspaceTheme.MUTED);
         feedback.setForeground(WorkspaceTheme.MUTED);
         feedback.setVisible(false);
         JPanel taskSummary = WorkspaceTheme.transparent(new BorderLayout(0, 6));
-        taskSummary.add(title, BorderLayout.NORTH);
+        taskSummary.add(titleRow, BorderLayout.NORTH);
         taskSummary.add(activity, BorderLayout.CENTER);
         taskSummary.add(feedback, BorderLayout.SOUTH);
         JPanel heading = WorkspaceTheme.transparent(new BorderLayout(0, 12));
@@ -164,14 +161,16 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     void showTask(Task task) {
-        stashDraft();
         if (task == null) {
             taskId = null;
             savedValues = null;
             savedDeadline = null;
             return;
         }
-        if (!task.getId().equals(taskId)) {
+        boolean sameTask = task.getId().equals(taskId);
+        List<String> previous = sameTask ? savedValues : null;
+        List<String> input = inputValues();
+        if (!sameTask) {
             setFeedback(" ");
         }
 
@@ -180,10 +179,9 @@ final class TodoDetailsPanel extends JPanel {
         savedDeadline = task.getDueAt();
         savedValues = List.of(dateText(details.getPlannedStart()), dateText(details.getPlannedEnd()),
                 deadlineText(savedDeadline), Objects.toString(details.getEstimateMinutes(), ""),
-                details.getPriority().name(), details.getTags(), details.getNotes());
-        Draft draft = drafts.get(taskId);
-        List<String> fields = draft == null ? savedValues : draft.applyTo(savedValues);
-        if (!fields.equals(inputValues())) {
+                details.getPriority().name(), details.getTags(), details.getNotes(), task.getTitle());
+        List<String> fields = previous == null ? savedValues : mergeDraft(previous, input, savedValues);
+        if (!fields.equals(input)) {
             plannedStart.setText(fields.get(0));
             plannedFinish.setText(fields.get(1));
             deadline.setText(fields.get(2));
@@ -191,10 +189,8 @@ final class TodoDetailsPanel extends JPanel {
             priority.setSelectedItem(TaskDetails.Priority.valueOf(fields.get(4)));
             tags.setText(fields.get(5));
             notes.setText(fields.get(6));
+            title.setText(fields.get(TITLE_FIELD));
         }
-
-        title.setText(task.getTitle());
-        title.setToolTipText(task.getTitle());
         actualStart.setText("Actual start: " + format(task.getStartedAt()));
         actualFinish.setText("Actual finish: " + format(task.getCompletedAt()));
         String status = task.isCompleted() ? "Completed" : task.getStartedAt() == null ? "Pending" : "In progress";
@@ -216,16 +212,15 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     void markSaved(String id) {
-        drafts.remove(id);
         if (id.equals(taskId)) {
             savedValues = inputValues();
             setFeedback("Task details saved.");
         }
     }
 
-    private void save(TodoController controller) {
+    private boolean save() {
         if (taskId == null) {
-            return;
+            return true;
         }
 
         try {
@@ -235,8 +230,12 @@ final class TodoDetailsPanel extends JPanel {
                     TaskDate.parse(plannedFinish.getText()), minutes,
                     (TaskDetails.Priority) priority.getSelectedItem(), tags.getText().strip(), notes.getText());
             String enteredDeadline = deadline.getText().strip();
-            Instant dueAt = savedValues.get(2).equals(enteredDeadline) ? savedDeadline : parseDeadline(enteredDeadline);
-            controller.saveDetails(taskId, details, dueAt);
+            Instant dueAt = savedValues.get(DEADLINE_FIELD).equals(enteredDeadline)
+                    ? savedDeadline : parseDeadline(enteredDeadline);
+            String editedTitle = title.getText();
+            controller.saveDetails(taskId, details, dueAt,
+                    editedTitle.equals(savedValues.get(TITLE_FIELD)) ? null : editedTitle);
+            return !hasUnsavedChanges();
         } catch (java.time.format.DateTimeParseException exception) {
             setFeedback("Use yyyy-MM-dd or yyyy-MM-dd HH:mm for dates.");
         } catch (DateTimeException exception) {
@@ -244,24 +243,40 @@ final class TodoDetailsPanel extends JPanel {
         } catch (NumberFormatException exception) {
             setFeedback("Enter estimated minutes as a whole number.");
         }
+        return false;
     }
 
-    private void stashDraft() {
-        if (taskId == null) {
-            return;
+    boolean confirmLeave(Supplier<UnsavedDecision> prompt) {
+        if (!hasUnsavedChanges()) {
+            return true;
         }
-        List<String> current = inputValues();
-        if (current.equals(savedValues)) {
-            drafts.remove(taskId);
-        } else {
-            drafts.put(taskId, new Draft(savedValues, current));
+        UnsavedDecision decision = prompt.get();
+        return decision == UnsavedDecision.DISCARD || (decision == UnsavedDecision.SAVE && save());
+    }
+
+    static UnsavedDecision askAboutUnsavedChanges(Component parent) {
+        String[] options = {"Save", "Discard", "Cancel"};
+        int choice = JOptionPane.showOptionDialog(parent,
+                "Save your changes to this task before leaving?", "Unsaved task changes",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[2]);
+        switch (choice) {
+            case 0:
+                return UnsavedDecision.SAVE;
+            case 1:
+                return UnsavedDecision.DISCARD;
+            default:
+                return UnsavedDecision.CANCEL;
         }
+    }
+
+    private boolean hasUnsavedChanges() {
+        return taskId != null && !inputValues().equals(savedValues);
     }
 
     private List<String> inputValues() {
         return List.of(plannedStart.getText(), plannedFinish.getText(), deadline.getText(),
                 estimateMinutes.getText(), ((TaskDetails.Priority) priority.getSelectedItem()).name(),
-                tags.getText(), notes.getText());
+                tags.getText(), notes.getText(), title.getText());
     }
 
     private static JPanel section(String name, JPanel content) {
@@ -370,24 +385,14 @@ final class TodoDetailsPanel extends JPanel {
         }
     }
 
-    private static final class Draft {
-        private final List<String> base;
-        private final List<String> edited;
-
-        private Draft(List<String> base, List<String> edited) {
-            this.base = base;
-            this.edited = edited;
-        }
-
-        private List<String> applyTo(List<String> stored) {
-            List<String> result = new ArrayList<>(stored);
-            for (int index = 0; index < stored.size(); index++) {
-                if (!edited.get(index).equals(base.get(index))) {
-                    result.set(index, edited.get(index));
-                }
+    private static List<String> mergeDraft(List<String> previous, List<String> input, List<String> stored) {
+        List<String> result = new ArrayList<>(stored);
+        for (int index = 0; index < stored.size(); index++) {
+            if (!input.get(index).equals(previous.get(index))) {
+                result.set(index, input.get(index));
             }
-            return result;
         }
+        return result;
     }
 
     private static String dateText(TaskDate value) {
