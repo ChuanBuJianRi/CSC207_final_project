@@ -38,7 +38,10 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) {
-                if (notes.confirmLeaveWorkspace()) { dispose(); System.exit(0); }
+                if (todo.closeDetails() && notes.confirmLeaveWorkspace()) {
+                    dispose();
+                    System.exit(0);
+                }
             }
         });
         JPanel root = new JPanel(new BorderLayout());
@@ -60,8 +63,18 @@ public class MainFrame extends JFrame {
         JPanel navContainer = WorkspaceTheme.transparent(new BorderLayout());
         navContainer.add(navigation, BorderLayout.NORTH);
         sidebar.add(navContainer, BorderLayout.CENTER);
-        todoTab.addActionListener(e -> { showPage("Todo"); });
-        notesTab.addActionListener(e -> { showPage("Notes"); });
+        todoTab.addActionListener(e -> {
+            if (todo.closeDetails()) {
+                showPage("Todo");
+            }
+        });
+        notesTab.addActionListener(e -> {
+            if (todo.closeDetails()) {
+                showPage("Notes");
+            } else {
+                todoTab.setSelected(true);
+            }
+        });
         content.add(todo, "Todo"); content.add(notes, "Notes");
 
         JPanel utilities = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));

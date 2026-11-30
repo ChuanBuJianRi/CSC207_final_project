@@ -1,12 +1,11 @@
 package use_case.todo.plan_task;
 
 import entity.Task;
+import entity.TaskDate;
 import entity.TaskDetails;
 
-import java.time.Instant;
-import entity.TaskDate;
-
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.Optional;
 
 public final class PlanTaskInteractor implements PlanTaskInputBoundary {
@@ -19,9 +18,13 @@ public final class PlanTaskInteractor implements PlanTaskInputBoundary {
     }
 
     @Override
-    public void saveDetails(String taskId, TaskDetails details, Instant deadline) {
+    public void saveDetails(String taskId, TaskDetails details, Instant deadline, String title) {
         if (taskId == null || taskId.isBlank()) {
             presenter.prepareFailView("Select a task to plan.");
+            return;
+        }
+        if (title != null && title.isBlank()) {
+            presenter.prepareFailView("Enter a task title.");
             return;
         }
         Integer estimate = details.getEstimateMinutes();
@@ -37,7 +40,7 @@ public final class PlanTaskInteractor implements PlanTaskInputBoundary {
                 presenter.prepareFailView("Planned finish must not precede the planned start.");
                 return;
             }
-            updated = tasks.updateDetails(taskId, planned, deadline);
+            updated = tasks.updateDetails(taskId, planned, deadline, title == null ? null : title.strip());
         } catch (DateTimeException exception) {
             presenter.prepareFailView("The planned time is out of range.");
             return;

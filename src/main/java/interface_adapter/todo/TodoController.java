@@ -78,8 +78,8 @@ public final class TodoController {
         return planning != null;
     }
 
-    public void saveDetails(String taskId, TaskDetails taskDetails, Instant deadline) {
-        planning.saveDetails(taskId, taskDetails, deadline);
+    public void saveDetails(String taskId, TaskDetails taskDetails, Instant deadline, String title) {
+        planning.saveDetails(taskId, taskDetails, deadline, title);
     }
 
     public void startTask(String taskId) {

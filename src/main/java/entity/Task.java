@@ -50,8 +50,9 @@ public final class Task {
         return new Task(id, title, completed, createdAt, dueAt, completedAt, at, details);
     }
 
-    public Task withDetails(TaskDetails value, Instant deadline) {
-        return new Task(id, title, completed, createdAt, deadline, completedAt, startedAt, value);
+    public Task withDetails(TaskDetails value, Instant deadline, String editedTitle) {
+        return new Task(id, editedTitle == null ? title : editedTitle, completed, createdAt, deadline,
+                completedAt, startedAt, value);
     }
 
     public Task withTitle(String value) {

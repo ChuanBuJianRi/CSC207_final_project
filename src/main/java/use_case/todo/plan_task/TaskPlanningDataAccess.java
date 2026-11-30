@@ -10,5 +10,6 @@ import java.util.Optional;
 public interface TaskPlanningDataAccess {
     Optional<Task> markStarted(String taskId);
 
-    Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline);
+    /** Saves planning and an optional edited title in one write. A null title leaves the current title in place. */
+    Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline, String title);
 }

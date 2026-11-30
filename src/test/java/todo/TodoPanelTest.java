@@ -4,6 +4,7 @@ import data_access.InMemoryTaskDAO;
 import data_access.SqliteDatabase;
 import data_access.SqliteTaskDAO;
 import entity.Task;
+import entity.TaskDetails;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
@@ -34,6 +35,9 @@ import java.awt.CardLayout;
 import java.nio.file.Path;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.function.Predicate;
@@ -42,6 +46,7 @@ import java.util.concurrent.FutureTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -335,6 +340,44 @@ class TodoPanelTest {
             assertNull(reopened.getCompletedAt());
             assertNotNull(reopened.getStartedAt());
         });
+    }
+
+    @Test
+    void taskCardsUsePriorityColorsUntilCompletedAndRestoreThemWhenReopened() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            TodoPanel panel = createPanel(new InMemoryTaskDAO());
+            @SuppressWarnings("unchecked")
+            JList<Task> list = (JList<Task>) taskList(panel);
+            Task normal = new Task("planning", "Prepare demo", false);
+            Task high = normal.withDetails(new TaskDetails(null, null, null,
+                    TaskDetails.Priority.HIGH, "", ""), null, null);
+            Task low = normal.withDetails(new TaskDetails(null, null, null,
+                    TaskDetails.Priority.LOW, "", ""), null, null);
+            int highColor = cardBackground(list, high);
+            int normalColor = cardBackground(list, normal);
+            int lowColor = cardBackground(list, low);
+            assertNotEquals(highColor, normalColor);
+            assertNotEquals(highColor, lowColor);
+            assertNotEquals(normalColor, lowColor);
+
+            Instant at = Instant.parse("2026-11-30T06:00:00Z");
+            Task completed = high.withCompletion(true, at);
+            int completedColor = cardBackground(list, completed);
+            assertNotEquals(highColor, completedColor);
+            assertEquals(completedColor, cardBackground(list, low.withCompletion(true, at)));
+            assertEquals(highColor, cardBackground(list, completed.withCompletion(false, at)));
+        });
+    }
+
+    private int cardBackground(JList<Task> list, Task task) {
+        Component row = list.getCellRenderer().getListCellRendererComponent(list, task, 0, false, false);
+        assertTrue(row.getAccessibleContext().getAccessibleName().contains(task.getDetails().getPriority() + " priority"));
+        row.setSize(600, 72);
+        BufferedImage canvas = new BufferedImage(600, 72, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = canvas.createGraphics();
+        row.paint(graphics);
+        graphics.dispose();
+        return canvas.getRGB(300, 9);
     }
 
     private BorderLayout listLayout(TodoPanel panel) {

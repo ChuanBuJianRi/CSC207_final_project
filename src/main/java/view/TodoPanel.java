@@ -1,6 +1,7 @@
 package view;
 
 import entity.Task;
+import entity.TaskDetails;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoViewModel;
 
@@ -24,6 +25,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -35,28 +37,29 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.function.Function;
 
 public final class TodoPanel extends JPanel {
     private static final int ROW_INSET = 18;
     private static final int CHECK_SIZE = 24;
     private static final int COLUMN_GAP = 14;
     private static final int DUE_COLUMN_WIDTH = 190;
-    private static final java.awt.Color[] CARD_COLORS = {
-        new java.awt.Color(235, 243, 255), new java.awt.Color(240, 237, 252),
-        new java.awt.Color(232, 245, 250), new java.awt.Color(237, 241, 252)
-    };
-    private static final java.awt.Color[] CARD_ACCENTS = {
-        new java.awt.Color(105, 149, 222), new java.awt.Color(158, 139, 208),
-        new java.awt.Color(104, 171, 194), new java.awt.Color(131, 149, 203)
-    };
+    private static final Map<TaskDetails.Priority, CardColors> PRIORITY_COLORS = Map.of(
+            TaskDetails.Priority.HIGH, new CardColors(new Color(255, 239, 229), new Color(207, 113, 65)),
+            TaskDetails.Priority.NORMAL, new CardColors(new Color(235, 243, 255), new Color(105, 149, 222)),
+            TaskDetails.Priority.LOW, new CardColors(new Color(231, 246, 240), new Color(64, 145, 115)));
+    private static final CardColors COMPLETED_COLORS =
+            new CardColors(new Color(239, 242, 247), new Color(184, 196, 214));
     private static final String TASK_LIST = "taskList";
     private static final String TASK_DETAILS = "taskDetails";
 
     private final CardLayout pages = new CardLayout();
     private final JPanel listPage = new JPanel(new BorderLayout(0, 12));
     private final TodoDetailsPanel detailsPage;
+    private final Function<Component, TodoDetailsPanel.UnsavedDecision> unsavedPrompt;
     private final JButton detailsButton = new JButton("Details");
     private final JButton startButton = new JButton("Start");
     private final JTextField tagFilter = new JTextField(10);
@@ -64,7 +67,6 @@ public final class TodoPanel extends JPanel {
     private TodoSchedule.View scheduleView = TodoSchedule.View.ALL;
     private String detailsId;
 
-    private final java.util.Map<String, Integer> taskColors = new java.util.HashMap<>();
     private final JButton newDue = new JButton("Set due date");
     private java.time.LocalDateTime pendingDue;
     private final TodoController controller;
@@ -85,10 +87,16 @@ public final class TodoPanel extends JPanel {
     private boolean restoringPreferences;
 
     public TodoPanel(TodoController controller, TodoViewModel viewModel) {
+        this(controller, viewModel, TodoDetailsPanel::askAboutUnsavedChanges);
+    }
+
+    TodoPanel(TodoController controller, TodoViewModel viewModel,
+              Function<Component, TodoDetailsPanel.UnsavedDecision> unsavedPrompt) {
         setLayout(pages);
+        this.unsavedPrompt = unsavedPrompt;
         this.viewModel = viewModel;
         this.controller = controller;
-        detailsPage = new TodoDetailsPanel(controller, this::showList);
+        detailsPage = new TodoDetailsPanel(controller, this::closeDetails);
         listPage.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
         listPage.setOpaque(false);
 
@@ -221,7 +229,7 @@ public final class TodoPanel extends JPanel {
             });
             bindKey(taskList, javax.swing.JComponent.WHEN_FOCUSED, "ENTER", "showDetails", this::showDetails);
             bindKey(detailsPage, javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT,
-                    "ESCAPE", "showTaskList", this::showList);
+                    "ESCAPE", "showTaskList", this::closeDetails);
         } else {
             JButton dueButton = new JButton("Edit due date");
             dueButton.addActionListener(event -> {
@@ -374,7 +382,6 @@ public final class TodoPanel extends JPanel {
         List<Task> allTasks = ((interface_adapter.todo.TaskSort) sortOrder.getSelectedItem()).apply(viewModel.getTasks());
         List<Task> visibleTasks = new ArrayList<>();
         for (Task task : allTasks) {
-            taskColors.computeIfAbsent(task.getId(), id -> taskColors.size() % CARD_COLORS.length);
             if (task.isCompleted()) {
                 done++;
             } else {
@@ -413,6 +420,17 @@ public final class TodoPanel extends JPanel {
             pages.show(this, TASK_DETAILS);
             detailsPage.focusBack();
         }
+    }
+
+    boolean closeDetails() {
+        if (detailsId == null) {
+            return true;
+        }
+        if (!detailsPage.confirmLeave(() -> unsavedPrompt.apply(detailsPage))) {
+            return false;
+        }
+        showList();
+        return true;
     }
 
     private void showList() {
@@ -528,14 +546,23 @@ public final class TodoPanel extends JPanel {
         return columns;
     }
 
-    private final class TaskRow extends JPanel implements ListCellRenderer<Task> {
+    private static final class CardColors {
+        private final Color background;
+        private final Color accent;
+
+        private CardColors(Color background, Color accent) {
+            this.background = background;
+            this.accent = accent;
+        }
+    }
+
+    private static final class TaskRow extends JPanel implements ListCellRenderer<Task> {
         private final JLabel check = new JLabel();
         private final JLabel title = new JLabel();
         private final JLabel created = new JLabel();
         private final JLabel status = new JLabel();
         private final JLabel timing = new JLabel();
-        private java.awt.Color cardColor;
-        private java.awt.Color cardAccent;
+        private CardColors colors = COMPLETED_COLORS;
         private boolean selected;
         private boolean focused;
         private TaskRow() {
@@ -564,9 +591,9 @@ public final class TodoPanel extends JPanel {
             super.paintComponent(graphics);
             java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(cardColor);
+            g.setColor(colors.background);
             g.fillRoundRect(1, 4, getWidth() - 3, getHeight() - 8, 16, 16);
-            g.setColor(cardAccent);
+            g.setColor(colors.accent);
             g.fillRoundRect(7, 18, 4, getHeight() - 36, 4, 4);
             if (selected || focused) {
                 g.setColor(WorkspaceTheme.ACCENT);
@@ -585,14 +612,14 @@ public final class TodoPanel extends JPanel {
                                                                  boolean selected, boolean focused) {
             this.selected = selected;
             this.focused = focused;
-            int color = taskColors.getOrDefault(task.getId(), 0);
-            cardColor = task.isCompleted() ? new java.awt.Color(239, 242, 247) : CARD_COLORS[color];
-            cardAccent = task.isCompleted() ? new java.awt.Color(184, 196, 214) : CARD_ACCENTS[color];
+            TaskDetails.Priority priority = task.getDetails().getPriority();
+            colors = task.isCompleted() ? COMPLETED_COLORS : PRIORITY_COLORS.get(priority);
             title.setForeground(task.isCompleted() ? WorkspaceTheme.MUTED : WorkspaceTheme.INK);
             title.setText(task.getTitle());
             java.time.LocalDate date = task.getCreatedAt() == null ? null
                     : task.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
-            created.setText(date == null ? "Created · Date unavailable" : "Created · " + date);
+            String createdDate = date == null ? "Date unavailable" : date.toString();
+            created.setText(priority + " priority  ·  Created · " + createdDate);
             created.setToolTipText(date == null ? "The task's creation date was not recorded."
                     : "Saved task creation date.");
             java.util.Map<java.awt.font.TextAttribute, Object> attributes = new java.util.HashMap<>(list.getFont().getAttributes());
@@ -604,7 +631,7 @@ public final class TodoPanel extends JPanel {
             String time = TodoSchedule.timeLabel(task, ZonedDateTime.now());
             String state = task.isCompleted() ? "Completed" : task.getStartedAt() != null ? "In progress" : "Pending";
             status.setText(due == null ? state : formatDue(due));
-            timing.setText(time.isEmpty() && !task.isCompleted() && due != null ? state : time);
+            timing.setText(time.isEmpty() && due != null ? state : time);
             status.setForeground(WorkspaceTheme.INK);
             String mood;
             switch (task.completionTiming()) {
