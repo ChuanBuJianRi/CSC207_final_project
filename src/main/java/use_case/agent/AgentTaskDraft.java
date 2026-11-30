@@ -1,6 +1,6 @@
 package use_case.agent;
 
-/** Agent-only draft metadata; the Todo persistence contract remains unchanged. */
+/** Reviewed task creation, including an optional persisted deadline. */
 final class AgentTaskDraft {
     private AgentTaskDraft() { }
 
@@ -8,7 +8,7 @@ final class AgentTaskDraft {
         return new AgentToolDefinition("add_task",
                 "Propose a task for editable review. Keep the task name separate from its deadline. "
                         + "Ask for missing reference dates before proposing event-relative deadlines. "
-                        + "The title is saved after confirmation; dueAt is applied to this workspace session only.",
+                        + "The title and optional dueAt are saved together after confirmation.",
                 "{\"type\":\"object\",\"properties\":{"
                         + "\"title\":{\"type\":\"string\",\"description\":\"Concise subject and action in the user's language; "
                         + "exclude deadline phrases and conversational instructions. Preserve course codes.\"},"

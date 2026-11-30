@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-label="Desktop Assistant production dependencies">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-label="StudyDesk production dependencies">
 <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3164cd"/></marker></defs>
 <rect width="1200" height="760" fill="#f6f8fd"/>
-<text x="40" y="42" font-family="Arial, sans-serif" font-size="27" fill="#1c2c46" font-weight="bold" text-anchor="start">Desktop Assistant | dependency direction</text>
+<text x="40" y="42" font-family="Arial, sans-serif" font-size="27" fill="#1c2c46" font-weight="bold" text-anchor="start">StudyDesk | dependency direction</text>
 <text x="40" y="72" font-family="Arial, sans-serif" font-size="16" fill="#6c7c94" font-weight="normal" text-anchor="start">Arrows point toward code that is depended on. They are not runtime call order.</text>
 <rect x="40" y="100" width="1120" height="83" rx="16" fill="#e8f0ff" stroke="#dae4f2" stroke-width="2"/>
 <text x="600.0" y="132" font-family="Arial, sans-serif" font-size="20" fill="#3164cd" font-weight="bold" text-anchor="middle">AppBuilder: composition root</text>

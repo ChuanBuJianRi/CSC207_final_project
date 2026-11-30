@@ -2,8 +2,8 @@
 
 ## Scope and dependency direction
 
-This document describes the implemented desktop baseline after main `2789fbb`,
-including the Agent settings boundary refactor in this change. It does not assume
+This document describes the desktop baseline plus the durable workspace changes
+based on main `67de8af`. It does not assume
 that the unmerged Todo planning PR or the planned Calendar desktop flow exists.
 
 The arrows below mean **source-code dependencies**, not the order of runtime calls.
@@ -50,6 +50,32 @@ flowchart TB
 These checks run with the ordinary test suite. They do not prove the absence of
 business logic in a view, correct threading, all SOLID properties, or complete user
 stories. They check specific dependency constraints, not an architecture score.
+
+## Durable workspace boundaries
+
+- `UserProfile` describes local profile state. `ProfileInteractor` validates it;
+  `ProfileController` replaces the displayed profile only after `ProfileDataAccess`
+  succeeds. `SqliteProfileDAO` implements the port. Clearing a profile cannot delete
+  study data because the profile port has no note/task operations.
+- `PreferenceInteractor` validates allowed values and supplies defaults for absent
+  or obsolete preferences. `SqlitePreferenceDAO` stores them; views use a controller.
+- `Task` holds nullable UTC timestamps and completion-timing rules. Creation captures
+  an injected clock once. `TaskDetailsInteractor` depends on the narrow date/completion
+  port, independently of add/list/delete. SQLite mutations preserve unrelated fields
+  and order. Sort strategies belong to presentation adapters, not Swing listeners.
+- `FolderSnapshot` owns hierarchy queries and naming rules. `FolderInteractor`
+  validates commands against `FolderDataAccess`; `FolderController` caches committed
+  snapshots. `SqliteFolderDAO` uses foreign-key cascades for subtree/membership cleanup.
+  The old view-owned `WorkspaceSession` is removed.
+- `SqliteNoteDAO.saveInFolder` commits the note, tags and optional membership together.
+  A bad destination rolls back the entire new note. Deletes cascade to membership
+  rows, never from a folder back to note content.
+
+`AppBuilder` injects all concrete adapters. None of these domain/use-case classes
+imports Swing or JDBC. Folder/profile commands use synchronous return/exception
+boundaries; existing note/task commands retain presenters and view models. Small
+local SQLite operations still run synchronously and may pause during a storage lock;
+worker-based storage dispatch remains an explicit responsiveness improvement.
 
 ## Class-level example: Agent configuration
 
@@ -98,7 +124,8 @@ connection, and with the existing real-file persistence tests.
 The settings API intentionally retains its synchronous return/exception contract.
 It does not invent an unused presenter just to increase the class count. Moving
 local settings I/O off the Swing thread remains a responsiveness improvement.
-This concerns the Agent connection, not the unfinished user-profile/login feature.
+Local profile and preference boundaries use the same synchronous result/exception
+convention. They are separate from Agent credentials and do not implement authentication.
 
 ## Sequence example: saving a note (UC-N)
 
@@ -174,15 +201,15 @@ sequenceDiagram
 
 The worker waits for review; the Swing event thread remains available for editing
 and confirmation. The feature use case remains responsible for durable creation.
-For a task deadline, a frontend callback currently applies session metadata only;
-the tool's saved task still contains just its existing backend fields.
+Task titles and deadlines are saved in one Todo operation. The frontend callback
+refreshes the list; it no longer owns task timing or writes a second piece of metadata.
 
 ## SOLID: concrete examples and limits
 
 | Principle | Evidence in this code | Why it helps | Limitation to acknowledge |
 | --- | --- | --- | --- |
 | Dependency inversion | `AgentInteractor` receives `OpenAiGateway`, `AgentDataAccessInterface`, and `AgentToolRegistry`; Agent settings now also use ports. | Tests can replace API/storage with controlled implementations without changing use-case logic. | Startup assembly still intentionally knows concrete types. |
-| Single responsibility | Note/task interactors coordinate individual operations; DAOs own SQL; presenters own view-model output; views own widget behavior. | Changing SQL does not require moving validation or UI rendering into the DAO. | `NotesPanel` and `OpenaiClient` remain large; temporary folder/date behavior still lives in the view package. |
+| Single responsibility | Note/task interactors coordinate individual operations; DAOs own SQL; presenters own view-model output; views own widget behavior. | Changing SQL does not require moving validation or UI rendering into the DAO. | `NotesPanel` and `OpenaiClient` remain large and can be split further. |
 | Open/closed | `AgentToolDispatcher` indexes `AgentToolExecutor` implementations by name. | A normal new tool can be registered without changing the dispatch algorithm. | Creation review currently recognizes specific creation names in `AgentInteractor`; generalizing all creation tool types would require a capability/metadata contract. |
 | Interface segregation | Separate task/note/weather/model ports; configuration persistence exposes only `save`. | A model client does not need to implement unrelated note or weather storage operations. | Some module interfaces group CRUD operations; split further only if actual clients need it. |
 
@@ -242,9 +269,9 @@ without any existing-code change.
 
 | Area | Current limitation | Next step / owner |
 | --- | --- | --- |
-| Folder hierarchy | `view.WorkspaceSession` owns temporary folder validation, membership, and subtree deletion. | Friedforks: implement durable folder use cases/DTOs; replace the view prototype once available. |
-| Task timing | The view owns temporary due dates and completion-mood classification. | yaakov-lio: agree on the timing contract and integrate durable outputs; preserve the confirmed on-time/24-hour boundary. Coordinate with PR #23. |
-| Profile | A session form exists; authentication and durable profile lifecycle do not. | Team: assign an owner before claiming a user/account story. |
+| Folder hierarchy | Durable hierarchy and membership now use domain rules, an input boundary and a SQLite adapter. | Future reparenting needs cycle validation and atomic updates; no reparent UI is provided. |
+| Task timing | UTC instants persist; `Task` classifies completion timing. | Reminder scheduling and cross-time-zone profile support remain future work. |
+| Profile | Local profile and preference lifecycle persists; authenticated accounts do not exist. | Keep the local workspace distinction clear; multi-user isolation would be a separate feature. |
 | Calendar | Interactors and tests exist, but UI and concrete event storage are empty/unwired. | wzutoro: complete the end-to-end story. |
 | Threading | Agent and Weather calls use workers; several local note/task/settings operations remain synchronous. | Respective owners: introduce consistent background execution and EDT publication if I/O latency grows. |
 | Provider protocols | `OpenaiClient` handles several protocols in one large class. | ChuanBuJianRi: consider separate protocol strategies when adding another provider; retain shared error/streaming contracts. |

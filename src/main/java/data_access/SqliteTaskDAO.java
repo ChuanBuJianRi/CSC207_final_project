@@ -14,7 +14,8 @@ import java.util.Optional;
 /**
  * Stores Todo tasks in the shared local SQLite database.
  */
-public final class SqliteTaskDAO implements TaskDataAccessInterface {
+public final class SqliteTaskDAO implements TaskDataAccessInterface, use_case.todo.details.TaskDetailsDataAccess {
+    private static final String COLUMNS = "id, title, completed, created_at, due_at, completed_at";
     private final SqliteDatabase database;
 
     public SqliteTaskDAO(SqliteDatabase database) {
@@ -23,12 +24,15 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public void save(Task task) {
-        String sql = "INSERT INTO task (id, title, completed) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO task (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, task.getId());
             statement.setString(2, task.getTitle());
             statement.setBoolean(3, task.isCompleted());
+            statement.setString(4, timestamp(task.getCreatedAt()));
+            statement.setString(5, timestamp(task.getDueAt()));
+            statement.setString(6, timestamp(task.getCompletedAt()));
             statement.executeUpdate();
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not save the task.", exception);
@@ -37,7 +41,7 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public List<Task> findAll() {
-        String sql = "SELECT id, title, completed FROM task ORDER BY creation_order";
+        String sql = "SELECT " + COLUMNS + " FROM task ORDER BY creation_order";
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rows = statement.executeQuery()) {
@@ -53,12 +57,26 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public Optional<Task> markCompleted(String taskId) {
-        return updateTask("UPDATE task SET completed = 1 WHERE id = ? RETURNING id, title, completed", taskId);
+        return setCompletion(taskId, true, java.time.Instant.now());
+    }
+
+    @Override public Optional<Task> markCompleted(String taskId, java.time.Instant at) {
+        return setCompletion(taskId, true, at);
+    }
+
+    @Override public Optional<Task> setCompletion(String taskId, boolean completed, java.time.Instant at) {
+        return updateTask("UPDATE task SET completed_at = CASE WHEN ? = '0' THEN NULL "
+                + "WHEN completed = 1 THEN completed_at ELSE ? END, completed = ? WHERE id = ? RETURNING " + COLUMNS,
+                completed ? "1" : "0", timestamp(at), completed ? "1" : "0", taskId);
+    }
+
+    @Override public Optional<Task> setDueAt(String taskId, java.time.Instant at) {
+        return updateTask("UPDATE task SET due_at = ? WHERE id = ? RETURNING " + COLUMNS, timestamp(at), taskId);
     }
 
     @Override
     public Optional<Task> rename(String taskId, String title) {
-        return updateTask("UPDATE task SET title = ? WHERE id = ? RETURNING id, title, completed", title, taskId);
+        return updateTask("UPDATE task SET title = ? WHERE id = ? RETURNING " + COLUMNS, title, taskId);
     }
 
     @Override
@@ -87,6 +105,13 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface {
     }
 
     private Task readTask(ResultSet row) throws SQLException {
-        return new Task(row.getString("id"), row.getString("title"), row.getBoolean("completed"));
+        return new Task(row.getString("id"), row.getString("title"), row.getBoolean("completed"),
+                instant(row.getString("created_at")), instant(row.getString("due_at")), instant(row.getString("completed_at")));
+    }
+
+    private static String timestamp(java.time.Instant value) { return value == null ? null : value.toString(); }
+
+    private static java.time.Instant instant(String value) {
+        return value == null ? null : java.time.Instant.parse(value);
     }
 }

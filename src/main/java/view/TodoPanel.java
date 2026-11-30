@@ -46,9 +46,6 @@ public final class TodoPanel extends JPanel {
         new java.awt.Color(104, 171, 194), new java.awt.Color(131, 149, 203)
     };
     private final java.util.Map<String, Integer> taskColors = new java.util.HashMap<>();
-    private final java.util.Map<String, java.time.LocalDate> createdDates = new java.util.HashMap<>();
-    private final WorkspaceSession session = new WorkspaceSession();
-    private final java.util.Set<String> previouslyPending = new java.util.HashSet<>();
     private final JButton newDue = new JButton("Set due date");
     private java.time.LocalDateTime pendingDue;
     private final TodoController controller;
@@ -63,6 +60,10 @@ public final class TodoPanel extends JPanel {
     private final JButton deleteButton = new JButton("Delete");
     private final JButton completeButton = new JButton("Complete");
     private final TodoViewModel viewModel;
+    private final JComboBox<interface_adapter.todo.TaskSort> sortOrder =
+            new JComboBox<>(interface_adapter.todo.TaskSort.values());
+    private interface_adapter.preferences.PreferencesController preferences;
+    private boolean restoringPreferences;
 
     public TodoPanel(TodoController controller, TodoViewModel viewModel) {
         super(new BorderLayout(0, 12));
@@ -83,8 +84,10 @@ public final class TodoPanel extends JPanel {
         titleField.putClientProperty("JTextField.placeholderText", "What would you like to get done?");
         searchField.putClientProperty("JTextField.placeholderText", "Find a task…");
         JButton addButton = WorkspaceTheme.primary("Add");
-        addButton.addActionListener(event -> controller.addTask(titleField.getText()));
-        titleField.addActionListener(event -> controller.addTask(titleField.getText()));
+        addButton.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
+                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        titleField.addActionListener(event -> controller.addTask(titleField.getText(), pendingDue == null ? null
+                : pendingDue.atZone(java.time.ZoneId.systemDefault()).toInstant()));
 
         JLabel searchLabel = new JLabel("Search");
         searchLabel.setLabelFor(searchField);
@@ -93,6 +96,8 @@ public final class TodoPanel extends JPanel {
         filters.add(searchLabel);
         filters.add(searchField);
         filters.add(statusFilter);
+        sortOrder.getAccessibleContext().setAccessibleName("Task sort order");
+        filters.add(sortOrder);
         filters.add(newDue);
         newDue.addActionListener(event -> editDue(null));
 
@@ -113,10 +118,13 @@ public final class TodoPanel extends JPanel {
         taskList.addListSelectionListener(event -> updateActions());
         taskList.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
+                if (!SwingUtilities.isLeftMouseButton(event) || event.getClickCount() != 1) return;
                 int index = taskList.locationToIndex(event.getPoint());
                 if (index < 0 || !taskList.getCellBounds(index, index).contains(event.getPoint())) return;
                 Task task = tasks.get(index);
-                if (event.getX() < 48 && !task.isCompleted()) controller.completeTask(task.getId());
+                if (event.getX() < 48) {
+                    if (!task.isCompleted() || controller.supportsDetails()) controller.setCompleted(task.getId(), !task.isCompleted());
+                }
                 else if (event.getX() >= taskList.getWidth() - ROW_INSET - DUE_COLUMN_WIDTH) editDue(task);
             }
         });
@@ -127,7 +135,7 @@ public final class TodoPanel extends JPanel {
         completeButton.addActionListener(event -> {
             Task selected = taskList.getSelectedValue();
             if (selected != null) {
-                controller.completeTask(selected.getId());
+                controller.setCompleted(selected.getId(), !selected.isCompleted());
             }
         });
         editButton.addActionListener(event -> {
@@ -174,8 +182,19 @@ public final class TodoPanel extends JPanel {
         taskScroll.setColumnHeaderView(taskColumnHeader());
         add(taskScroll, BorderLayout.CENTER);
         add(actions, BorderLayout.SOUTH);
-        viewModel.addPropertyChangeListener(this::updateView);
-        statusFilter.addActionListener(event -> renderTasks());
+        viewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) updateView(event);
+            else SwingUtilities.invokeLater(() -> updateView(event));
+        });
+        statusFilter.addActionListener(event -> {
+            savePreference(use_case.preferences.WorkspacePreference.TASK_FILTER, ((StatusFilter) statusFilter.getSelectedItem()).name());
+            renderTasks();
+        });
+        sortOrder.addActionListener(event -> {
+            savePreference(use_case.preferences.WorkspacePreference.TASK_SORT,
+                    ((interface_adapter.todo.TaskSort) sortOrder.getSelectedItem()).name());
+            renderTasks();
+        });
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -238,13 +257,8 @@ public final class TodoPanel extends JPanel {
                 feedback.setText(" ");
                 break;
             case TodoViewModel.TASK_ADDED:
-                if (event.getNewValue() instanceof Task) {
-                    createdDates.put(((Task) event.getNewValue()).getId(), java.time.LocalDate.now());
-                }
-                if (event.getNewValue() instanceof Task && pendingDue != null) {
-                    session.setDue(((Task) event.getNewValue()).getId(), pendingDue);
-                    pendingDue = null; newDue.setText("Set due date");
-                }
+                pendingDue = null;
+                newDue.setText("Set due date");
                 renderTasks();
                 titleField.setText("");
                 feedback.setText("Task added.");
@@ -270,16 +284,13 @@ public final class TodoPanel extends JPanel {
         int pending = 0;
         int done = 0;
 
-        List<Task> allTasks = viewModel.getTasks();
+        List<Task> allTasks = ((interface_adapter.todo.TaskSort) sortOrder.getSelectedItem()).apply(viewModel.getTasks());
         List<Task> visibleTasks = new ArrayList<>();
-        for (int index = allTasks.size() - 1; index >= 0; index--) {
-            Task task = allTasks.get(index);
+        for (Task task : allTasks) {
             taskColors.computeIfAbsent(task.getId(), id -> taskColors.size() % CARD_COLORS.length);
             if (task.isCompleted()) {
-                if (previouslyPending.remove(task.getId())) session.completed(task.getId(), java.time.LocalDateTime.now());
                 done++;
             } else {
-                previouslyPending.add(task.getId());
                 pending++;
             }
             if (filter.matches(task)
@@ -309,25 +320,41 @@ public final class TodoPanel extends JPanel {
         Task selected = taskList.getSelectedValue();
         editButton.setEnabled(selected != null);
         deleteButton.setEnabled(selected != null);
-        completeButton.setEnabled(selected != null && !selected.isCompleted());
+        completeButton.setEnabled(selected != null && (!selected.isCompleted() || controller.supportsDetails()));
+        completeButton.setText(selected != null && selected.isCompleted() ? "Reopen" : "Complete");
     }
 
-    /** Receives confirmed Agent draft metadata; persistence remains with the Todo owner. */
+    /** Agent creation already persists its deadline atomically through the Todo use case. */
     public void applyAgentTaskDraft(String taskId, java.time.LocalDateTime due) {
-        session.setDue(taskId, due);
-        createdDates.putIfAbsent(taskId, java.time.LocalDate.now());
+        controller.loadTasks();
+    }
+
+    public void setPreferences(interface_adapter.preferences.PreferencesController preferences) {
+        this.preferences = preferences;
+        restoringPreferences = true;
+        try {
+            sortOrder.setSelectedItem(interface_adapter.todo.TaskSort.valueOf(
+                    preferences.get(use_case.preferences.WorkspacePreference.TASK_SORT)));
+            statusFilter.setSelectedItem(StatusFilter.valueOf(preferences.get(use_case.preferences.WorkspacePreference.TASK_FILTER)));
+        } finally { restoringPreferences = false; }
         renderTasks();
     }
 
+    private void savePreference(use_case.preferences.WorkspacePreference key, String value) {
+        if (preferences == null || restoringPreferences) return;
+        try { preferences.set(key, value); }
+        catch (IllegalStateException error) { feedback.setText(error.getMessage()); }
+    }
+
     private void editDue(Task task) {
-        java.time.LocalDateTime value = task == null ? pendingDue : session.due(task.getId());
+        java.time.LocalDateTime value = task == null ? pendingDue : localTime(task.getDueAt());
         javax.swing.JSpinner picker = new javax.swing.JSpinner(new javax.swing.SpinnerDateModel());
         picker.setEditor(new javax.swing.JSpinner.DateEditor(picker, "yyyy-MM-dd HH:mm"));
         if (value != null) picker.setValue(java.util.Date.from(value.atZone(java.time.ZoneId.systemDefault()).toInstant()));
         JPanel form = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 12));
         form.add(new JLabel(task == null ? "Due date for the next task" : task.getTitle()));
         form.add(picker);
-        form.add(new JLabel("Local time · dates and completion moods are session-only."));
+        form.add(new JLabel("Local time · saved with your task."));
         int choice = JOptionPane.showOptionDialog(this, form, "Due date", JOptionPane.DEFAULT_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, new String[]{"Apply", "Clear", "Cancel"}, "Apply");
         if (choice != 0 && choice != 1) return;
@@ -338,9 +365,15 @@ public final class TodoPanel extends JPanel {
                 .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
         if (task == null) {
             pendingDue = time; newDue.setText(time == null ? "Set due date" : "Due " + formatDue(time));
-        } else session.setDue(task.getId(), time);
+            feedback.setText(time == null ? "No due date for the next task." : "Due date will be saved with the new task.");
+        } else if (controller.supportsDetails()) {
+            controller.setDueAt(task.getId(), time == null ? null : time.atZone(java.time.ZoneId.systemDefault()).toInstant());
+        } else feedback.setText("Task scheduling is unavailable.");
         taskList.repaint();
-        feedback.setText("Due date updated for this session.");
+    }
+
+    private static java.time.LocalDateTime localTime(java.time.Instant value) {
+        return value == null ? null : value.atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
     }
 
     private static String formatDue(java.time.LocalDateTime time) {
@@ -418,23 +451,30 @@ public final class TodoPanel extends JPanel {
             cardAccent = task.isCompleted() ? new java.awt.Color(184, 196, 214) : CARD_ACCENTS[color];
             title.setForeground(task.isCompleted() ? WorkspaceTheme.MUTED : WorkspaceTheme.INK);
             title.setText(task.getTitle());
-            java.time.LocalDate date = createdDates.get(task.getId());
+            java.time.LocalDate date = task.getCreatedAt() == null ? null
+                    : task.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
             created.setText(date == null ? "Created · Date unavailable" : "Created · " + date);
             created.setToolTipText(date == null ? "The task's creation date was not recorded."
-                    : "Creation date recorded for this session.");
+                    : "Saved task creation date.");
             java.util.Map<java.awt.font.TextAttribute, Object> attributes = new java.util.HashMap<>(list.getFont().getAttributes());
             attributes.put(java.awt.font.TextAttribute.SIZE, 15f);
             attributes.put(java.awt.font.TextAttribute.STRIKETHROUGH, task.isCompleted());
             title.setFont(new Font(attributes));
             check.setIcon(new WorkspaceIcon(task.isCompleted() ? "check" : "circle", CHECK_SIZE, WorkspaceTheme.MUTED));
-            java.time.LocalDateTime due = session.due(task.getId());
+            java.time.LocalDateTime due = localTime(task.getDueAt());
             status.setText(due == null ? (task.isCompleted() ? "Completed" : "Set due date") : formatDue(due));
             status.setForeground(WorkspaceTheme.MUTED);
-            String mood = session.mood(task.getId());
+            String mood;
+            switch (task.completionTiming()) {
+                case ON_TIME: mood = "happy"; break;
+                case WITHIN_ONE_DAY: mood = "neutral"; break;
+                case LATE: mood = "sad"; break;
+                default: mood = ""; break;
+            }
             status.setIcon(mood.isEmpty() ? null : new WorkspaceIcon(mood, 24,
                     mood.equals("happy") ? WorkspaceTheme.ACCENT : mood.equals("sad") ? new java.awt.Color(184,91,78) : new java.awt.Color(177,135,64)));
             status.setIconTextGap(10);
-            status.setToolTipText(mood.isEmpty() ? "Set a due date · session only" : mood.equals("happy") ? "Completed on time"
+            status.setToolTipText(mood.isEmpty() ? "Edit the saved due date" : mood.equals("happy") ? "Completed on time"
                     : mood.equals("neutral") ? "Completed within 24 hours after due date" : "Completed over 24 hours late");
             getAccessibleContext().setAccessibleName(task.getTitle() + (task.isCompleted() ? ", completed" : ", pending")
                     + ", " + created.getText()

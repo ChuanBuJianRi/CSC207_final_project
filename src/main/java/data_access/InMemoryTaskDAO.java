@@ -11,7 +11,7 @@ import java.util.Optional;
 /**
  * Stores tasks for the lifetime of this DAO instance.
  */
-public final class InMemoryTaskDAO implements TaskDataAccessInterface {
+public final class InMemoryTaskDAO implements TaskDataAccessInterface, use_case.todo.details.TaskDetailsDataAccess {
     private final Map<String, Task> tasks = new LinkedHashMap<>();
 
     @Override
@@ -28,19 +28,25 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface {
 
     @Override
     public synchronized Optional<Task> markCompleted(String taskId) {
-        Task task = tasks.computeIfPresent(taskId, (id, current) -> {
-            if (current.isCompleted()) {
-                return current;
-            }
-            return new Task(id, current.getTitle(), true);
-        });
-        return Optional.ofNullable(task);
+        return setCompletion(taskId, true, java.time.Instant.now());
+    }
+
+    @Override public synchronized Optional<Task> markCompleted(String taskId, java.time.Instant at) {
+        return setCompletion(taskId, true, at);
+    }
+
+    @Override public synchronized Optional<Task> setCompletion(String taskId, boolean completed, java.time.Instant at) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withCompletion(completed, at)));
+    }
+
+    @Override public synchronized Optional<Task> setDueAt(String taskId, java.time.Instant at) {
+        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withDueAt(at)));
     }
 
     @Override
     public synchronized Optional<Task> rename(String taskId, String title) {
         Task task = tasks.computeIfPresent(taskId,
-                (id, current) -> new Task(id, title, current.isCompleted()));
+                (id, current) -> current.withTitle(title));
         return Optional.ofNullable(task);
     }
 

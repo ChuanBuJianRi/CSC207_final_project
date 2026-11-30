@@ -1,8 +1,8 @@
-# Desktop Assistant: product specification
+# StudyDesk: product specification
 
 ## Purpose and scope
 
-Desktop Assistant helps students keep study notes, track tasks, and ask questions
+StudyDesk helps students keep study notes, track tasks, and ask questions
 about their work in one desktop workspace. Weather provides supporting information
 for daily planning. The intended calendar story adds a way to organize events.
 
@@ -20,8 +20,8 @@ who leads a story; it does not transfer credit for another person's code.
 | ID | User story | Lead | MVP use case | Current acceptance status |
 | --- | --- | --- | --- | --- |
 | US-A | As a student, I want to discuss my notes and review suggested changes before creating a note or task, so I can get assistance while staying in control of my work. | ChuanBuJianRi | UC-A: Review an assistant creation draft | Implemented; live model response time depends on the configured service. |
-| US-T | As a student, I want to add, find, edit, finish, and remove tasks, so I can maintain an accurate study checklist and return to it later. | yaakov-lio | UC-T: Maintain a study checklist | Implemented for task names and completion state. Durable scheduling remains outside this accepted baseline. |
-| US-N | As a student, I want to write, organize with tags, find, and revise notes, so I can recover my study material later. | Friedforks | UC-N: Save and retrieve a study note | Implemented for saved titles, content, and tags. Nested folders are a temporary preview. |
+| US-T | As a student, I want to add, find, edit, finish, and remove tasks, so I can maintain an accurate study checklist and return to it later. | yaakov-lio | UC-T: Maintain a study checklist | Implemented for task names, durable dates, completion/reopening and sorting. |
+| US-N | As a student, I want to write, organize with tags, find, and revise notes, so I can recover my study material later. | Friedforks | UC-N: Save and retrieve a study note | Implemented for saved content, tags, nested folders, membership and sorting. |
 | US-W | As a student, I want to check a selected location's forecast for a chosen day, so I can plan activities around expected weather. | zangkai233 | UC-W: Check a daily forecast | Implemented; live demonstration requires a working weather service configuration. |
 | US-C | As a student, I want to create, browse, and remove calendar events, so I can organize important dates. | wzutoro | UC-C: Maintain calendar events | **Partial: not available through the current desktop workspace.** The owner must complete and demonstrate the full flow. |
 
@@ -39,11 +39,11 @@ complete flow and explain its design before final submission.
 
 | Included in the current baseline | Preview or future work |
 | --- | --- |
-| Saved note title/content/tags; note search, edit and delete | Durable folder hierarchy; managed image storage; draft recovery |
-| Saved task title and completion status; task search, edit and delete | Durable creation/deadline/completion dates; reminders; reopening tasks |
+| Saved note content/tags and nested folders; search, sorting and CRUD | Managed image storage; draft recovery |
+| Saved task titles/dates, complete/reopen, search, sorting and CRUD | Reminders and notifications |
 | Assistant answers and editable note/task creation drafts | Restored chat transcripts; assistant access to folder/profile metadata |
-| Forecast query and clear unavailable/error feedback | Restored profile location and optional forecast cache |
-| Local API connection settings | User accounts and authenticated sign-in |
+| Forecast queries and saved local profile location | Optional forecast cache |
+| Local API settings, local profile, preferences and guest state | User accounts and authenticated sign-in |
 
 ## Use cases
 
@@ -81,8 +81,8 @@ Alternatives and exceptions:
 - Required text or the entered date is invalid: show a correction message and keep
   the draft editable.
 - The model or save operation fails: show an error; do not claim the item was saved.
-- A task deadline is accepted in the preview: it applies only for the current
-  workspace session. It is not a saved reminder.
+- A confirmed task deadline is saved with its title. Ambiguous/nonexistent local
+  times at a daylight-saving transition are rejected by the Agent adapter. No reminder is scheduled.
 
 Acceptance demonstration: ask for a task, change its name in the draft, confirm,
 verify the changed name in My day, then propose and discard a second task and
@@ -117,7 +117,8 @@ Alternatives and exceptions:
   task, confirmation removes it.
 - Loading or saving fails: show an error and allow retry.
 - Historical creation dates are unknown: display that they are unavailable rather
-  than inventing dates. Due dates and completion faces are currently session-only.
+  than inventing dates. New creation, due and completion instants survive restart.
+- A completed task can be reopened; reopening clears completion time, preserving its creation time and deadline.
 
 Acceptance demonstration: create two tasks, rename one, complete the other, reopen
 the app, verify both states, then delete a selected task with confirmation.
@@ -181,8 +182,8 @@ Alternatives and exceptions:
   forecast is unavailable; historical weather is not supported.
 - Credentials, connectivity, or the provider fail: report the error without
   presenting a fabricated result.
-- The student changes the profile location: use the new selection during this
-  session. Restoring that selection after restart is not yet implemented.
+- The student changes the profile location: save it before changing the active
+  header/weather. Restore the saved profile at startup. Clearing the profile keeps study data.
 
 Acceptance demonstration: request one valid forecast and one invalid/unavailable
 date. Explain that the header temperature is a daily average, not a live observation.

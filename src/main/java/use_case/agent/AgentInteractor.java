@@ -28,7 +28,7 @@ public class AgentInteractor implements AgentInputBoundary {
                     + "Use the next answer as clarification of the pending request, preserving its subject and action. "
                     + "Subtract calendar days for 'two days before'; if only a day is specified, use 23:59 "
                     + "and explain that convention in timingNote. Never invent a reference date. "
-                    + "Dates are editable in the card and session-only; do not promise reminders or persistent scheduling. "
+                    + "Deadlines are editable in the card and saved with tasks; do not promise reminders or notifications. "
                     + "If multiple tasks match a request to complete a task, ask the user which one. "
                     + "Deleting a note or task is permanent, "
                     + "so only do it when the user explicitly asks.";
@@ -205,7 +205,7 @@ public class AgentInteractor implements AgentInputBoundary {
                     if (result.isSuccess()) result = AgentToolResult.success(call.getId(), call.getName(),
                             result.getContent() + "\nUser-confirmed fields: " + approved.getArgumentsJson()
                                     + ("add_task".equals(call.getName())
-                                    ? "\nAny dueAt is session-only UI metadata, not persisted in the task database." : ""));
+                                    ? "\nThe confirmed deadline is saved with the task." : ""));
                 }
             }
             outcomes.put(call.getId(), result);

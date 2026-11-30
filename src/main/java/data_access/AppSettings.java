@@ -63,7 +63,7 @@ public final class AppSettings implements AgentSettingsDataAccess {
                 Files.createDirectories(parent);
             }
             try (OutputStream output = Files.newOutputStream(path)) {
-                properties.store(output, "Desktop Assistant API settings");
+                properties.store(output, "StudyDesk API settings");
             }
             try {
                 Files.setPosixFilePermissions(path,

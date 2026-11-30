@@ -96,7 +96,7 @@ class SqliteTaskDAOTest {
              Statement statement = connection.createStatement();
              ResultSet version = statement.executeQuery("PRAGMA user_version")) {
             assertTrue(version.next());
-            assertEquals(2, version.getInt(1));
+            assertEquals(SqliteDatabase.SCHEMA_VERSION, version.getInt(1));
         }
 
         Note loaded = notes.findById("n").orElseThrow();

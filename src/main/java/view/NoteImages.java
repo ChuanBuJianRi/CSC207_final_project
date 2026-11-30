@@ -37,9 +37,9 @@ final class NoteImages {
         chooser.setFileFilter(new FileNameExtensionFilter("Images (PNG, JPEG, GIF)", "png", "jpg", "jpeg", "gif"));
         return chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
     }
-    static void insert(Component owner, JTextArea editor, File file) {
-        try { editor.replaceSelection("\n" + markup(file, file.getName()) + "\n"); }
-        catch (IllegalArgumentException error) { JOptionPane.showMessageDialog(owner, error.getMessage()); }
+    static boolean insert(Component owner, JTextArea editor, File file) {
+        try { editor.replaceSelection("\n" + markup(file, file.getName()) + "\n"); return true; }
+        catch (IllegalArgumentException error) { JOptionPane.showMessageDialog(owner, error.getMessage()); return false; }
     }
     static void manage(Component owner, JTextArea editor) {
         Matcher matcher = INSERTED_IMAGE.matcher(editor.getText());

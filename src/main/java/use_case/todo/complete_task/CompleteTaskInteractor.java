@@ -8,8 +8,15 @@ import java.util.Optional;
 public final class CompleteTaskInteractor implements CompleteTaskInputBoundary {
     private final TaskDataAccessInterface taskDataAccess;
     private final CompleteTaskOutputBoundary presenter;
+    private final java.time.Clock clock;
 
     public CompleteTaskInteractor(TaskDataAccessInterface taskDataAccess, CompleteTaskOutputBoundary presenter) {
+        this(taskDataAccess, presenter, java.time.Clock.systemUTC());
+    }
+
+    public CompleteTaskInteractor(TaskDataAccessInterface taskDataAccess, CompleteTaskOutputBoundary presenter,
+                                  java.time.Clock clock) {
+        this.clock = clock;
         this.taskDataAccess = taskDataAccess;
         this.presenter = presenter;
     }
@@ -24,7 +31,7 @@ public final class CompleteTaskInteractor implements CompleteTaskInputBoundary {
 
         Optional<Task> task;
         try {
-            task = taskDataAccess.markCompleted(taskId);
+            task = taskDataAccess.markCompleted(taskId, clock.instant());
         } catch (IllegalStateException exception) {
             presenter.prepareFailView("Could not complete the task. Try again.");
             return;

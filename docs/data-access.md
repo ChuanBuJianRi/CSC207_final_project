@@ -81,7 +81,7 @@ a mutable global JDBC connection.
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
 | Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, memory, and derived memory-vector/configuration tables exist today. |
-| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Base schema initialization uses `CREATE ... IF NOT EXISTS` and writes `user_version=2`; no general versioned migration framework exists. |
+| Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Schema 3 adds missing tables/nullable columns transactionally, preserves existing rows, and refuses newer unknown schemas. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
 | UI responsiveness | Run database, model, and network work off the Swing event thread. | The Agent panels use background workers. Additional callers must preserve this boundary. |
@@ -101,6 +101,7 @@ concrete storage adapter before its full application flow can be used.
 ```java
 // use_case.notes.NoteDataAccessInterface
 void save(Note note);
+void saveInFolder(Note note, String folderId);
 boolean update(Note note);
 boolean delete(String noteId);
 Optional<Note> findById(String noteId);
@@ -137,7 +138,7 @@ Optional<Task> rename(String taskId, String title);
 boolean delete(String taskId);
 ```
 
-`Task` contains `id`, `title`, and `completed`. The current implementation is
+`Task` contains `id`, `title`, `completed`, and nullable UTC `createdAt`, `dueAt`, `completedAt`. The current implementation is
 `SqliteTaskDAO(SqliteDatabase database)`:
 
 - `save` adds a new task and rejects duplicate ids.
@@ -150,8 +151,31 @@ boolean delete(String taskId);
 `AppBuilder` initializes the shared schema and injects this DAO into the
 add/list/complete/edit/delete use cases. Tasks and completion state survive restart.
 `InMemoryTaskDAO` remains available for isolated tests. Storage failures throw
-`IllegalStateException`. Due dates and storage-level filters are not defined
-by the current task boundary.
+`IllegalStateException`. `TaskDetailsDataAccess` adds atomic `setDueAt` and
+`setCompletion` operations. `markCompleted(id, instant)` keeps the original completion
+instant when repeated; reopening clears it. Creation writes the title and optional
+deadline together. Sorting stays in `TaskSort`/`NoteSort`; DAO task order remains
+oldest insertion first. Unknown legacy timestamps stay null.
+
+### Local profiles, preferences and note folders
+
+Schema version 3 adds `user_profile`, `workspace_preference`, `note_folder` and
+`note_folder_member`. Profile and preference ports are separate from API credentials.
+`FolderDataAccess.load` reads hierarchy/membership in a consistent transaction.
+Folder IDs are stable; parent IDs cannot be changed by the current API. Sibling
+names have a normalized uniqueness key; duplicate/invalid parents fail safely.
+Deleting a folder cascades through subfolders and memberships, preserving notes.
+`FolderInteractor.moveFolder` validates the destination, sibling names and ancestry
+through `FolderSnapshot`; the storage port changes only `parent_id`. Folder IDs,
+descendants and note memberships remain stable during a move. Presentation treats
+unfiled notes as root-level entries rather than flattening all folder contents.
+`saveInFolder(note, folderId)` atomically commits note/tags/membership. A null folder
+means Unfiled; invalid folder IDs roll back the note. The legacy default supports
+only unfiled saves; production uses the SQLite override.
+
+Migration adds nullable task columns without replacing existing rows or inventing
+historical dates. It is repeatable and refuses a newer schema version. All these
+records share the existing SQLite file and inherit its path and foreign-key rules.
 
 ### Calendar events — implemented boundary, storage pending
 

@@ -15,10 +15,18 @@ public final class TodoController {
     private final CompleteTaskInputBoundary completeTask;
     private final EditTaskInputBoundary editTask;
     private final DeleteTaskInputBoundary deleteTask;
+    private final use_case.todo.details.TaskDetailsInputBoundary details;
 
     public TodoController(AddTaskInputBoundary addTask, ListTasksInputBoundary listTasks,
                           CompleteTaskInputBoundary completeTask, EditTaskInputBoundary editTask,
                           DeleteTaskInputBoundary deleteTask) {
+        this(addTask, listTasks, completeTask, editTask, deleteTask, null);
+    }
+
+    public TodoController(AddTaskInputBoundary addTask, ListTasksInputBoundary listTasks,
+                          CompleteTaskInputBoundary completeTask, EditTaskInputBoundary editTask,
+                          DeleteTaskInputBoundary deleteTask, use_case.todo.details.TaskDetailsInputBoundary details) {
+        this.details = details;
         this.addTask = addTask;
         this.listTasks = listTasks;
         this.completeTask = completeTask;
@@ -32,6 +40,23 @@ public final class TodoController {
 
     public void addTask(String title) {
         addTask.execute(new AddTaskInputData(title));
+    }
+
+    public void addTask(String title, java.time.Instant dueAt) {
+        addTask.execute(new AddTaskInputData(title, dueAt));
+    }
+
+    public boolean supportsDetails() { return details != null; }
+
+    public void setDueAt(String taskId, java.time.Instant dueAt) {
+        if (details == null) throw new IllegalStateException("Task scheduling is unavailable.");
+        details.setDueAt(taskId, dueAt);
+    }
+
+    public void setCompleted(String taskId, boolean completed) {
+        if (completed) completeTask(taskId);
+        else if (details != null) details.setCompleted(taskId, false);
+        else throw new IllegalStateException("Reopening tasks is unavailable.");
     }
 
     public void completeTask(String taskId) {
