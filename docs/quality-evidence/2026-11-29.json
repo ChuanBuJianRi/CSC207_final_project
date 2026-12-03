@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "67de8af1ad025c78198d10fe98691a0bf8803235",
+  "scope": "Local profile/preferences, task dates and reopening, pending-first sorting, durable folders, unsaved-note decisions, calendar date card and AI assistant button, unified note library, immediate default-title note creation and multi-select tag picker",
+  "command": "mvn -Djava.awt.headless=true clean verify",
+  "result": "BUILD SUCCESS",
+  "tests": 317,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 7,
+  "checkstyle_errors": 0,
+  "checkstyle_warnings": 600,
+  "visual_checks": [
+    "Swing Todo panel with calendar date card and AI assistant button at 900 x 650",
+    "Swing Notes panel with nested folders at 900 x 650",
+    "Unified note library, new note and source/preview layouts at 900 x 650",
+    "Scrollable tag picker with multiple checked tags"
+  ],
+  "limitations": [
+    "7 optional native-search tests skipped",
+    "Live model/weather calls not revalidated",
+    "No hosted CI or teammate review for this iteration"
+  ]
+}

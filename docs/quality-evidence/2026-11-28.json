@@ -1,0 +1,40 @@
+{
+  "recorded_on": "2026-11-28",
+  "base_main": "2789fbbebc43694149f925cb68e97b09dcc5b9ee",
+  "scope": "Local working changes after latest main; not a hosted CI result",
+  "command": "mvn -Djava.awt.headless=true -DlocalSearchTests=true clean verify checkstyle:checkstyle",
+  "environment": {
+    "java": "11.0.32.1",
+    "maven": "3.9.9"
+  },
+  "tests": {
+    "tests": 280,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "checkstyle": {
+    "files_checked": 214,
+    "severities": {
+      "warning": 469,
+      "error": 0
+    },
+    "warning_rules": {
+      "LineLength": 62,
+      "NewlineAtEndOfFile": 23,
+      "UnusedImports": 9,
+      "NeedBraces": 103,
+      "OneStatementPerLine": 227,
+      "AvoidStarImport": 38,
+      "MultipleVariableDeclarations": 7
+    },
+    "production_files": 167,
+    "test_files": 47
+  },
+  "negative_probes": {
+    "empty_statement": "validate failed as expected in a temporary copy",
+    "entity_depends_on_concrete_storage": "ArchitectureTest failed as expected in a temporary copy"
+  },
+  "live_api_requests_during_this_run": false,
+  "hosted_ci_executed": false
+}

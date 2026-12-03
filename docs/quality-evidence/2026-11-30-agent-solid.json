@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "base_commit": "0d8171464a086e98e95d676ae99cd53a56161d7b",
+  "scope": "Agent SOLID refactor: protocol strategies, prompt/history/review collaborators, injected tool use cases, settings selection, Swing request lifecycle and draft adapters",
+  "command": "mvn -Djava.awt.headless=true clean verify",
+  "result": "BUILD SUCCESS",
+  "tests": 352,
+  "passed": 345,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 7,
+  "architecture_rules_passed": 8,
+  "checkstyle_errors": 0,
+  "checkstyle_warnings": 609,
+  "new_checks": [
+    "Shared contracts for OpenAI, Gemini and Claude protocols",
+    "Fourth provider over local HTTP via injected resolver",
+    "Reviewed tool policy extension and duplicate suppression",
+    "Bounded history, clearing and injected prompt clock",
+    "Synchronous gateway streaming fallback",
+    "Model selector injection",
+    "Worker-thread execution and single EDT completion without stale replies",
+    "Invalid connection configuration returns failures",
+    "Architecture guards for tool adapter dependencies, protocol I/O and Agent I/O"
+  ],
+  "limitations": [
+    "Optional native-search tests skipped; memory implementation unchanged",
+    "Live model services not revalidated",
+    "Native desktop appearance not rechecked",
+    "No hosted CI or teammate review"
+  ]
+}
