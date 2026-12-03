@@ -1,6 +1,6 @@
 # Local database and semantic search
 
-The application uses one SQLite file for text memories and sqlite-vec vectors.
+The application uses one SQLite file for Todo tasks, notes, calendar events, text memories, and sqlite-vec vectors.
 `AppBuilder` injects `SqliteVectorDataAccess` into `AgentInteractor`; the default
 embedding provider is `LocalE5Embedding`, running multilingual E5 on the CPU.
 See the [shared data-access guide](../docs/data-access.md) for module boundaries,
@@ -8,13 +8,17 @@ implemented contracts, and proposed integration conventions.
 
 ## Setup
 
-Requirements: Java 11+, Maven, and Python 3.8+ for the one-time asset download.
+Requirements: JDK 11+ and Maven. The one-time asset downloader uses only the Java standard library.
 From the repository root:
 
 ```sh
-python3 database/setup_local_search.py
+java database/SetupLocalSearch.java
 mvn -DlocalSearchTests=true test
 ```
+
+Java 11 runs this source file directly; no separate compilation, Python, or
+external extraction tool is needed. Use `java database/SetupLocalSearch.java --help`
+to see the download options.
 
 The script downloads sqlite-vec **0.1.9** for the current platform and these
 files from `intfloat/multilingual-e5-small` revision
@@ -39,8 +43,8 @@ A platform needs compatible native libraries for sqlite-vec, ONNX Runtime, and
 the tokenizer, not only a SQLite extension.
 
 After assets and Maven dependencies are installed, embedding and retrieval run
-locally without network access or a separate server. Python is not used by the
-application. DJL extracts the bundled tokenizer library into the local asset
+locally without network access or a separate server. Neither setup nor the
+application requires Python. DJL extracts the bundled tokenizer library into the local asset
 cache by default. Maven/runtime binaries require additional disk space beyond
 the model download. The existing chat-model API still needs its own configuration.
 
@@ -48,16 +52,18 @@ the model download. The existing chat-model API still needs its own configuratio
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `SQLITE_DB_PATH` | `database/app.db` | Local SQLite file; parent directories are created. |
+| `SQLITE_DB_PATH` | `NOTES_DB_PATH` or `data/notes.db` | Preferred path for the shared Todo/Notes/memory SQLite file. |
+| `NOTES_DB_PATH` | `data/notes.db` | Backward-compatible fallback when `SQLITE_DB_PATH` is blank. |
 | `LOCAL_SEARCH_DIR` | `database/local-search` | Directory containing the model, tokenizer, and extension. |
 
-System environment variables override root `.env` values. Blank values use
+For each key, system environment variables override root `.env` values.
+`SQLITE_DB_PATH` takes precedence over the legacy `NOTES_DB_PATH` key. Blank values use
 the next source or the default. Paths are relative to the process working
 directory. Run the application from the repository root for default paths.
 For a different asset directory:
 
 ```sh
-python3 database/setup_local_search.py --directory /absolute/path/local-search
+java database/SetupLocalSearch.java --directory /absolute/path/local-search
 ```
 
 Set `LOCAL_SEARCH_DIR` to the same directory. The setup script uses its explicit
@@ -68,11 +74,88 @@ Downloaded assets, caches, database files, and SQLite sidecars are ignored by
 Git at their default paths. Do not commit custom asset directories or database
 files. No database password or embedding API key is required.
 
-## Tables
+## Shared schema and connection settings
+
+`SqliteDatabase` provides the shared path and connection factory. Its base schema
+contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
+timeout, WAL mode, and records base schema version 5. The semantic adapter adds
+its derived vector/configuration tables lazily. Its own connections also enable
+foreign keys and the same busy timeout.
+
+```sql
+CREATE TABLE note (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, markdown TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE note_tag (
+    note_id TEXT NOT NULL REFERENCES note(id) ON DELETE CASCADE,
+    tag TEXT COLLATE NOCASE NOT NULL,
+    PRIMARY KEY (note_id, tag)
+);
+CREATE TABLE task (
+    creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL, completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
+    created_at TEXT, due_at TEXT, completed_at TEXT, started_at TEXT,
+    planned_start TEXT, planned_end TEXT, estimate_minutes INTEGER CHECK (estimate_minutes > 0),
+    priority TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('HIGH', 'NORMAL', 'LOW')),
+    tags TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX idx_note_updated ON note(updated_at DESC);
+CREATE INDEX idx_note_tag_tag ON note_tag(tag);
+```
+
+Note timestamps are ISO-8601 UTC. Note deletion cascades to tags; tags are
+case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
+without requiring model assets. Semantic indexing of note bodies is not automatic:
+Notes tools operate on the authoritative note records, while the memory index
+stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
+adds missing tables and planning columns and sets `user_version=5`. It preserves
+existing IDs, creation order, deadlines, and actual timestamps. The migration
+copies an earlier planning preview's local deadline into `due_at` only when
+that task has no saved deadline in `due_at`. Unknown task dates remain NULL.
+The application refuses to open a database with a newer schema.
+
+Planned start and finish are local dates or local date-times. Creation, deadline,
+and actual start and completion are stored as UTC instants.
+
+Version 3 also stores:
+
+- `user_profile`: one local name/city/region/country record, independent of API keys.
+- `workspace_preference`: validated sort/filter/page/onboarding choices.
+- `note_folder`: stable IDs, immutable parent IDs and normalized sibling-name keys.
+- `note_folder_member`: one folder per note; note/folder deletion removes only
+  membership rows. Removing a folder subtree preserves note content.
+
+New note content/tags/membership and new task title/deadline are atomic writes.
+Profile clearing does not touch notes, tasks, folders or preferences. Tests use
+fresh temporary databases and populated legacy schemas; no test migrates the user's
+real database. Startup performs the migration when the updated application runs.
+
+## Calendar events
+
+Schema version 5 adds the following table and index without replacing existing data:
+
+```sql
+CREATE TABLE calendar_event (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    local_time TEXT NOT NULL
+);
+CREATE INDEX idx_calendar_event_time ON calendar_event(local_time, id);
+```
+
+`SqliteEventDAO` inserts new IDs, lists by `local_time, id`, and deletes by ID.
+`Event` validates dates and normalizes time to `uuuu-MM-dd'T'HH:mm`, with years
+0001–9999. Values are local wall-clock times, not UTC instants; changing the
+computer's time zone does not change the stored event time. Duplicate IDs fail
+rather than overwrite. Same titles and times are allowed for separate IDs.
+Migration from version 4 does not rerun the older task-deadline migration.
+
+## Memory tables
 
 ```sql
 CREATE TABLE IF NOT EXISTS memory (
-    id TEXT PRIMARY KEY NOT NULL,
+    id TEXT PRIMARY KEY,
     content TEXT NOT NULL,
     source TEXT
 );
@@ -131,8 +214,8 @@ automatically. Rebuild after external text edits as well.
 - Cross-language tests retrieve English exam notes using Chinese questions and
   Chinese dinner/weather notes using English questions. Food-shopping queries can
   rank dinner above groceries, so the test also checks recall within the top 3.
-- Notes, tasks, events, and weather still have empty data-access interfaces/classes.
-  The old `MySql*DAO` names are placeholders, not active MySQL connections.
+- Notes, Todo, and Calendar have working SQLite DAOs. Calendar stores local event times without time-zone conversion.
+  Weather uses a live Xweather client without a database cache. Legacy `MySql*DAO` classes are unused placeholders.
 
 ## Tests
 
@@ -153,4 +236,13 @@ temporary databases and do not change the user's `app.db` or call the chat API.
 - [Multilingual E5 model card](https://huggingface.co/intfloat/multilingual-e5-small) — prefixes, pooling, normalization, and model license (MIT).
 - [ONNX Runtime Java](https://onnxruntime.ai/docs/get-started/with-java.html) — CPU inference; Maven dependency pinned at 1.22.0.
 - [DJL tokenizer](https://github.com/deepjavalibrary/djl/tree/v0.31.1/extensions/tokenizers) — pinned at 0.31.1.
-- [Xerial SQLite JDBC](https://github.com/xerial/sqlite-jdbc) — pinned at 3.47.1.0.
+- [Xerial SQLite JDBC](https://github.com/xerial/sqlite-jdbc) — pinned at 3.54.1.0.
+
+## Backups and existing data
+
+The default remains `data/notes.db` so existing Notes users keep their records.
+If using an earlier experimental `database/app.db`, explicitly set `SQLITE_DB_PATH`
+to that file; the app does not silently combine two existing databases. Close the
+app before making a file backup. Deleting the database resets Notes and memories,
+not just the derived vector index; use the selective rebuild procedure above when
+only the search index needs refreshing.

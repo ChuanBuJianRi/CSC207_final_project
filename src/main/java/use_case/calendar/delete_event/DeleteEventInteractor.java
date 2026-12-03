@@ -14,15 +14,15 @@ public final class DeleteEventInteractor implements DeleteEventInputBoundary {
 
     @Override
     public void execute(DeleteEventInputData input) {
-        String eventId = input.getEventId();
-        if (eventId == "") {
-            presenter.prepareFailView("Please pick an event.");
+        String eventId = input == null ? null : input.getEventId();
+        if (eventId == null || eventId.isBlank()) {
+            presenter.prepareFailView("Please pick a to do.");
             return;
         }
         eventId = eventId.trim();
         try {
             if (!eventDataAccess.delete(eventId)) {
-                presenter.prepareFailView("Event not found.");
+                presenter.prepareFailView("To do not found.");
                 return;
             }
         } catch (IllegalStateException exception) {

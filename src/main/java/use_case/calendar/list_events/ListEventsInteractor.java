@@ -20,7 +20,7 @@ public final class ListEventsInteractor implements ListEventsInputBoundary {
         try {
             events = eventDataAccess.findAll();
         } catch (IllegalStateException exception) {
-            presenter.prepareFailView("Events not loaded. Please try again.");
+            presenter.prepareFailView("To dos not loaded. Please try again.");
             return;
         }
 

@@ -8,13 +8,6 @@ import java.util.UUID;
 
 public class AgentInteractor implements AgentInputBoundary {
     private static final int MAX_TOOL_ROUNDS = 5;
-    private static final String SYSTEM_PROMPT =
-            "You are a study assistant with direct access to the user's Markdown notes. "
-                    + "Use the notes tools to list, search, read, create, update and delete notes "
-                    + "when the user asks. Always use a tool result as confirmation before claiming "
-                    + "that a note changed; never invent note ids. Deleting a note is permanent, "
-                    + "so only do it when the user explicitly asks.";
-
     private static final AgentToolRegistry NO_TOOLS = new AgentToolRegistry() {
         @Override
         public List<AgentToolDefinition> getDefinitions() {
@@ -31,6 +24,9 @@ public class AgentInteractor implements AgentInputBoundary {
     private final AgentOutputBoundary agentOutputBoundary;
     private final AgentDataAccessInterface agentDataAccessInterface;
     private final AgentToolRegistry toolRegistry;
+    private final ConversationHistory history = new ConversationHistory();
+    private final AgentPrompt prompt;
+    private final AgentToolPolicy policy;
 
     public AgentInteractor(OpenAiGateway openAiGateway, AgentOutputBoundary agentOutputBoundary,
                            AgentDataAccessInterface agentDataAccessInterface) {
@@ -40,6 +36,15 @@ public class AgentInteractor implements AgentInputBoundary {
     public AgentInteractor(OpenAiGateway openAiGateway, AgentOutputBoundary agentOutputBoundary,
                            AgentDataAccessInterface agentDataAccessInterface,
                            AgentToolRegistry toolRegistry) {
+        this(openAiGateway, agentOutputBoundary, agentDataAccessInterface, toolRegistry,
+                new StudyAgentPrompt(java.time.Clock.systemDefaultZone()), ReviewedToolPolicy.defaults());
+    }
+
+    public AgentInteractor(OpenAiGateway openAiGateway, AgentOutputBoundary agentOutputBoundary,
+                           AgentDataAccessInterface agentDataAccessInterface, AgentToolRegistry toolRegistry,
+                           AgentPrompt prompt, AgentToolPolicy policy) {
+        this.prompt = java.util.Objects.requireNonNull(prompt);
+        this.policy = java.util.Objects.requireNonNull(policy);
         this.openAiGateway = openAiGateway;
         this.agentOutputBoundary = agentOutputBoundary;
         this.agentDataAccessInterface = agentDataAccessInterface;
@@ -47,13 +52,21 @@ public class AgentInteractor implements AgentInputBoundary {
     }
 
     @Override
-    public void execute(AgentInputData agentInputData) {
+    public synchronized void execute(AgentInputData agentInputData) {
         String model = agentInputData.getModel() == null ? "" : agentInputData.getModel().trim();
         String userMessage = agentInputData.getUserMessage() == null
                 ? "" : agentInputData.getUserMessage().trim();
         String effort = agentInputData.getEffort() == null ? "" : agentInputData.getEffort().trim();
         if (model.isEmpty()) {
             agentOutputBoundary.prepareFailView("Choose a model.");
+            return;
+        }
+        if (userMessage.isEmpty() && !agentInputData.getImages().isEmpty()) {
+            userMessage = "Please help me understand the attached images.";
+        }
+        if (model.toLowerCase(java.util.Locale.ROOT).contains("deepseek")
+                && !agentInputData.getImages().isEmpty()) {
+            agentOutputBoundary.prepareFailView("Choose GPT, Gemini or Claude to send images.");
             return;
         }
         if (userMessage.isEmpty()) {
@@ -68,12 +81,28 @@ public class AgentInteractor implements AgentInputBoundary {
             return;
         }
 
-        List<AgentMessage> messages = new ArrayList<>();
-        messages.add(AgentMessage.system(SYSTEM_PROMPT));
-        messages.add(AgentMessage.user(prompt(userMessage, memories)));
-        List<AgentToolDefinition> tools = toolRegistry.getDefinitions();
+        List<AgentMessage> messages = new ArrayList<>(prompt.messages(userMessage, memories, history.snapshot()));
+        if (!agentInputData.getImages().isEmpty()) {
+            for (int index = messages.size() - 1; index >= 0; index--) {
+                if (messages.get(index).getRole() == AgentMessage.Role.USER) {
+                    messages.set(index, AgentMessage.user(messages.get(index).getContent(), agentInputData.getImages()));
+                    break;
+                }
+            }
+        }
+        // Text-only models cannot replay earlier image attachments either.
+        if (model.toLowerCase(java.util.Locale.ROOT).contains("deepseek")) {
+            messages.replaceAll(message -> message.getImages().isEmpty() ? message
+                    : AgentMessage.user(message.getContent() + "\n[Earlier image omitted for this text-only model.]"));
+        }
+        List<AgentToolDefinition> tools = new ArrayList<>();
+        for (AgentToolDefinition definition : toolRegistry.getDefinitions()) {
+            tools.add(policy.definition(definition));
+        }
 
         String finalContent;
+        ReviewedToolSession creations = new ReviewedToolSession(
+                agentInputData.getCreationReview(), toolRegistry, policy);
         int toolRounds = 0;
         while (true) {
             OpenAiResponse response = openAiGateway.complete(
@@ -98,7 +127,7 @@ public class AgentInteractor implements AgentInputBoundary {
                     response.getRawAssistantContentJson()));
             List<AgentToolResult> results = new ArrayList<>();
             for (AgentToolCall call : response.getToolCalls()) {
-                results.add(toolRegistry.execute(call));
+                results.add(creations.execute(call));
             }
             messages.add(AgentMessage.toolResults(results));
         }
@@ -111,6 +140,7 @@ public class AgentInteractor implements AgentInputBoundary {
             }
         }
 
+        history.remember(userMessage, finalContent, agentInputData.getImages());
         try {
             agentDataAccessInterface.save(new Memory(
                     UUID.randomUUID().toString(), userMessage, "user"));
@@ -125,16 +155,6 @@ public class AgentInteractor implements AgentInputBoundary {
                 new AgentOutputData(finalContent, model, null));
     }
 
-    private String prompt(String userMessage, List<Memory> memories) {
-        if (memories.isEmpty()) {
-            return userMessage;
-        }
-        StringBuilder builder = new StringBuilder("Earlier notes that may be relevant:\n");
-        for (Memory memory : memories) {
-            builder.append("- [").append(memory.getSource()).append("] ")
-                    .append(memory.getContent()).append("\n");
-        }
-        builder.append("\nUser message:\n").append(userMessage);
-        return builder.toString();
-    }
+    @Override public synchronized void clearConversation() { history.clear(); }
+
 }

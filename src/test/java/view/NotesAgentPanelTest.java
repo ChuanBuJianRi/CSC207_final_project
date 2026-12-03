@@ -6,6 +6,7 @@ import interface_adapter.agent.AgentViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.agent.AgentInputBoundary;
 import use_case.agent.AgentInputData;
+import use_case.agent.AgentImage;
 
 import javax.swing.SwingUtilities;
 import java.time.Instant;
@@ -18,6 +19,85 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NotesAgentPanelTest {
+    @Test
+    void imageOnlySendIncludesTheSavedNoteAndMediumEffort() throws Exception {
+        AgentViewModel model = new AgentViewModel();
+        java.util.concurrent.CompletableFuture<AgentInputData> sent = new java.util.concurrent.CompletableFuture<>();
+        NotesAgentPanel panel = createPanel(model, data -> {
+            sent.complete(data);
+            model.setResponse("Image understood");
+        });
+        AgentImage image = image();
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setContext(note(), false);
+            panel.composer.addImages(List.of(image));
+            panel.sendButton.doClick(0);
+            assertFalse(panel.sendButton.isEnabled());
+        });
+        AgentInputData request = sent.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(List.of(image), request.getImages());
+        assertEquals("medium", request.getEffort());
+        assertTrue(request.getUserMessage().contains("n1"));
+        assertTrue(request.getUserMessage().contains("attached images"));
+        waitFor(panel, "Image understood");
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.composer.images().isEmpty()));
+    }
+
+    @Test
+    void failedImageRequestRestoresTheDraftForRetry() throws Exception {
+        AgentViewModel model = new AgentViewModel();
+        NotesAgentPanel panel = createPanel(model, data -> model.setErrorMessage("Offline fixture"));
+        AgentImage image = image();
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setContext(note(), false);
+            panel.input.setText("Explain this\nwith examples");
+            panel.composer.addImages(List.of(image));
+            panel.sendButton.doClick(0);
+        });
+        waitFor(panel, "Offline fixture");
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Explain this\nwith examples", panel.input.getText());
+            assertEquals(List.of(image), panel.composer.images());
+            assertTrue(panel.sendButton.isEnabled());
+        });
+    }
+
+    @Test
+    void changingNotesClearsImagesTextAndQuotesButSavingTheSameNoteKeepsTheDraft() throws Exception {
+        AgentViewModel model = new AgentViewModel();
+        List<AgentInputData> sent = new ArrayList<>();
+        NotesAgentPanel panel = createPanel(model, data -> {
+            sent.add(data);
+            model.setResponse("New note answer");
+        });
+        AgentImage image = image();
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setContext(note(), false);
+            panel.composer.addImages(List.of(image));
+            panel.input.setText("Old draft");
+            panel.addQuote("Calculus", "private old quotation");
+            panel.setContext(note(), true);
+            panel.setContext(note(), false);
+            assertEquals("Old draft", panel.input.getText());
+            assertEquals(List.of(image), panel.composer.images());
+            panel.setContext(new Note("n2", "Physics", "forces", List.of(), Instant.now(), Instant.now()), false);
+            assertTrue(panel.input.getText().isEmpty());
+            assertTrue(panel.composer.images().isEmpty());
+            panel.input.setText("Explain forces");
+            panel.sendButton.doClick(0);
+        });
+        waitFor(panel, "New note answer");
+        assertEquals(1, sent.size());
+        assertTrue(sent.get(0).getUserMessage().contains("n2"));
+        assertFalse(sent.get(0).getUserMessage().contains("private old quotation"));
+        assertTrue(sent.get(0).getImages().isEmpty());
+    }
+
+    private static AgentImage image() throws Exception {
+        return ChatImages.encode(new java.awt.image.BufferedImage(16, 16,
+                java.awt.image.BufferedImage.TYPE_INT_RGB), "note.png");
+    }
+
     @Test
     void quickPromptsIncludeTheNoteIdAndTitle() {
         Note note = note();

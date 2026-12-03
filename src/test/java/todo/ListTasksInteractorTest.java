@@ -54,6 +54,16 @@ class ListTasksInteractorTest {
             }
 
             @Override
+            public Optional<Task> rename(String taskId, String title) {
+                throw new AssertionError("Must not rename a task.");
+            }
+
+            @Override
+            public boolean delete(String taskId) {
+                throw new AssertionError("Must not delete a task.");
+            }
+
+            @Override
             public List<Task> findAll() {
                 throw new IllegalStateException("Store is unavailable.");
             }

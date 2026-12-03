@@ -34,7 +34,7 @@ public final class CreateNoteInteractor implements CreateNoteInputBoundary {
                 now,
                 now);
         try {
-            noteDataAccess.save(note);
+            noteDataAccess.saveInFolder(note, input.getFolderId());
         } catch (IllegalStateException exception) {
             presenter.prepareFailView("Could not save the note. Try again.");
             return;

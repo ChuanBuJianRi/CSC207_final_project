@@ -9,11 +9,8 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -33,15 +30,15 @@ public final class NotesAgentPanel extends JPanel {
     private static final int MAX_QUOTE_CHARS = 8_000;
 
     private final AgentController agentController;
-    private final AgentViewModel agentViewModel;
+    private final AgentRequestRunner requests;
 
-    final JComboBox<String> modelBox = new JComboBox<>(AgentModels.MODELS);
-    final JComboBox<String> effortBox = new JComboBox<>(AgentModels.EFFORT_LABELS);
+    final JComboBox<String> modelBox = new ModelPicker();
+    final ChatComposer composer = new ChatComposer();
     final JLabel contextLabel = new JLabel("No note selected.");
     final JLabel statusLabel = new JLabel(" ");
     final MarkdownTranscript transcript = new MarkdownTranscript();
-    final JTextField input = new JTextField();
-    final JButton sendButton = new JButton("Send");
+    final JTextArea input = composer.input;
+    final JButton sendButton = composer.sendButton;
     final JButton summarizeButton = new JButton("Summarize");
     final JButton rewriteButton = new JButton("Rewrite");
     final JButton tagsButton = new JButton("Generate tags");
@@ -69,13 +66,11 @@ public final class NotesAgentPanel extends JPanel {
     public NotesAgentPanel(AgentController agentController, AgentViewModel agentViewModel,
                            String defaultModel) {
         this.agentController = agentController;
-        this.agentViewModel = agentViewModel;
-        setLayout(new BorderLayout(0, 8));
-        setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Agent"),
-                BorderFactory.createEmptyBorder(6, 8, 8, 8)));
-        setPreferredSize(new Dimension(320, 480));
-        setMinimumSize(new Dimension(260, 0));
+        this.requests = new AgentRequestRunner(agentController, agentViewModel);
+        setLayout(new BorderLayout(0, 18));
+        setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        setPreferredSize(new Dimension(900, 780));
+        setMinimumSize(new Dimension(680, 520));
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildTranscript(), BorderLayout.CENTER);
@@ -91,8 +86,10 @@ public final class NotesAgentPanel extends JPanel {
                 "Continue this note.", continuePrompt(currentNote)));
         explainButton.addActionListener(event -> sendQuick(
                 "Explain this note.", explainPrompt(currentNote)));
-        sendButton.addActionListener(event -> sendFreeForm());
-        input.addActionListener(event -> sendFreeForm());
+        composer.onSend(this::sendFreeForm);
+        transcript.setSuggestionHandler(text -> {
+            if (canUseAgent()) { input.setText(text); input.requestFocusInWindow(); }
+        });
         agentViewModel.addPropertyChangeListener(event -> {
             if (AgentViewModel.STREAM_CHUNK.equals(event.getPropertyName())) {
                 String chunk = (String) event.getNewValue();
@@ -108,7 +105,6 @@ public final class NotesAgentPanel extends JPanel {
         if (defaultModel != null && !defaultModel.isBlank()) {
             modelBox.getEditor().setItem(defaultModel);
         }
-        effortBox.setSelectedIndex(1);
         updateControls();
     }
 
@@ -132,13 +128,19 @@ public final class NotesAgentPanel extends JPanel {
     public void setContext(Note note, boolean dirty) {
         String previousId = currentNote == null ? null : currentNote.getId();
         String newId = note == null ? null : note.getId();
-        if (!Objects.equals(previousId, newId)) {
+        if (!Objects.equals(previousId, newId) && !busy) {
             transcript.clear();
+            agentController.clearConversation();
             pendingQuotes.clear();
+            composer.clear();
         }
         this.currentNote = note;
         this.dirty = dirty;
         updateControls();
+    }
+
+    public void setTaskCreatedListener(java.util.function.BiConsumer<String, java.time.LocalDateTime> listener) {
+        transcript.setTaskCreatedListener(listener);
     }
 
     /**
@@ -163,7 +165,7 @@ public final class NotesAgentPanel extends JPanel {
     private JPanel buildHeader() {
         JPanel header = new JPanel(new BorderLayout(0, 6));
         header.setOpaque(false);
-        contextLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        contextLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
         contextLabel.setForeground(MUTED);
         JPanel titleRow = new JPanel(new BorderLayout(6, 0));
         titleRow.setOpaque(false);
@@ -180,15 +182,12 @@ public final class NotesAgentPanel extends JPanel {
         titleRow.add(closeButton, BorderLayout.EAST);
         header.add(titleRow, BorderLayout.NORTH);
 
-        JPanel controls = new JPanel(new GridLayout(2, 2, 6, 4));
+        JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 8));
         controls.setOpaque(false);
-        controls.add(new JLabel("Model"));
         controls.add(modelBox);
-        controls.add(new JLabel("Effort"));
-        controls.add(effortBox);
         header.add(controls, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new GridLayout(0, 2, 6, 6));
+        JPanel actions = new JPanel(new GridLayout(1, 5, 8, 0));
         actions.setOpaque(false);
         actions.add(summarizeButton);
         actions.add(rewriteButton);
@@ -207,8 +206,7 @@ public final class NotesAgentPanel extends JPanel {
         JPanel footer = new JPanel(new BorderLayout(6, 6));
         footer.setOpaque(false);
         input.getAccessibleContext().setAccessibleName("Message to agent");
-        footer.add(input, BorderLayout.CENTER);
-        footer.add(sendButton, BorderLayout.EAST);
+        footer.add(composer, BorderLayout.CENTER);
         statusLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         statusLabel.setForeground(MUTED);
         footer.add(statusLabel, BorderLayout.SOUTH);
@@ -219,8 +217,9 @@ public final class NotesAgentPanel extends JPanel {
         if (!canUseAgent() || prompt == null) {
             return;
         }
+        if (!composer.isReady()) return;
         transcript.addUserMessage(display);
-        execute(prompt);
+        execute(prompt, java.util.List.of());
     }
 
     private void sendFreeForm() {
@@ -228,23 +227,35 @@ public final class NotesAgentPanel extends JPanel {
             return;
         }
         String text = input.getText().trim();
-        if (text.isEmpty()) {
-            setStatus("Enter a message.", true);
+        java.util.List<use_case.agent.AgentImage> images = composer.images();
+        if (text.isEmpty() && images.isEmpty()) {
+            composer.showError("Write a message or add an image.");
             return;
         }
-        input.setText("");
-        transcript.addUserMessage(text);
-        execute(freeFormPrompt(currentNote, text));
+        if (!composer.isReady()) return;
+        String selected = String.valueOf(modelBox.getEditor().getItem());
+        if (!images.isEmpty() && "DeepSeek".equals(ModelPicker.brand(selected))) {
+            composer.showError("Choose GPT, Gemini or Claude for images.");
+            return;
+        }
+        if (selected.isBlank()) { composer.showError("Choose a model first."); return; }
+        transcript.addUserMessage(text, images);
+        composer.clear();
+        retryText = text;
+        retryImages = images;
+        execute(freeFormPrompt(currentNote, text.isEmpty()
+                ? "Please help me understand the attached images." : text), images);
     }
 
-    private void execute(String prompt) {
+    private String retryText;
+    private java.util.List<use_case.agent.AgentImage> retryImages = java.util.List.of();
+
+    private void execute(String prompt, java.util.List<use_case.agent.AgentImage> images) {
         if (!canUseAgent()) {
             return;
         }
         String model = String.valueOf(modelBox.getEditor().getItem()).trim();
-        int effortIndex = Math.max(0,
-                Math.min(AgentModels.EFFORTS.length - 1, effortBox.getSelectedIndex()));
-        String effort = AgentModels.EFFORTS[effortIndex];
+        String effort = AgentModels.DEFAULT_EFFORT;
         String fullPrompt = withQuotes(prompt);
         pendingQuotes.clear();
         transcript.beginAssistantMessage();
@@ -252,38 +263,18 @@ public final class NotesAgentPanel extends JPanel {
         updateControls();
         setStatus("Thinking...", false);
         notifyActivity(true);
-        new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() {
-                agentController.execute(fullPrompt, model, effort);
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    get();
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    transcript.finishAssistantMessage(null, "The request was interrupted.");
-                } catch (RuntimeException exception) {
-                    transcript.finishAssistantMessage(null,
-                            "The request failed: " + exception.getMessage());
-                } catch (Exception exception) {
-                    transcript.finishAssistantMessage(null,
-                            "The request failed: " + exception.getMessage());
-                }
-                showResult();
-            }
-        }.execute();
+        use_case.agent.AgentCreationReview review = transcript.newCreationReview();
+        requests.execute(fullPrompt, model, effort, review, images, this::showResult);
     }
 
-    private void showResult() {
-        String error = agentViewModel.getErrorMessage();
-        transcript.finishAssistantMessage(agentViewModel.getResponse(), error);
+    private void showResult(String response, String error) {
+        transcript.finishAssistantMessage(response, error);
         busy = false;
         updateControls();
         notifyActivity(false);
+        if (error != null && !error.isBlank() && retryText != null) composer.restore(retryText, retryImages);
+        retryText = null;
+        retryImages = java.util.List.of();
         setStatus(error != null && !error.isBlank() ? "Agent request failed." : "Ready.",
                 error != null && !error.isBlank());
     }
@@ -317,9 +308,9 @@ public final class NotesAgentPanel extends JPanel {
                 explainButton, sendButton}) {
             button.setEnabled(enabled);
         }
-        input.setEnabled(enabled);
+        composer.setAvailable(enabled);
+        composer.setSending(busy);
         modelBox.setEnabled(!busy);
-        effortBox.setEnabled(!busy);
 
         if (currentNote == null || currentNote.getId() == null
                 || currentNote.getId().isBlank()) {
@@ -343,40 +334,27 @@ public final class NotesAgentPanel extends JPanel {
     }
 
     static String summarizePrompt(Note note) {
-        return note == null ? null : "Summarize note " + note.getId()
-                + " (title: \"" + note.getTitle() + "\"). Use read_note first. "
-                + "Return a concise summary for the user.";
+        return interface_adapter.agent.NoteAgentPrompts.summarizePrompt(note);
     }
 
     static String rewritePrompt(Note note) {
-        return note == null ? null : "Rewrite note " + note.getId()
-                + " (title: \"" + note.getTitle() + "\") to improve clarity and structure. "
-                + "Use read_note, then update_note with the improved Markdown. Keep the title "
-                + "and tags unless a small title improvement is clearly useful.";
+        return interface_adapter.agent.NoteAgentPrompts.rewritePrompt(note);
     }
 
     static String tagsPrompt(Note note) {
-        return note == null ? null : "Read note " + note.getId()
-                + " and update its tags with 3-5 relevant tags using update_note. "
-                + "Do not change its title or markdown.";
+        return interface_adapter.agent.NoteAgentPrompts.tagsPrompt(note);
     }
 
     static String continuePrompt(Note note) {
-        return note == null ? null : "Read note " + note.getId()
-                + " and append a short, useful continuation to its Markdown using update_note. "
-                + "Keep the existing content unchanged.";
+        return interface_adapter.agent.NoteAgentPrompts.continuePrompt(note);
     }
 
     static String explainPrompt(Note note) {
-        return note == null ? null : "Read note " + note.getId()
-                + " and explain its main ideas in plain language for a student.";
+        return interface_adapter.agent.NoteAgentPrompts.explainPrompt(note);
     }
 
     static String freeFormPrompt(Note note, String text) {
-        if (note == null) {
-            return text;
-        }
-        return "You are helping with note " + note.getId() + " (title: \""
-                + note.getTitle() + "\"). " + text + " Use the notes tools when needed.";
+        return interface_adapter.agent.NoteAgentPrompts.freeFormPrompt(note, text);
     }
+
 }

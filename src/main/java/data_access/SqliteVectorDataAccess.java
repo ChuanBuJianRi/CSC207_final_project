@@ -40,9 +40,13 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
     }
 
     public static SqliteVectorDataAccess fromEnvironment() {
+        return fromDatabase(SqliteDatabase.fromEnvironment());
+    }
+
+    public static SqliteVectorDataAccess fromDatabase(SqliteDatabase database) {
         Path directory = Path.of(DatabaseSettings.get("LOCAL_SEARCH_DIR", "database/local-search"));
         return new SqliteVectorDataAccess(
-                Path.of(DatabaseSettings.get("SQLITE_DB_PATH", "database/app.db")),
+                database.getPath(),
                 extensionIn(directory), new LocalE5Embedding(directory), 5);
     }
 
@@ -113,9 +117,9 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         }
         if (!Files.isRegularFile(extensionPath)) {
             throw new IllegalStateException("Local search extension is missing. "
-                    + "Run python3 database/setup_local_search.py first (see database/README.md).");
+                    + "Run java database/SetupLocalSearch.java first (see database/README.md).");
         }
-        new SqliteDataAccess(databasePath);
+        new SqliteDatabase(databasePath).initializeSchema();
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
@@ -207,6 +211,7 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         SQLiteConfig config = new SQLiteConfig();
         config.enableLoadExtension(true);
         config.setBusyTimeout(5000);
+        config.enforceForeignKeys(true);
         Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath, config.toProperties());
         try (PreparedStatement statement = connection.prepareStatement("SELECT load_extension(?)")) {
             statement.setString(1, extensionPath.toString());

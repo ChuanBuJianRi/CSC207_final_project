@@ -36,7 +36,7 @@ public class SqliteDataAccess implements AgentDataAccessInterface {
     }
 
     public static SqliteDataAccess fromEnvironment() {
-        return new SqliteDataAccess(Path.of(DatabaseSettings.get("SQLITE_DB_PATH", "database/app.db")));
+        return new SqliteDataAccess(SqliteDatabase.fromEnvironment().getPath());
     }
 
     @Override

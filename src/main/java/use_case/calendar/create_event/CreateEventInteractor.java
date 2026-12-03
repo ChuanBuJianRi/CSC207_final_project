@@ -16,23 +16,21 @@ public final class CreateEventInteractor implements CreateEventInputBoundary {
 
     @Override
     public void execute(CreateEventInputData input) {
-        String title = input.getTitle().trim();
-        String time = input.getTime();
-        if (title == null || title == "") {
-            presenter.prepareFailView("Enter the title of your new event:");
+        if (input == null) {
+            presenter.prepareFailView("Enter a to do title, date and hour.");
             return;
         }
-
-        Event event = new Event(
-            UUID.randomUUID().toString(),
-            title,
-            time
-        );
-
+        Event event;
+        try {
+            event = new Event(UUID.randomUUID().toString(), input.getTitle(), input.getTime());
+        } catch (IllegalArgumentException exception) {
+            presenter.prepareFailView(exception.getMessage());
+            return;
+        }
         try {
             eventDataAccess.save(event);
         } catch (IllegalStateException exception) {
-            presenter.prepareFailView("Event not saved. Please try again.");
+            presenter.prepareFailView("To do not saved. Please try again.");
             return;
         }
         presenter.prepareSuccessView(new CreateEventOutputData(event));

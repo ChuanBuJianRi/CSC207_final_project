@@ -1,6 +1,8 @@
 package weather;
 
+import entity.WeatherReport.ConditionCode;
 import interface_adapter.weather.WeatherPresenter;
+import interface_adapter.weather.WeatherSummary;
 import interface_adapter.weather.WeatherViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,27 @@ public class WeatherPresenterTest {
         assertEquals(List.of(List.of("Sunday", "Nov 15", "5.4 °C", "Partly Cloudy")),
                 viewModel.getRows());
         assertEquals("", viewModel.getErrorMessage());
+    }
+
+    @Test
+    void summarizesTheFirstAvailableDayAndClearsItAfterFailure() {
+        LocalDate date = LocalDate.of(2026, 11, 16);
+        GetWeatherOutputData forecast = new GetWeatherOutputData("Toronto", List.of(
+                new GetWeatherOutputData.Day(date, -2.25, "Snow showers", ConditionCode.SNOW),
+                new GetWeatherOutputData.Day(date.plusDays(1), 3.0, "Clear", ConditionCode.CLEAR)));
+        presenter.prepareSuccessView(forecast);
+
+        WeatherSummary summary = viewModel.getSummary();
+        assertEquals("Toronto", summary.location);
+        assertEquals(-2.25, summary.temperatureC);
+        assertEquals(ConditionCode.SNOW, summary.conditionCode);
+        assertEquals("Snow showers", summary.conditionText);
+        assertEquals(date, summary.forecastDate);
+        assertEquals(forecast.getFetchedAt(), summary.fetchedAt);
+        assertEquals(WeatherSummary.ValueKind.DAILY_AVERAGE_FORECAST, summary.valueKind);
+
+        presenter.prepareFailView("Offline.");
+        assertNull(viewModel.getSummary());
     }
 
     @Test

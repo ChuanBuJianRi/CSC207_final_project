@@ -6,10 +6,15 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class WeatherViewModel {
+    private WeatherSummary summary;
     private String location = "";
     private List<List<String>> rows = List.of();
     private String errorMessage = "";
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
+
+    public WeatherSummary getSummary() {
+        return summary;
+    }
 
     public String getLocation() {
         return location;
@@ -24,6 +29,11 @@ public class WeatherViewModel {
     }
 
     public void showForecast(String location, List<List<String>> rows) {
+        showForecast(location, rows, null);
+    }
+
+    void showForecast(String location, List<List<String>> rows, WeatherSummary summary) {
+        this.summary = summary;
         this.location = location;
         this.rows = List.copyOf(rows.stream()
                 .map(row -> List.copyOf(row))
@@ -33,6 +43,7 @@ public class WeatherViewModel {
     }
 
     public void showError(String message) {
+        summary = null;
         location = "";
         rows = List.of();
         errorMessage = message;

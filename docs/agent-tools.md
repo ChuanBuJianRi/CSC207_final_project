@@ -1,9 +1,37 @@
 # Agent tools
 
-The agent has native tool access to the Notes module. Tools are registered in
+Both agent panels share native tool access to Notes and Todo. Tools are registered in
 `AgentToolDispatcher` and invoked by `AgentInteractor`; the model chooses a
-tool, the dispatcher calls the relevant notes **input boundary**, and the
+tool, the dispatcher calls the relevant use case **input boundary**, and the
 confirmed result is sent back to the model.
+
+## Todo tools
+
+| Tool | Parameters | Result |
+| --- | --- | --- |
+| `add_task` | `title` (required nonblank string); Agent draft metadata: `dueAt` (optional local `yyyy-MM-dd` or `yyyy-MM-ddTHH:mm`), `timingNote` (optional explanation) | New task ID, title, completion state, and saved deadline/timestamps |
+| `list_tasks` | No parameters | `{tasks: [...]}` with task IDs, titles, completion states, and saved timestamps, in creation order |
+| `complete_task` | `taskId` (required nonblank string) | Updated task `id`, `title` and `completed` |
+| `edit_task` | `taskId` and `title` (required nonblank strings) | Updated task `id`, `title` and `completed` |
+| `delete_task` | `taskId` (required nonblank string) | `{id, deleted: true}` after the user confirms in the app |
+
+These tools call the Todo use cases through `TodoAgentTools` and share the
+Todo tab's SQLite store. Successful writes schedule a Todo refresh on Swing's
+event thread. If multiple tasks match a title, ask the user to choose the task
+before completing, editing, or deleting it. Cancelling the confirmation leaves
+the task in place.
+Missing arguments, unknown IDs and storage failures return a tool error.
+
+Both chat windows show an editable task name and deadline before confirmation.
+`ReviewedToolPolicy` coordinates creation review, and `TodoAgentTools` passes the
+approved title and deadline to the add-task use case. The SQLite store persists
+them together; `list_tasks` includes saved dates. No notification is scheduled.
+
+Keep names concise (for example, `CSC 236 review`) and put scheduling phrases in the
+deadline metadata. Ask for an unknown exam/event date before calculating a relative
+deadline. Date-only deadlines use 23:59 local time, explained in the draft. Current
+conversation context and the machine's current date/time are supplied to resolve follow-up
+answers. See [the user guide](user-guide.md).
 
 ## Notes tools
 
@@ -156,3 +184,16 @@ Agent integration should preserve this refresh behaviour.
 ### Confirmation
 
 No confirmation is required for this read-only query.
+
+## Assembly and review policies
+
+`app.TodoAgentToolFactory` assembles Todo tools with factories for individual input/output
+boundaries. `TodoAgentTools` translates arguments/results and performs no Interactor
+construction. Each call receives a fresh result capture. Existing note tools likewise
+receive their use cases through input boundaries.
+
+`AgentToolPolicy` supplies reviewed creation definitions and selects which tools require
+confirmation. `ReviewedToolSession` owns per-turn confirmation, identity checks,
+discard handling and duplicate suppression. `StudyAgentPrompt` supplies study guidance;
+`AgentInteractor` contains no tool-name-specific branches. See `docs/agent-interfaces.md`
+for extension examples and the current note/task review form limitation.
