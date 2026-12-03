@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-01",
+  "scope": "Calendar desktop integration in the current working tree",
+  "command": "mvn -Djava.awt.headless=true -DlocalSearchTests=true clean verify",
+  "verification": "clean verify passed; verify repeated after formatting cleanup also passed",
+  "tests": {"total": 391, "failures": 0, "errors": 0, "skipped": 0},
+  "newCalendarTests": 34,
+  "architectureRules": 8,
+  "checkstyle": {"errors": 0, "warnings": 586},
+  "checks": [
+    "Calendar title/date/time validation, duplicate titles, missing IDs and storage failures",
+    "SQLite event reopen, chronological ordering, duplicate-ID rejection and selected deletion",
+    "Version-4 upgrade preserves notes, tasks and preferences without repeating the old deadline migration",
+    "Swing create/reopen/filter/delete flow, deletion cancellation and draft preservation",
+    "Calendar storage runs off the EDT; pending writes prevent repeat submission and closing",
+    "Calendar panel rendered offscreen and visually inspected"
+  ],
+  "limitations": [
+    "Native desktop launch could not be verified: an isolated empty JFrame also terminated with exit 134 in this execution environment",
+    "Tests use temporary databases and do not migrate the user's real database",
+    "No live chat/weather request, hosted CI, peer review, individual contribution assessment or course approval is claimed"
+  ]
+}

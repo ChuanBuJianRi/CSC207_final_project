@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1050" viewBox="0 0 1200 1050" role="img" aria-labelledby="title desc">
+<title id="title">Calendar class structure</title><desc id="desc">Selected creation-path classes · interfaces separate application behavior from Swing and SQLite</desc>
+<defs>
+<marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#64748B" stroke-width="1.7" stroke-linejoin="round"/></marker>
+<marker id="triangle" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L12 7 L1 13 Z" fill="white" stroke="#64748B" stroke-width="1.6"/></marker>
+</defs>
+<rect x="0" y="0" width="1200" height="1050" rx="0" fill="#FFFFFF"/>
+<text x="48" y="43" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" text-anchor="start">Calendar class structure</text>
+<text x="48" y="72" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" text-anchor="start">Selected creation-path classes · interfaces separate application behavior from Swing and SQLite</text>
+<path d="M390 197 L430 197" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M422.0 201.0 L430 197 L422.0 193.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M220 130 L220 108 L980 108 L980 130" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M976.0 122.0 L980 130 L984.0 122.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M600 265 L600 340" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M596.0 332.0 L600 340 L604.0 332.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M600.0 570.0 L600.0 564.0 M600.0 559.0 L600.0 553.0 M600.0 548.0 L600.0 542.0 M600.0 537.0 L600.0 531.0 M600.0 526.0 L600.0 520.0 M600.0 515.0 L600.0 509.0 M600.0 504.0 L600.0 498.0 M600.0 493.0 L600.0 487.0 M600.0 482.0 L600.0 480.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M606.0 492.0 L600 480 L594.0 492.0 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M980 340 L980 265" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M984.0 273.0 L980 265 L976.0 273.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M980.0 480.0 L980.0 486.0 M980.0 491.0 L980.0 497.0 M980.0 502.0 L980.0 508.0 M980.0 513.0 L980.0 519.0 M980.0 524.0 L980.0 530.0 M980.0 535.0 L980.0 541.0 M980.0 546.0 L980.0 552.0 M980.0 557.0 L980.0 563.0 M980.0 568.0 L980.0 570.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M974.0 558.0 L980 570 L986.0 558.0 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M770 640 L810 640" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M802.0 644.0 L810 640 L802.0 636.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M600 710 L600 800" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M596.0 792.0 L600 800 L604.0 792.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M390.0 885.0 L396.0 885.0 M401.0 885.0 L407.0 885.0 M412.0 885.0 L418.0 885.0 M423.0 885.0 L429.0 885.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M418.0 891.0 L430 885 L418.0 879.0 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M770 680 L790 680 L790 760 L980 760 L980 800" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M976.0 792.0 L980 800 L984.0 792.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<rect x="50" y="130" width="340" height="135" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="50" y="130" width="340" height="58" rx="12" fill="#EFF6FF"/>
+<path d="M50 188 L390 188" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="68" y="151" fill="#2563EB" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">VIEW</text>
+<text x="68" y="175" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CalendarPanel</text>
+<text x="68" y="213" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">- controller: CalendarController</text>
+<text x="68" y="236" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">- viewModel: CalendarViewModel</text>
+<rect x="430" y="130" width="340" height="135" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="430" y="130" width="340" height="58" rx="12" fill="#EFF6FF"/>
+<path d="M430 188 L770 188" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="448" y="151" fill="#2563EB" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">CONTROLLER</text>
+<text x="448" y="175" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CalendarController</text>
+<text x="448" y="213" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ createEvent(title, time)</text>
+<rect x="810" y="130" width="340" height="135" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="810" y="130" width="340" height="58" rx="12" fill="#EFF6FF"/>
+<path d="M810 188 L1150 188" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="828" y="151" fill="#2563EB" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">VIEW MODEL</text>
+<text x="828" y="175" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CalendarViewModel</text>
+<text x="828" y="213" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ eventCreated(event)</text>
+<text x="828" y="236" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ showError(message)</text>
+<rect x="430" y="340" width="340" height="140" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="430" y="340" width="340" height="58" rx="12" fill="#ECFDF5"/>
+<path d="M430 398 L770 398" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="448" y="361" fill="#047857" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">«interface»</text>
+<text x="448" y="385" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CreateEventInputBoundary</text>
+<text x="448" y="423" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ execute(input)</text>
+<rect x="810" y="340" width="340" height="140" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="810" y="340" width="340" height="58" rx="12" fill="#EFF6FF"/>
+<path d="M810 398 L1150 398" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="828" y="361" fill="#2563EB" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">PRESENTER</text>
+<text x="828" y="385" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CalendarPresenter</text>
+<text x="828" y="423" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ prepareSuccessView(output)</text>
+<text x="828" y="446" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ prepareFailView(message)</text>
+<rect x="430" y="570" width="340" height="140" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="430" y="570" width="340" height="58" rx="12" fill="#ECFDF5"/>
+<path d="M430 628 L770 628" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="448" y="591" fill="#047857" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">USE CASE</text>
+<text x="448" y="615" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CreateEventInteractor</text>
+<text x="448" y="653" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ execute(input)</text>
+<rect x="810" y="570" width="340" height="140" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="810" y="570" width="340" height="58" rx="12" fill="#ECFDF5"/>
+<path d="M810 628 L1150 628" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="828" y="591" fill="#047857" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">«interface»</text>
+<text x="828" y="615" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">CreateEventOutputBoundary</text>
+<text x="828" y="653" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ prepareSuccessView(output)</text>
+<text x="828" y="676" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ prepareFailView(message)</text>
+<rect x="50" y="800" width="340" height="170" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="50" y="800" width="340" height="58" rx="12" fill="#F5F3FF"/>
+<path d="M50 858 L390 858" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="68" y="821" fill="#7C3AED" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">SHARED TASK-STORE BRIDGE</text>
+<text x="68" y="845" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">TaskCalendarDataAccess</text>
+<text x="68" y="883" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ save(event)</text>
+<text x="68" y="906" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ findAll()</text>
+<text x="68" y="929" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ delete(eventId)</text>
+<rect x="430" y="800" width="340" height="170" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="430" y="800" width="340" height="58" rx="12" fill="#ECFDF5"/>
+<path d="M430 858 L770 858" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="448" y="821" fill="#047857" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">«interface»</text>
+<text x="448" y="845" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">EventDataAccessInterface</text>
+<text x="448" y="883" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ save(event)</text>
+<text x="448" y="906" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ findAll(): List&lt;Event&gt;</text>
+<text x="448" y="929" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ delete(eventId): boolean</text>
+<rect x="810" y="800" width="340" height="170" rx="12" fill="#FFFFFF" stroke="#DCE4ED" stroke-width="1.4"/>
+<rect x="810" y="800" width="340" height="58" rx="12" fill="#FFFBEB"/>
+<path d="M810 858 L1150 858" fill="none" stroke="#DCE4ED" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="828" y="821" fill="#B45309" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="start">ENTITY</text>
+<text x="828" y="845" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" text-anchor="start">Event</text>
+<text x="828" y="883" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">- id, title, time: String</text>
+<text x="828" y="906" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">+ getDateTime(): LocalDateTime</text>
+<text x="828" y="929" fill="#52647A" font-family="Menlo, Consolas, monospace" font-size="13.5" font-weight="400" text-anchor="start">Validates title and local time</text>
+<rect x="50" y="340" width="340" height="242" rx="12" fill="#F8FAFC" stroke="#DCE4ED" stroke-width="1.4"/>
+<text x="74" y="372" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" text-anchor="start">READING THE DIAGRAM</text>
+<path d="M74 407 L140 407" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M132.0 411.0 L140 407 L132.0 403.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="157" y="412" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" text-anchor="start">Dependency</text>
+<path d="M74.0 446.0 L80.0 446.0 M85.0 446.0 L91.0 446.0 M96.0 446.0 L102.0 446.0 M107.0 446.0 L113.0 446.0 M118.0 446.0 L124.0 446.0 M129.0 446.0 L135.0 446.0" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M128.0 452.0 L140 446 L128.0 440.0 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="157" y="451" fill="#172B4D" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" text-anchor="start">Implements interface</text>
+<text x="74" y="494" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="400" text-anchor="start">Blue: presentation</text>
+<text x="74" y="518" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="400" text-anchor="start">Green: application contracts</text>
+<text x="74" y="542" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="400" text-anchor="start">Purple: storage  ·  Gold: domain</text>
+<text x="48" y="1018" fill="#52647A" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="400" text-anchor="start">TaskCalendarDataAccess delegates to the shared SqliteTaskDAO. Event is a calendar display projection.</text>
+</svg>

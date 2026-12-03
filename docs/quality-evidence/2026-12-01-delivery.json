@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-01",
+  "scope": "Final source snapshot prepared from main 6d7035f1b97ae9a7d0d9410a645e780fdf8245cf plus the current integrated workspace",
+  "command": "mvn -Djava.awt.headless=true -DlocalSearchTests=true -DlocalSearchDir=<installed-assets> clean verify",
+  "verification": "Clean source checkout passed; no application secrets, user database, or archived course files copied into the checkout",
+  "tests": {
+    "total": 391,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "architectureRules": 8,
+  "checkstyle": {
+    "errors": 0,
+    "warnings": 586
+  },
+  "cleanup": {
+    "archivedFiles": 13,
+    "userStories": 18,
+    "archiveUploaded": false
+  },
+  "limitations": [
+    "Native desktop and live model/weather checks remain on TODO.md",
+    "No teammate review, individual authorship assessment, team-contract agreement, or course approval is claimed",
+    "Hosted CI must be checked separately on the proposed commit"
+  ]
+}
