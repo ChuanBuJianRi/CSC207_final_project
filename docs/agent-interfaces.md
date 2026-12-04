@@ -99,11 +99,26 @@ Implemented by `AgentPresenter`.
 
 ```java
 OpenAiResponse complete(OpenAiRequest request);
+default boolean supportsImages(String model) { return true; }
 ```
 
 Implemented by `data_access.OpenaiClient`. Expected connection, HTTP and malformed-response
 failures return `OpenAiResponse.failure(...)`; unexpected worker exceptions are reported
 once by `AgentRequestRunner`, without reusing a previous response.
+
+`AgentInteractor` queries `supportsImages(model)` once per turn to reject new
+attachments or omit earlier images when using a text-only model. It does not
+inspect provider names. Omission applies only to the outgoing request: switching
+back to an image-capable model retains the original images in conversation history.
+
+`OpenaiClient` delegates the capability to the same `ModelProtocolResolver` used
+for requests. `ModelProtocol.supportsImages()` defaults to true for compatibility;
+text-only protocols override it. For OpenAI-compatible endpoints, register
+`new OpenAiProtocol(reasoningEffort, images)` to configure the two capabilities
+independently. The default `deepseek-` registration uses `(false, false)`.
+New text-only models or image-capable variants can be registered with their own
+prefixes (longest prefix wins), without changing the interactor or HTTP transport.
+Capability queries use local configuration and do not require credentials or network I/O.
 
 `OpenAiRequest` holds `model`, a list of `AgentMessage`s, `effort`, and a list
 of `AgentToolDefinition`s. The legacy `(model, userMessage[, effort])`

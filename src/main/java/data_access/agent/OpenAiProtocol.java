@@ -27,10 +27,21 @@ import static data_access.agent.ModelServiceErrors.message;
 /** OpenAi wire-format encoding and decoding, independent of HTTP transport. */
 public final class OpenAiProtocol implements ModelProtocol {
     private final boolean reasoningEffort;
+    private final boolean images;
 
     public OpenAiProtocol() { this(true); }
 
-    public OpenAiProtocol(boolean reasoningEffort) { this.reasoningEffort = reasoningEffort; }
+    public OpenAiProtocol(boolean reasoningEffort) { this(reasoningEffort, true); }
+
+    public OpenAiProtocol(boolean reasoningEffort, boolean images) {
+        this.reasoningEffort = reasoningEffort;
+        this.images = images;
+    }
+
+    @Override
+    public boolean supportsImages() {
+        return images;
+    }
 
     @Override
     public String url(String baseUrl, String model, boolean stream) {

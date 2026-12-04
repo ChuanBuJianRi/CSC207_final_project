@@ -64,9 +64,10 @@ public class AgentInteractor implements AgentInputBoundary {
         if (userMessage.isEmpty() && !agentInputData.getImages().isEmpty()) {
             userMessage = "Please help me understand the attached images.";
         }
-        if (model.toLowerCase(java.util.Locale.ROOT).contains("deepseek")
-                && !agentInputData.getImages().isEmpty()) {
-            agentOutputBoundary.prepareFailView("Choose GPT, Gemini or Claude to send images.");
+        boolean supportsImages = openAiGateway.supportsImages(model);
+        if (!supportsImages && !agentInputData.getImages().isEmpty()) {
+            agentOutputBoundary.prepareFailView(
+                    "The selected model does not support images. Choose an image-capable model.");
             return;
         }
         if (userMessage.isEmpty()) {
@@ -91,7 +92,7 @@ public class AgentInteractor implements AgentInputBoundary {
             }
         }
         // Text-only models cannot replay earlier image attachments either.
-        if (model.toLowerCase(java.util.Locale.ROOT).contains("deepseek")) {
+        if (!supportsImages) {
             messages.replaceAll(message -> message.getImages().isEmpty() ? message
                     : AgentMessage.user(message.getContent() + "\n[Earlier image omitted for this text-only model.]"));
         }

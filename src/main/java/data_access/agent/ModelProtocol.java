@@ -10,6 +10,11 @@ import use_case.agent.OpenAiStreamListener;
  * Readers belong to the transport; implementations must not close them or retain request state.
  */
 public interface ModelProtocol {
+    /** Image capability for models registered with this protocol instance. */
+    default boolean supportsImages() {
+        return true;
+    }
+
     String url(String baseUrl, String model, boolean stream);
 
     String encode(OpenAiRequest request, boolean stream);

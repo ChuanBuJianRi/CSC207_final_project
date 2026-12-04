@@ -75,6 +75,11 @@ public class OpenaiClient implements OpenAiGateway, ModelConfiguration {
     }
 
     @Override
+    public boolean supportsImages(String model) {
+        return protocols.resolve(model.trim()).supportsImages();
+    }
+
+    @Override
     public OpenAiResponse complete(OpenAiRequest request) {
         return complete(request, null);
     }

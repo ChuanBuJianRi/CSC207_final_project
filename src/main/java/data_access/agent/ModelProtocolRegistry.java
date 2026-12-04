@@ -27,7 +27,7 @@ public final class ModelProtocolRegistry implements ModelProtocolResolver {
         return new ModelProtocolRegistry(Map.of(
                 "gemini-", new GeminiProtocol(),
                 "claude-", new ClaudeProtocol(),
-                "deepseek-", new OpenAiProtocol(false)), new OpenAiProtocol());
+                "deepseek-", new OpenAiProtocol(false, false)), new OpenAiProtocol());
     }
 
     @Override
