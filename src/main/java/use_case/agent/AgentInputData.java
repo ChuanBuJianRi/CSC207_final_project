@@ -1,6 +1,9 @@
 package use_case.agent;
 
 public class AgentInputData {
+    private final java.util.List<AgentImage> images;
+    public java.util.List<AgentImage> getImages() { return images; }
+
     private final String userMessage;
     private final String model;
     private final String effort;
@@ -16,6 +19,12 @@ public class AgentInputData {
 
     public AgentInputData(String userMessage, String model, String effort,
                           AgentCreationReview creationReview) {
+        this(userMessage, model, effort, creationReview, java.util.List.of());
+    }
+
+    public AgentInputData(String userMessage, String model, String effort,
+                          AgentCreationReview creationReview, java.util.List<AgentImage> images) {
+        this.images = AgentImage.checkedCopy(images);
         this.userMessage = userMessage;
         this.model = model;
         this.effort = effort;

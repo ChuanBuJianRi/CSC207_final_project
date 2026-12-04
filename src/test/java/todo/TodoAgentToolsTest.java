@@ -4,7 +4,7 @@ import data_access.SqliteDatabase;
 import data_access.SqliteTaskDAO;
 import entity.Task;
 import interface_adapter.agent.AgentToolDispatcher;
-import interface_adapter.todo.TodoAgentTools;
+import app.TodoAgentToolFactory;
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
@@ -57,7 +57,7 @@ class TodoAgentToolsTest {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
         database.initializeSchema();
         store = new SqliteTaskDAO(database);
-        dispatcher = new AgentToolDispatcher(TodoAgentTools.create(store, refreshes::incrementAndGet, task -> true));
+        dispatcher = new AgentToolDispatcher(TodoAgentToolFactory.create(store, refreshes::incrementAndGet, task -> true));
     }
 
     @Test
@@ -136,7 +136,7 @@ class TodoAgentToolsTest {
         assertFalse(call(dispatcher, "edit_task", id.put("title", "  ").toString()).isSuccess());
         assertEquals("Final review", reopenedStore.findAll().get(0).getTitle());
 
-        AgentToolDispatcher denied = new AgentToolDispatcher(TodoAgentTools.create(store,
+        AgentToolDispatcher denied = new AgentToolDispatcher(TodoAgentToolFactory.create(store,
                 refreshes::incrementAndGet, task -> {
                     assertEquals(taskId, task.getId());
                     assertEquals("Final review", task.getTitle());
@@ -171,7 +171,7 @@ class TodoAgentToolsTest {
         TodoPanel panel = buildPanel.get();
         SwingUtilities.invokeAndWait(() -> titleField(panel).setText("Unsubmitted draft"));
 
-        AgentToolDispatcher uiDispatcher = new AgentToolDispatcher(TodoAgentTools.create(store,
+        AgentToolDispatcher uiDispatcher = new AgentToolDispatcher(TodoAgentToolFactory.create(store,
                 () -> SwingUtilities.invokeLater(controller::loadTasks), task -> false));
         String taskId = addTask(uiDispatcher);
         SwingUtilities.invokeAndWait(() -> {

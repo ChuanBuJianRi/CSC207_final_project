@@ -117,7 +117,7 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         }
         if (!Files.isRegularFile(extensionPath)) {
             throw new IllegalStateException("Local search extension is missing. "
-                    + "Run python3 database/setup_local_search.py first (see database/README.md).");
+                    + "Run java database/SetupLocalSearch.java first (see database/README.md).");
         }
         new SqliteDatabase(databasePath).initializeSchema();
         try (Connection connection = connect()) {

@@ -11,18 +11,15 @@ import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerDateModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
@@ -42,7 +39,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -499,22 +495,14 @@ public final class TodoPanel extends JPanel {
 
     private void editDue(Task task) {
         Instant existing = task == null ? pendingDue : task.getDueAt();
-        JSpinner picker = new JSpinner(new SpinnerDateModel());
-        JSpinner.DateEditor editor = new JSpinner.DateEditor(picker, "yyyy-MM-dd HH:mm");
-        picker.setEditor(editor);
-        JFormattedTextField enteredDeadline = editor.getTextField();
-        // Keep typed local time intact for validation, including times during a clock change.
-        enteredDeadline.setFocusLostBehavior(JFormattedTextField.PERSIST);
-        if (existing != null) {
-            picker.setValue(Date.from(existing));
-        }
-        String original = enteredDeadline.getText();
-        JPanel form = WorkspaceTheme.transparent(new java.awt.GridLayout(0, 1, 0, 8));
-        form.add(new JLabel(task == null ? "Due date for the next task" : task.getTitle()));
-        form.add(picker);
-        form.add(new JLabel("Use yyyy-MM-dd or yyyy-MM-dd HH:mm. A date alone is due at 23:59."));
-        JLabel error = new JLabel();
-        form.add(error);
+        TaskDate original = existing == null ? null : TaskDate.parse(localTime(existing).toString());
+        DateTimePicker picker = new DateTimePicker(original, true);
+        picker.dateOnly.setText("End of day");
+        JPanel form = WorkspaceTheme.transparent(new java.awt.BorderLayout(0, 8));
+        form.add(new JLabel(task == null ? "Due date for the next task" : task.getTitle()), BorderLayout.NORTH);
+        form.add(picker, BorderLayout.CENTER);
+        JLabel error = new JLabel(" ");
+        form.add(error, BorderLayout.SOUTH);
 
         String[] options = {"Apply", "Clear", "Cancel"};
         while (true) {
@@ -528,9 +516,8 @@ public final class TodoPanel extends JPanel {
                 return;
             }
             try {
-                String text = enteredDeadline.getText().strip();
-                Instant due = existing != null && original.equals(text) ? existing
-                        : TaskDate.parseDeadline(text, ZoneId.systemDefault());
+                TaskDate selected = picker.value();
+                Instant due = selected == original ? existing : selected.toDeadline(ZoneId.systemDefault());
                 applyDue(task, due);
                 return;
             } catch (DateTimeException invalid) {

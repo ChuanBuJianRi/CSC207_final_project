@@ -63,5 +63,5 @@
 <polygon points="330.0,779.0 342.0,784.0 342.0,774.0" fill="#3164cd"/>
 <text x="445.0" y="769.0" font-family="Arial, sans-serif" font-size="14" fill="#3164cd" font-weight="normal" text-anchor="middle">12. Show success or failure</text>
 <text x="40" y="825" font-family="Arial, sans-serif" font-size="17" fill="#3164cd" font-weight="bold" text-anchor="start">Discard or hide an unconfirmed card: no creation tool runs and nothing is saved.</text>
-<text x="40" y="853" font-family="Arial, sans-serif" font-size="16" fill="#6c7c94" font-weight="normal" text-anchor="start">The UI remains responsive during review. Task deadline metadata is still session-only.</text>
+<text x="40" y="853" font-family="Arial, sans-serif" font-size="16" fill="#6c7c94" font-weight="normal" text-anchor="start">The UI remains responsive during review. Confirmed task deadlines are saved with the task.</text>
 </svg>

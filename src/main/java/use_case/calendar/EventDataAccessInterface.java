@@ -3,7 +3,6 @@ package use_case.calendar;
 import entity.Event;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Storage operations shared by the calendar use cases.
@@ -22,7 +21,7 @@ public interface EventDataAccessInterface {
     List<Event> findAll();
     
     /**
-     * Deletes an event. Returns false upon non-existing 
+     * Deletes an event. Returns false if the id does not exist.
      * Throws IllegalStateException on storage failure.
      */
     boolean delete(String eventId);

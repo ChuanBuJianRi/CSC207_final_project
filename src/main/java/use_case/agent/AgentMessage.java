@@ -14,6 +14,9 @@ public final class AgentMessage {
         TOOL
     }
 
+    private final List<AgentImage> images;
+    public List<AgentImage> getImages() { return images; }
+
     private final Role role;
     private final String content;
     private final List<AgentToolCall> toolCalls;
@@ -22,6 +25,12 @@ public final class AgentMessage {
 
     private AgentMessage(Role role, String content, List<AgentToolCall> toolCalls,
                          List<AgentToolResult> toolResults, String providerContentJson) {
+        this(role, content, toolCalls, toolResults, providerContentJson, List.of());
+    }
+
+    private AgentMessage(Role role, String content, List<AgentToolCall> toolCalls,
+                         List<AgentToolResult> toolResults, String providerContentJson, List<AgentImage> images) {
+        this.images = AgentImage.checkedCopy(images);
         this.role = role;
         this.content = content == null ? "" : content;
         this.toolCalls = List.copyOf(toolCalls == null ? List.of() : toolCalls);
@@ -35,6 +44,10 @@ public final class AgentMessage {
 
     public static AgentMessage user(String content) {
         return new AgentMessage(Role.USER, content, List.of(), List.of(), "");
+    }
+
+    public static AgentMessage user(String content, List<AgentImage> images) {
+        return new AgentMessage(Role.USER, content, List.of(), List.of(), "", images);
     }
 
     public static AgentMessage assistant(String content, List<AgentToolCall> toolCalls,

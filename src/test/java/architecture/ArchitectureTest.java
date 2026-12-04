@@ -15,6 +15,29 @@ class ArchitectureTest {
             .importPackages("entity", "use_case", "interface_adapter", "data_access", "view", "app");
 
     @Test
+    void agentToolAdaptersDependOnUseCaseBoundariesInsteadOfInteractors() {
+        noClasses().that().resideInAnyPackage("interface_adapter.agent..",
+                        "interface_adapter.notes..", "interface_adapter.todo..")
+                .should().dependOnClassesThat().haveSimpleNameEndingWith("Interactor")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void modelProtocolsDoNotPerformNetworkOrDatabaseIo() {
+        noClasses().that().resideInAPackage("data_access.agent..")
+                .should().dependOnClassesThat().resideInAnyPackage("java.net..", "java.sql..")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void agentUseCasesDoNotPerformIo() {
+        noClasses().that().resideInAPackage("use_case.agent..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "java.net..", "java.sql..", "java.io..", "java.nio.file..")
+                .check(PRODUCTION);
+    }
+
+    @Test
     void entitiesDoNotDependOnUseCasesOrFrameworks() {
         classes().that().resideInAPackage("entity..")
                 .should().onlyDependOnClassesThat().resideInAnyPackage("entity..", "java..")

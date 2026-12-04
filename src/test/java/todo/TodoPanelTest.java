@@ -308,9 +308,9 @@ class TodoPanelTest {
             assertFalse(panel.getComponent(0).isVisible());
 
             LocalDate today = LocalDate.now();
-            field(panel, "Planned start").setText(today + " 09:00");
-            field(panel, "Deadline").setText(today.toString());
-            field(panel, "Estimate (minutes)").setText("0");
+            dateField(panel, "Planned start").setValue(entity.TaskDate.parse(today + "T09:00"));
+            dateField(panel, "Deadline").setValue(entity.TaskDate.parse(today.toString()));
+            durationField(panel).setMinutes(0);
             field(panel, "Tags").setText("CSC207, Demo");
             button(panel, "Save details").doClick(0);
             assertNull(store.findAll().get(0).getDueAt());
@@ -318,14 +318,14 @@ class TodoPanelTest {
             assertNotNull(findComponent(panel, JLabel.class,
                     label -> "Estimated minutes must be greater than zero.".equals(label.getText())));
 
-            field(panel, "Estimate (minutes)").setText("45");
+            durationField(panel).setMinutes(60);
             button(panel, "Save details").doClick(0);
             Task planned = (Task) tasks.getModel().getElementAt(0);
             assertEquals(today.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant(), planned.getDueAt());
-            assertEquals(today + "T09:45", planned.getDetails().getPlannedEnd().toString());
+            assertEquals(today + "T10:00", planned.getDetails().getPlannedEnd().toString());
             assertTrue(planned.getDetails().hasTag("demo"));
 
-            field(panel, "Deadline").setText("");
+            dateField(panel, "Deadline").setValue(null);
             button(panel, "Save details").doClick(0);
             assertNull(((Task) tasks.getModel().getElementAt(0)).getDueAt());
             button(panel, "Back to tasks").doClick(0);
@@ -389,6 +389,16 @@ class TodoPanelTest {
 
     private BorderLayout listLayout(TodoPanel panel) {
         return (BorderLayout) ((JPanel) panel.getComponent(0)).getLayout();
+    }
+
+    private view.DateTimeField dateField(Container root, String name) {
+        return (view.DateTimeField) findComponent(root, JLabel.class,
+                label -> name.equals(label.getText())).getLabelFor();
+    }
+
+    private view.DurationField durationField(Container root) {
+        return (view.DurationField) findComponent(root, JLabel.class,
+                label -> "Estimated duration".equals(label.getText())).getLabelFor();
     }
 
     private JTextField field(Container root, String name) {

@@ -9,21 +9,20 @@ import use_case.agent.AgentToolCall;
 import use_case.agent.AgentToolDefinition;
 import use_case.agent.AgentToolExecutor;
 import use_case.agent.AgentToolResult;
-import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInputData;
-import use_case.todo.add_task.AddTaskInteractor;
+import use_case.todo.add_task.AddTaskInputBoundary;
 import use_case.todo.add_task.AddTaskOutputBoundary;
 import use_case.todo.add_task.AddTaskOutputData;
 import use_case.todo.complete_task.CompleteTaskInputData;
-import use_case.todo.complete_task.CompleteTaskInteractor;
+import use_case.todo.complete_task.CompleteTaskInputBoundary;
 import use_case.todo.complete_task.CompleteTaskOutputBoundary;
 import use_case.todo.complete_task.CompleteTaskOutputData;
-import use_case.todo.delete_task.DeleteTaskInteractor;
+import use_case.todo.delete_task.DeleteTaskInputBoundary;
 import use_case.todo.delete_task.DeleteTaskOutputBoundary;
-import use_case.todo.edit_task.EditTaskInteractor;
+import use_case.todo.edit_task.EditTaskInputBoundary;
 import use_case.todo.edit_task.EditTaskOutputBoundary;
 import use_case.todo.list_tasks.ListTasksInputData;
-import use_case.todo.list_tasks.ListTasksInteractor;
+import use_case.todo.list_tasks.ListTasksInputBoundary;
 import use_case.todo.list_tasks.ListTasksOutputBoundary;
 import use_case.todo.list_tasks.ListTasksOutputData;
 
@@ -33,6 +32,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -42,47 +42,54 @@ public final class TodoAgentTools {
     private TodoAgentTools() {
     }
 
-    public static List<AgentToolExecutor> create(TaskDataAccessInterface tasks, Runnable onTasksChanged,
-                                                 Predicate<Task> confirmDeletion) {
+    public static List<AgentToolExecutor> create(
+            Function<AddTaskOutputBoundary, AddTaskInputBoundary> add,
+            Function<ListTasksOutputBoundary, ListTasksInputBoundary> list,
+            Function<CompleteTaskOutputBoundary, CompleteTaskInputBoundary> complete,
+            Function<EditTaskOutputBoundary, EditTaskInputBoundary> edit,
+            Function<DeleteTaskOutputBoundary, DeleteTaskInputBoundary> delete,
+            Runnable onTasksChanged, Predicate<Task> confirmDeletion) {
         return List.of(
                 tool(new AgentToolDefinition("add_task", "Add a new pending task. Returns its ID and status.",
                                 parameters("title", "The task title.")),
                         (arguments, output) -> {
                             String title = requiredString(arguments, "title");
-                            new AddTaskInteractor(tasks, output).execute(new AddTaskInputData(title, deadline(arguments)));
+                            add.apply(output).execute(new AddTaskInputData(title, deadline(arguments)));
                         }, onTasksChanged),
                 tool(new AgentToolDefinition("list_tasks",
                                 "List tasks in creation order, with IDs, titles and completion status.",
                                 new JSONObject().put("type", "object")
                                         .put("properties", new JSONObject()).toString()),
                         (arguments, output) ->
-                                new ListTasksInteractor(tasks, output).execute(new ListTasksInputData()), () -> { }),
+                                list.apply(output).execute(new ListTasksInputData()), () -> { }),
                 tool(new AgentToolDefinition("complete_task",
                                 "Mark one task complete by its exact ID. Use list_tasks to look up the ID. "
                                         + "If the title matches multiple tasks, ask the user which one to complete.",
                                 parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
                         (arguments, output) -> {
                             String taskId = requiredString(arguments, "taskId");
-                            new CompleteTaskInteractor(tasks, output).execute(new CompleteTaskInputData(taskId));
+                            complete.apply(output).execute(new CompleteTaskInputData(taskId));
                         }, onTasksChanged),
                 tool(new AgentToolDefinition("edit_task",
                                 "Rename one task by its exact ID. Ask the user to choose if multiple tasks match.",
                                 parameters("taskId", "The exact task ID.", "title", "The new task title.")),
-                        (arguments, output) -> new EditTaskInteractor(tasks, output).execute(
+                        (arguments, output) -> edit.apply(output).execute(
                                 requiredString(arguments, "taskId"), requiredString(arguments, "title")),
                         onTasksChanged),
                 tool(new AgentToolDefinition("delete_task",
                                 "Permanently delete one task by its exact ID. Use only when the user asks to delete it. "
                                         + "Ask which one if multiple tasks match. The app will request confirmation.",
                                 parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
-                        (arguments, output) -> deleteTask(tasks, requiredString(arguments, "taskId"),
+                        (arguments, output) -> deleteTask(list, delete, requiredString(arguments, "taskId"),
                                 confirmDeletion, output), onTasksChanged));
     }
 
-    private static void deleteTask(TaskDataAccessInterface tasks, String taskId, Predicate<Task> confirmDeletion,
-                                   ResultCapture output) {
+    private static void deleteTask(
+            Function<ListTasksOutputBoundary, ListTasksInputBoundary> list,
+            Function<DeleteTaskOutputBoundary, DeleteTaskInputBoundary> delete,
+            String taskId, Predicate<Task> confirmDeletion, ResultCapture output) {
         ResultCapture lookup = new ResultCapture();
-        new ListTasksInteractor(tasks, lookup).execute(new ListTasksInputData());
+        list.apply(lookup).execute(new ListTasksInputData());
         if (lookup.listedTasks == null) {
             output.prepareFailView(lookup.error);
             return;
@@ -96,7 +103,7 @@ public final class TodoAgentTools {
             output.prepareFailView("Task deletion was cancelled.");
             return;
         }
-        new DeleteTaskInteractor(tasks, output).execute(taskId);
+        delete.apply(output).execute(taskId);
     }
 
     private static AgentToolExecutor tool(AgentToolDefinition definition,

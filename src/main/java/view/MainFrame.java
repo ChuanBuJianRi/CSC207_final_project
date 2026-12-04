@@ -6,7 +6,7 @@ import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-/** Desktop shell: Todo/Notes navigation, supporting weather and an on-demand assistant. */
+/** Desktop shell: Todo/Notes/Calendar navigation, weather and an on-demand assistant. */
 public class MainFrame extends JFrame {
     private final CardLayout pages = new CardLayout();
     private final JPanel content = new JPanel(pages);
@@ -28,6 +28,12 @@ public class MainFrame extends JFrame {
     public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
                      SettingsController settings, interface_adapter.profile.ProfileController profileController,
                      interface_adapter.preferences.PreferencesController preferences) {
+        this(weather, agent, todo, notes, settings, profileController, preferences, null);
+    }
+
+    public MainFrame(WeatherPanel weather, AgentPanel agent, TodoPanel todo, NotesPanel notes,
+                     SettingsController settings, interface_adapter.profile.ProfileController profileController,
+                     interface_adapter.preferences.PreferencesController preferences, CalendarPanel calendar) {
         super(AppBranding.NAME);
         setIconImages(AppBranding.windowIcons());
         this.profileController = profileController;
@@ -38,7 +44,8 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) {
-                if (todo.closeDetails() && notes.confirmLeaveWorkspace()) {
+                if (todo.closeDetails() && notes.confirmLeaveWorkspace()
+                        && (calendar == null || calendar.confirmLeaveWorkspace())) {
                     dispose();
                     System.exit(0);
                 }
@@ -58,8 +65,23 @@ public class MainFrame extends JFrame {
         JPanel navigation = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 10));
         JToggleButton todoTab = nav("My day", "todo", true);
         JToggleButton notesTab = nav("Notes", "notes", false);
+        JToggleButton calendarTab = nav("Calendar", "calendar", false);
         ButtonGroup group = new ButtonGroup(); group.add(todoTab); group.add(notesTab);
         navigation.add(todoTab); navigation.add(notesTab);
+        if (calendar != null) {
+            group.add(calendarTab);
+            navigation.add(calendarTab);
+            content.add(calendar, "Calendar");
+            calendarTab.addActionListener(e -> {
+                if (todo.closeDetails()) {
+                    showPage("Calendar");
+                    calendar.refresh();
+                } else {
+                    todoTab.setSelected("Todo".equals(currentPage));
+                    notesTab.setSelected("Notes".equals(currentPage));
+                }
+            });
+        }
         JPanel navContainer = WorkspaceTheme.transparent(new BorderLayout());
         navContainer.add(navigation, BorderLayout.NORTH);
         sidebar.add(navContainer, BorderLayout.CENTER);
@@ -89,6 +111,9 @@ public class MainFrame extends JFrame {
             }
             weatherDialog.setVisible(true); weatherDialog.toFront();
         });
+        JButton sidebarWeather = weather.sidebarButton();
+        sidebarWeather.addActionListener(event -> forecast.doClick());
+        sidebar.add(sidebarWeather, BorderLayout.SOUTH);
         user.setToolTipText("User settings"); user.getAccessibleContext().setAccessibleName("User settings");
         JPopupMenu userMenu = new JPopupMenu();
         JMenuItem edit = new JMenuItem("Edit profile & location");
@@ -124,11 +149,10 @@ public class MainFrame extends JFrame {
                 JPanel body = new JPanel(new BorderLayout(0, 18));
                 body.setBackground(WorkspaceTheme.BG);
                 body.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-                body.add(WorkspaceTheme.label("What would you like to know about your notes?", 18, WorkspaceTheme.INK), BorderLayout.NORTH);
+                body.add(WorkspaceTheme.label("Your study assistant", 26, WorkspaceTheme.INK), BorderLayout.NORTH);
                 body.add(agent, BorderLayout.CENTER); agentDialog.setContentPane(body);
                 WorkspaceTheme.styleDialog(agentDialog);
-                agentDialog.setSize(800, 720);
-                agentDialog.setMinimumSize(new Dimension(620, 600));
+                ChatWindowSize.apply(agentDialog, 1060, 840);
                 agentDialog.setLocationRelativeTo(this);
                 }
                 agentDialog.setVisible(true); agentDialog.toFront();
@@ -143,11 +167,16 @@ public class MainFrame extends JFrame {
             entity.UserProfile saved = profileController.current();
             applyActiveProfile(saved.getName(), saved.getCity(), saved.getRegion(), saved.getCountry());
         } else refreshProfile();
+        pages.show(content, currentPage);
         if (preferences != null) {
             currentPage = preferences.get(use_case.preferences.WorkspacePreference.LAST_PAGE);
+            if ("Calendar".equals(currentPage) && calendar == null) {
+                currentPage = "Todo";
+            }
             pages.show(content, currentPage);
             todoTab.setSelected("Todo".equals(currentPage));
             notesTab.setSelected("Notes".equals(currentPage));
+            calendarTab.setSelected("Calendar".equals(currentPage));
         }
         addWindowListener(new WindowAdapter() {
             @Override public void windowOpened(WindowEvent event) {

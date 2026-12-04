@@ -1170,8 +1170,7 @@ public final class NotesPanel extends JPanel {
                 });
                 assistantDialog.setContentPane(notesAgentPanel);
                 WorkspaceTheme.styleDialog(assistantDialog);
-                assistantDialog.setSize(560, 780);
-                assistantDialog.setMinimumSize(new Dimension(460, 660));
+                ChatWindowSize.apply(assistantDialog, 960, 840);
                 assistantDialog.setLocationRelativeTo(this);
             }
             assistantDialog.setVisible(true);

@@ -19,8 +19,13 @@ public class CalendarController {
         this.deleteEvent = deleteEvent;
     }
 
-    public void loadTasks() {
+    public void loadEvents() {
         listEvents.execute(new ListEventsInputData());
+    }
+
+    /** Compatibility alias for the original calendar controller. */
+    public void loadTasks() {
+        loadEvents();
     }
 
     public void createEvent(String title, String time) {

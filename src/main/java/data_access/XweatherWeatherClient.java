@@ -150,7 +150,7 @@ public class XweatherWeatherClient implements WeatherDataAccessInterface {
                     throw new IllegalStateException("The forecast contains incomplete weather data.");
                 }
                 ConditionCode code = conditionCode(period.optString("weatherPrimaryCoded", ""));
-                days.putIfAbsent(date, new WeatherReport(location, date, temperature, condition, code));
+                days.putIfAbsent(date, new WeatherReport(location, date, temperature, condition, code, zone));
             }
 
             if (days.isEmpty()) {

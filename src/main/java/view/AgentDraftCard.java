@@ -1,18 +1,19 @@
 package view;
 
-import entity.TaskDate;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
+import interface_adapter.agent.CreationDraft;
 import use_case.agent.AgentToolCall;
 import use_case.agent.AgentToolResult;
 
-import javax.swing.*;
-import java.awt.*;
-import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.util.concurrent.CompletableFuture;
 
 /** Editable creation proposal; the existing tool executes only after confirmation. */
@@ -20,33 +21,33 @@ final class AgentDraftCard extends JPanel {
     final JTextField titleField = new JTextField();
     final JTextArea bodyField = new JTextArea(3, 24);
     final JTextField tagsField = new JTextField();
-    final JTextField dueField = new JTextField();
+    final DateTimeField dueField = new DateTimeField("Draft due date", true, true);
+    private boolean invalidProposedDate;
     final JButton clearDue = new JButton("Clear");
-    private LocalDateTime confirmedDue;
+    private java.time.LocalDateTime confirmedDue;
     final JButton confirm = WorkspaceTheme.primary("Confirm & create");
     final JButton discard = new JButton("Discard");
     final JLabel status = new JLabel(" ");
     final CompletableFuture<AgentToolCall> decision = new CompletableFuture<>();
-    private final AgentToolCall proposed;
+    private final CreationDraft draft;
     private final boolean note;
 
     AgentDraftCard(AgentToolCall proposed) {
         super(new BorderLayout(0, 10));
-        this.proposed = proposed;
-        note = "create_note".equals(proposed.getName());
-        if (!note && !"add_task".equals(proposed.getName())) {
-            throw new IllegalArgumentException("This tool does not support a creation draft.");
-        }
-        JSONObject arguments = new JSONObject(proposed.getArgumentsJson());
-        titleField.setText(text(arguments, "title"));
-        if (!note) dueField.setText(arguments.isNull("dueAt") ? "" : text(arguments, "dueAt").replace('T', ' '));
+        draft = new CreationDraft(proposed);
+        note = draft.isNote();
+        titleField.setText(draft.title());
         if (note) {
-            bodyField.setText(text(arguments, "markdown"));
-            JSONArray tags = arguments.optJSONArray("tags");
-            if (arguments.has("tags") && tags == null) throw new IllegalArgumentException("Tags must be an array.");
-            java.util.List<String> values = new java.util.ArrayList<>();
-            if (tags != null) for (int i = 0; i < tags.length(); i++) values.add(tags.getString(i));
-            tagsField.setText(String.join(", ", values));
+            bodyField.setText(draft.markdown());
+            tagsField.setText(draft.tagsText());
+        } else {
+            try {
+                dueField.load(draft.dueText());
+            } catch (java.time.DateTimeException error) {
+                invalidProposedDate = true;
+                status.setText("Choose a valid due date or Clear before creating.");
+            }
+            dueField.addPropertyChangeListener("dateValue", event -> invalidProposedDate = false);
         }
         setBackground(WorkspaceTheme.TINT);
         setBorder(BorderFactory.createCompoundBorder(
@@ -66,17 +67,18 @@ final class AgentDraftCard extends JPanel {
             fields.add(field("Content (Markdown)", new JScrollPane(bodyField)), BorderLayout.CENTER);
             fields.add(field("Tags (comma-separated)", tagsField), BorderLayout.SOUTH);
         } else {
-            dueField.putClientProperty("JTextField.placeholderText", "yyyy-MM-dd HH:mm (optional)");
             dueField.getAccessibleContext().setAccessibleName("Draft due date and time");
             JPanel dateInput = WorkspaceTheme.transparent(new BorderLayout(6, 0));
             dateInput.add(dueField, BorderLayout.CENTER);
             dateInput.add(clearDue, BorderLayout.EAST);
-            clearDue.addActionListener(event -> dueField.setText(""));
+            clearDue.addActionListener(event -> { dueField.setValue(null); invalidProposedDate = false; });
             JPanel timing = WorkspaceTheme.transparent(new BorderLayout(0, 5));
             timing.add(field("Due date · local time (saved with the task)", dateInput), BorderLayout.NORTH);
-            String explanation = "Date only: 23:59. Leave blank for no deadline.";
-            String timingNote = arguments.isNull("timingNote") ? "" : text(arguments, "timingNote");
-            if (!timingNote.isBlank()) explanation += "\n" + timingNote;
+            String explanation = "Scroll to choose a date and hour, select End of day, or Clear the deadline.";
+            String timingNote = draft.timingNote();
+            if (!timingNote.isBlank()) {
+                explanation += "\n" + timingNote;
+            }
             dueField.setToolTipText(explanation);
             fields.add(timing, BorderLayout.CENTER);
         }
@@ -101,13 +103,6 @@ final class AgentDraftCard extends JPanel {
         discard.addActionListener(event -> cancel());
     }
 
-    private static String text(JSONObject arguments, String name) {
-        if (!arguments.has(name)) return "";
-        Object value = arguments.get(name);
-        if (!(value instanceof String)) throw new IllegalArgumentException(name + " must be text.");
-        return (String) value;
-    }
-
     private static JPanel field(String name, JComponent component) {
         JPanel row = WorkspaceTheme.transparent(new BorderLayout(0, 4));
         JLabel label = new JLabel(name);
@@ -119,43 +114,39 @@ final class AgentDraftCard extends JPanel {
     }
 
     private void confirm() {
-        if (decision.isDone()) return;
+        if (decision.isDone()) {
+            return;
+        }
         String title = titleField.getText().strip();
         if (title.isEmpty()) {
             status.setText("Enter a title before creating.");
             titleField.requestFocusInWindow();
             return;
         }
-        JSONObject edited = new JSONObject().put("title", title);
-        if (note) {
-            java.util.Set<String> tags = new java.util.LinkedHashSet<>();
-            for (String tag : tagsField.getText().split(",")) if (!tag.isBlank()) tags.add(tag.strip());
-            edited.put("markdown", bodyField.getText()).put("tags", new JSONArray(tags));
-        } else {
+        if (!note) {
+            if (invalidProposedDate) {
+                status.setText("Choose a valid due date or Clear before creating.");
+                return;
+            }
             try {
-                confirmedDue = parseDue(dueField.getText());
-            } catch (DateTimeException error) {
+                confirmedDue = CreationDraft.parseDue(dueField.valueText());
+            } catch (java.time.DateTimeException error) {
                 status.setText(error.getMessage());
                 dueField.requestFocusInWindow();
                 return;
             }
-            if (confirmedDue != null) {
-                edited.put("dueAt", confirmedDue.toString());
-                dueField.setText(confirmedDue.toString().replace('T', ' '));
-            }
         }
+        AgentToolCall approved = draft.approve(title, bodyField.getText(), tagsField.getText(), confirmedDue);
         setLocked();
         status.setText("Creating…");
-        decision.complete(new AgentToolCall(proposed.getId(), proposed.getName(), edited.toString()));
+        decision.complete(approved);
     }
 
-    static LocalDateTime parseDue(String value) {
-        ZoneId zone = ZoneId.systemDefault();
-        Instant due = TaskDate.parseDeadline(value, zone);
-        return due == null ? null : LocalDateTime.ofInstant(due, zone);
+    static java.time.LocalDateTime parseDue(String value) {
+        return CreationDraft.parseDue(value);
     }
 
-    LocalDateTime confirmedDue() { return confirmedDue; }
+    java.time.LocalDateTime confirmedDue() { return confirmedDue; }
 
     void cancel() {
         if (!decision.isDone()) {
@@ -178,7 +169,7 @@ final class AgentDraftCard extends JPanel {
         titleField.setEditable(false);
         bodyField.setEditable(false);
         tagsField.setEditable(false);
-        dueField.setEditable(false);
+        dueField.setEnabled(false);
         clearDue.setEnabled(false);
     }
 }

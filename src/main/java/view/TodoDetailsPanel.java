@@ -56,10 +56,10 @@ final class TodoDetailsPanel extends JPanel {
     private final JLabel actualStart = new JLabel();
     private final JLabel actualFinish = new JLabel();
     private final JLabel feedback = new JLabel(" ");
-    private final JTextField plannedStart = new JTextField(16);
-    private final JTextField plannedFinish = new JTextField(16);
-    private final JTextField deadline = new JTextField(16);
-    private final JTextField estimateMinutes = new JTextField(7);
+    private final DateTimeField plannedStart = new DateTimeField("Planned start", true, false);
+    private final DateTimeField plannedFinish = new DateTimeField("Planned finish", true, false);
+    private final DateTimeField deadline = new DateTimeField("Deadline", true, true);
+    private final DurationField estimateMinutes = new DurationField();
     private final JComboBox<TaskDetails.Priority> priority = new JComboBox<>(TaskDetails.Priority.values());
     private final JTextField tags = new JTextField(16);
     private final JTextArea notes = new JTextArea(5, 20);
@@ -100,19 +100,15 @@ final class TodoDetailsPanel extends JPanel {
         heading.add(WorkspaceTheme.roundedCard(taskSummary), BorderLayout.CENTER);
         add(heading, BorderLayout.NORTH);
 
-        JPanel scheduleFields = WorkspaceTheme.transparent(new GridLayout(0, 2, 12, 12));
+        JPanel scheduleFields = WorkspaceTheme.transparent(new GridLayout(0, 1, 12, 12));
         scheduleFields.add(field("Planned start", plannedStart));
         scheduleFields.add(field("Planned finish", plannedFinish));
         scheduleFields.add(field("Deadline", deadline));
-        scheduleFields.add(field("Estimate (minutes)", estimateMinutes));
-        String dateHint = "Use yyyy-MM-dd or yyyy-MM-dd HH:mm";
-        plannedStart.setToolTipText(dateHint);
-        plannedFinish.setToolTipText(dateHint);
-        deadline.setToolTipText(dateHint + ". A date-only deadline is due at 23:59.");
-
+        scheduleFields.add(field("Estimated duration", estimateMinutes));
         JPanel scheduleHints = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 3));
-        scheduleHints.add(WorkspaceTheme.label(dateHint, 12, WorkspaceTheme.MUTED));
-        scheduleHints.add(WorkspaceTheme.label("Date-only deadlines are due at 23:59.", 12, WorkspaceTheme.MUTED));
+        scheduleHints.add(WorkspaceTheme.label("Choose dates and hours with the scroll wheels.",
+                12, WorkspaceTheme.MUTED));
+        scheduleHints.add(WorkspaceTheme.label("Deadlines can also use End of day.", 12, WorkspaceTheme.MUTED));
         JPanel actualTimes = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 5));
         actualStart.setForeground(WorkspaceTheme.MUTED);
         actualFinish.setForeground(WorkspaceTheme.MUTED);
@@ -177,10 +173,10 @@ final class TodoDetailsPanel extends JPanel {
                 details.getPriority().name(), details.getTags(), details.getNotes(), task.getTitle());
         List<String> fields = previous == null ? savedValues : mergeDraft(previous, input, savedValues);
         if (!fields.equals(input)) {
-            plannedStart.setText(fields.get(0));
-            plannedFinish.setText(fields.get(1));
-            deadline.setText(fields.get(2));
-            estimateMinutes.setText(fields.get(3));
+            plannedStart.load(fields.get(0));
+            plannedFinish.load(fields.get(1));
+            deadline.load(fields.get(2));
+            estimateMinutes.setMinutes(fields.get(3).isEmpty() ? null : Integer.valueOf(fields.get(3)));
             priority.setSelectedItem(TaskDetails.Priority.valueOf(fields.get(4)));
             tags.setText(fields.get(5));
             notes.setText(fields.get(6));
@@ -219,24 +215,19 @@ final class TodoDetailsPanel extends JPanel {
         }
 
         try {
-            String minutesText = estimateMinutes.getText().strip();
-            Integer minutes = minutesText.isEmpty() ? null : Integer.valueOf(minutesText);
-            TaskDetails details = new TaskDetails(TaskDate.parse(plannedStart.getText()),
-                    TaskDate.parse(plannedFinish.getText()), minutes,
+            Integer minutes = estimateMinutes.minutes();
+            TaskDetails details = new TaskDetails(TaskDate.parse(plannedStart.valueText()),
+                    TaskDate.parse(plannedFinish.valueText()), minutes,
                     (TaskDetails.Priority) priority.getSelectedItem(), tags.getText().strip(), notes.getText());
-            String enteredDeadline = deadline.getText().strip();
+            String enteredDeadline = deadline.valueText().strip();
             Instant dueAt = savedValues.get(DEADLINE_FIELD).equals(enteredDeadline)
                     ? savedDeadline : TaskDate.parseDeadline(enteredDeadline, ZoneId.systemDefault());
             String editedTitle = title.getText();
             controller.saveDetails(taskId, details, dueAt,
                     editedTitle.equals(savedValues.get(TITLE_FIELD)) ? null : editedTitle);
             return !hasUnsavedChanges();
-        } catch (java.time.format.DateTimeParseException exception) {
-            setFeedback("Use yyyy-MM-dd or yyyy-MM-dd HH:mm for dates.");
         } catch (DateTimeException exception) {
             setFeedback(exception.getMessage());
-        } catch (NumberFormatException exception) {
-            setFeedback("Enter estimated minutes as a whole number.");
         } catch (IllegalArgumentException exception) {
             setFeedback(exception.getMessage());
         }
@@ -267,8 +258,8 @@ final class TodoDetailsPanel extends JPanel {
     }
 
     private List<String> inputValues() {
-        return List.of(plannedStart.getText(), plannedFinish.getText(), deadline.getText(),
-                estimateMinutes.getText(), ((TaskDetails.Priority) priority.getSelectedItem()).name(),
+        return List.of(plannedStart.valueText(), plannedFinish.valueText(), deadline.valueText(),
+                estimateMinutes.valueText(), ((TaskDetails.Priority) priority.getSelectedItem()).name(),
                 tags.getText(), notes.getText(), title.getText());
     }
 

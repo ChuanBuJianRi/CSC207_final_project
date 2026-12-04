@@ -1,6 +1,7 @@
 package entity;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * Weather information for a city on a specific date.
@@ -13,6 +14,7 @@ public class WeatherReport {
     private final double temperature;
     private final String condition;
     private final ConditionCode conditionCode;
+    private final ZoneId locationZone;
 
     public static String formatLabel(String name, int score) {
         return name + score;
@@ -24,12 +26,20 @@ public class WeatherReport {
 
     public WeatherReport(String city, LocalDate date, double temperature,
                          String condition, ConditionCode conditionCode) {
+        this(city, date, temperature, condition, conditionCode, ZoneId.systemDefault());
+    }
+
+    public WeatherReport(String city, LocalDate date, double temperature,
+                         String condition, ConditionCode conditionCode, ZoneId locationZone) {
+        this.locationZone = java.util.Objects.requireNonNull(locationZone);
         this.conditionCode = conditionCode;
         this.city = city;
         this.date = date;
         this.temperature = temperature;
         this.condition = condition;
     }
+
+    public ZoneId getLocationZone() { return locationZone; }
 
     public String getCity() {
         return city;

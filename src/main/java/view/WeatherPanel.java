@@ -35,6 +35,7 @@ public class WeatherPanel extends JPanel {
     private static final Color LINE = new Color(226, 232, 240);
 
     private final JButton compact = new JButton("Set location");
+    private final WeatherBadge sidebar = new WeatherBadge(this::refreshProfileForecast);
     private String requestedCity = "";
     private String requestedProvince = "";
     private String requestedCountry = "";
@@ -192,6 +193,14 @@ public class WeatherPanel extends JPanel {
         return compact;
     }
 
+    public JButton sidebarButton() { return sidebar; }
+
+    private void refreshProfileForecast() {
+        if (searchButton.isEnabled() && !requestedCity.isEmpty() && !requestedCountry.isEmpty()) {
+            useProfileLocation(requestedCity, requestedProvince, requestedCountry);
+        }
+    }
+
     public void useProfileLocation(String city, String province, String country) {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(() -> useProfileLocation(city, province, country));
@@ -215,6 +224,7 @@ public class WeatherPanel extends JPanel {
     }
 
     private void setHeaderStatus(String text, String hint) {
+        sidebar.showStatus(text, hint);
         compact.setText(text);
         compact.setToolTipText(hint);
         compact.setIcon(new WorkspaceIcon("cloud", 22, WorkspaceTheme.MUTED));
@@ -296,6 +306,7 @@ public class WeatherPanel extends JPanel {
         locationLabel.setText(viewModel.getLocation());
         WeatherSummary summary = viewModel.getSummary();
         if (updateHeader && summary != null) {
+            sidebar.showForecast(summary);
             compact.setText(String.format(Locale.ROOT, "%.1f °C", summary.temperatureC));
             compact.setIcon(new WorkspaceIcon(summary.conditionCode.name().toLowerCase(Locale.ROOT),
                     22, WorkspaceTheme.ACCENT));

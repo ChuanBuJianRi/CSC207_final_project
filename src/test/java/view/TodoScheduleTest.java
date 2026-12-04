@@ -24,9 +24,9 @@ class TodoScheduleTest {
 
         assertTrue(TodoSchedule.View.TODAY.matches(task, today));
         assertFalse(TodoSchedule.View.OVERDUE.matches(task, today));
-        assertEquals("Due in 11h 59m", TodoSchedule.timeLabel(task, today));
+        assertEquals("Due in 11h", TodoSchedule.timeLabel(task, today));
         assertTrue(TodoSchedule.View.OVERDUE.matches(task, today.plusDays(1)));
-        assertEquals("Overdue 12h 1m", TodoSchedule.timeLabel(task, today.plusDays(1)));
+        assertEquals("Overdue 12h", TodoSchedule.timeLabel(task, today.plusDays(1)));
     }
 
     @Test
@@ -37,9 +37,9 @@ class TodoScheduleTest {
         Task completed = task("completed", null, null, "2026-11-25", true, TaskDetails.Priority.NORMAL);
         Task upcoming = task("future", "2026-11-30", null, null, false, TaskDetails.Priority.NORMAL);
 
-        assertEquals("Planned in 2h 30m", TodoSchedule.timeLabel(planned, today));
-        assertEquals("Behind plan 30m", TodoSchedule.timeLabel(planned, today.plusHours(3)));
-        assertEquals("Due in 5h 0m", TodoSchedule.timeLabel(deadline, today));
+        assertEquals("Planned in 2h", TodoSchedule.timeLabel(planned, today));
+        assertEquals("Behind plan <1h", TodoSchedule.timeLabel(planned, today.plusHours(3)));
+        assertEquals("Due in 5h", TodoSchedule.timeLabel(deadline, today));
         assertTrue(TodoSchedule.View.UPCOMING.matches(upcoming, today));
         assertFalse(TodoSchedule.View.TODAY.matches(upcoming, today));
         assertTrue(TodoSchedule.View.COMPLETED.matches(completed, today));

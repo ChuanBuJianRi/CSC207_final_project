@@ -58,7 +58,7 @@ public class GetWeatherInteractor implements GetWeatherInputBoundary {
                 .collect(Collectors.toList());
 
         outputBoundary.prepareSuccessView(
-                new GetWeatherOutputData(reports.get(0).getCity(), days));
+                new GetWeatherOutputData(reports.get(0).getCity(), days, reports.get(0).getLocationZone()));
     }
 
     private static String clean(String value) {

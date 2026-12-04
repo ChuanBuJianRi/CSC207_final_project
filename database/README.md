@@ -1,6 +1,6 @@
 # Local database and semantic search
 
-The application uses one SQLite file for Todo tasks, notes, text memories, and sqlite-vec vectors.
+The application uses one SQLite file for Todo tasks, notes, calendar events, text memories, and sqlite-vec vectors.
 `AppBuilder` injects `SqliteVectorDataAccess` into `AgentInteractor`; the default
 embedding provider is `LocalE5Embedding`, running multilingual E5 on the CPU.
 See the [shared data-access guide](../docs/data-access.md) for module boundaries,
@@ -8,13 +8,17 @@ implemented contracts, and proposed integration conventions.
 
 ## Setup
 
-Requirements: Java 11+, Maven, and Python 3.8+ for the one-time asset download.
+Requirements: JDK 11+ and Maven. The one-time asset downloader uses only the Java standard library.
 From the repository root:
 
 ```sh
-python3 database/setup_local_search.py
+java database/SetupLocalSearch.java
 mvn -DlocalSearchTests=true test
 ```
+
+Java 11 runs this source file directly; no separate compilation, Python, or
+external extraction tool is needed. Use `java database/SetupLocalSearch.java --help`
+to see the download options.
 
 The script downloads sqlite-vec **0.1.9** for the current platform and these
 files from `intfloat/multilingual-e5-small` revision
@@ -39,8 +43,8 @@ A platform needs compatible native libraries for sqlite-vec, ONNX Runtime, and
 the tokenizer, not only a SQLite extension.
 
 After assets and Maven dependencies are installed, embedding and retrieval run
-locally without network access or a separate server. Python is not used by the
-application. DJL extracts the bundled tokenizer library into the local asset
+locally without network access or a separate server. Neither setup nor the
+application requires Python. DJL extracts the bundled tokenizer library into the local asset
 cache by default. Maven/runtime binaries require additional disk space beyond
 the model download. The existing chat-model API still needs its own configuration.
 
@@ -59,7 +63,7 @@ directory. Run the application from the repository root for default paths.
 For a different asset directory:
 
 ```sh
-python3 database/setup_local_search.py --directory /absolute/path/local-search
+java database/SetupLocalSearch.java --directory /absolute/path/local-search
 ```
 
 Set `LOCAL_SEARCH_DIR` to the same directory. The setup script uses its explicit
@@ -74,7 +78,7 @@ files. No database password or embedding API key is required.
 
 `SqliteDatabase` provides the shared path and connection factory. Its base schema
 contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
-timeout, WAL mode, and records base schema version 4. The semantic adapter adds
+timeout, WAL mode, and records base schema version 5. The semantic adapter adds
 its derived vector/configuration tables lazily. Its own connections also enable
 foreign keys and the same busy timeout.
 
@@ -105,7 +109,7 @@ case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
 without requiring model assets. Semantic indexing of note bodies is not automatic:
 Notes tools operate on the authoritative note records, while the memory index
 stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
-adds missing tables and planning columns and sets `user_version=4`. It preserves
+adds missing tables and planning columns and sets `user_version=5`. It preserves
 existing IDs, creation order, deadlines, and actual timestamps. The migration
 copies an earlier planning preview's local deadline into `due_at` only when
 that task has no saved deadline in `due_at`. Unknown task dates remain NULL.
@@ -126,6 +130,26 @@ New note content/tags/membership and new task title/deadline are atomic writes.
 Profile clearing does not touch notes, tasks, folders or preferences. Tests use
 fresh temporary databases and populated legacy schemas; no test migrates the user's
 real database. Startup performs the migration when the updated application runs.
+
+## Calendar events
+
+Schema version 5 adds the following table and index without replacing existing data:
+
+```sql
+CREATE TABLE calendar_event (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    local_time TEXT NOT NULL
+);
+CREATE INDEX idx_calendar_event_time ON calendar_event(local_time, id);
+```
+
+`SqliteEventDAO` inserts new IDs, lists by `local_time, id`, and deletes by ID.
+`Event` validates dates and normalizes time to `uuuu-MM-dd'T'HH:mm`, with years
+0001–9999. Values are local wall-clock times, not UTC instants; changing the
+computer's time zone does not change the stored event time. Duplicate IDs fail
+rather than overwrite. Same titles and times are allowed for separate IDs.
+Migration from version 4 does not rerun the older task-deadline migration.
 
 ## Memory tables
 
@@ -190,7 +214,7 @@ automatically. Rebuild after external text edits as well.
 - Cross-language tests retrieve English exam notes using Chinese questions and
   Chinese dinner/weather notes using English questions. Food-shopping queries can
   rank dinner above groceries, so the test also checks recall within the top 3.
-- Notes and Todo have working SQLite DAOs. Calendar has use-case interfaces but no concrete storage adapter.
+- Notes, Todo, and Calendar have working SQLite DAOs. Calendar stores local event times without time-zone conversion.
   Weather uses a live Xweather client without a database cache. Legacy `MySql*DAO` classes are unused placeholders.
 
 ## Tests
