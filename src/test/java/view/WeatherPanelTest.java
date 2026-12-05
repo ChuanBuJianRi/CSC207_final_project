@@ -76,6 +76,9 @@ class WeatherPanelTest {
             assertEquals(List.of("Toronto", "Vancouver"), calls);
             assertEquals(List.of("Loading weather…", "8.0 °C"), displayed);
             assertTrue(panel.compactButton().getToolTipText().contains("Vancouver"));
+            WeatherBadge badge = (WeatherBadge) panel.sidebarButton();
+            assertEquals(WeatherReport.ConditionCode.SNOW, badge.condition());
+            assertTrue(badge.getToolTipText().contains("Vancouver"));
             return null;
         });
     }
@@ -111,6 +114,8 @@ class WeatherPanelTest {
         await(failed);
         onEdt(() -> {
             assertTrue(panel.compactButton().getToolTipText().contains("Check your internet"));
+            assertNull(((WeatherBadge) panel.sidebarButton()).summary());
+            assertEquals(WeatherReport.ConditionCode.UNKNOWN, ((WeatherBadge) panel.sidebarButton()).condition());
             assertEquals(0, find(panel, JTable.class, t -> true).getRowCount());
             return null;
         });
@@ -143,6 +148,7 @@ class WeatherPanelTest {
         await(finished);
         onEdt(() -> {
             assertEquals(List.of("Set location"), displayed);
+            assertNull(((WeatherBadge) panel.sidebarButton()).summary());
             assertEquals(0, find(panel, JTable.class, t -> true).getRowCount());
             return null;
         });
@@ -183,6 +189,7 @@ class WeatherPanelTest {
             assertEquals("3.0 °C", find(panel, JTable.class, t -> true).getValueAt(0, 2));
             assertEquals("2.0 °C", panel.compactButton().getText());
             assertTrue(panel.compactButton().getToolTipText().contains("Toronto"));
+            assertEquals("Toronto", ((WeatherBadge) panel.sidebarButton()).summary().location);
             return null;
         });
     }
@@ -196,7 +203,7 @@ class WeatherPanelTest {
     }
 
     private static List<WeatherReport> forecast(String city, double temperature) {
-        return List.of(new WeatherReport(city, LocalDate.of(2026, 11, 29), temperature, "Snow",
+        return List.of(new WeatherReport(city, LocalDate.now(), temperature, "Snow",
                 WeatherReport.ConditionCode.SNOW));
     }
 

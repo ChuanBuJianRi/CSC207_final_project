@@ -17,16 +17,28 @@ class AgentDraftCardTest {
             AgentDraftCard card = new AgentDraftCard(new AgentToolCall("c1", "add_task",
                     "{\"title\":\"CSC 236 review\",\"dueAt\":\"2026-12-18T23:59\"}"));
             assertEquals("CSC 236 review", card.titleField.getText());
-            assertEquals("2026-12-18 23:59", card.dueField.getText());
-            card.dueField.setText("2026-02-30 18:00");
-            card.confirm.doClick(0);
-            assertFalse(card.decision.isDone());
-            card.dueField.setText("2026-12-17 20:00");
+            assertEquals("2026-12-18 23:59", card.dueField.valueText());
+            card.dueField.load("2026-12-17 20:00");
             card.confirm.doClick(0);
             JSONObject approved = new JSONObject(card.decision.join().getArgumentsJson());
             assertEquals("CSC 236 review", approved.getString("title"));
             assertEquals("2026-12-17T20:00", approved.getString("dueAt"));
-            assertFalse(card.dueField.isEditable());
+            assertFalse(card.dueField.isEnabled());
+        });
+    }
+
+    @Test void sharedDeadlineValidationKeepsInvalidDraftEditableAndDisplaysTheReason() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AgentDraftCard card = new AgentDraftCard(new AgentToolCall("c1", "add_task",
+                    "{\"title\":\"Review\",\"dueAt\":\"0000-12-18\"}"));
+            card.confirm.doClick(0);
+            assertFalse(card.decision.isDone());
+            assertTrue(card.dueField.isEnabled());
+            assertEquals("Choose a valid due date or Clear before creating.", card.status.getText());
+            card.dueField.load("2026-12-18");
+            card.confirm.doClick(0);
+            JSONObject approved = new JSONObject(card.decision.join().getArgumentsJson());
+            assertEquals("2026-12-18T23:59", approved.getString("dueAt"));
         });
     }
 

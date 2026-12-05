@@ -6,6 +6,13 @@ import data_access.SqliteDatabase;
 import data_access.SqliteVectorDataAccess;
 import data_access.SqliteNoteDAO;
 import data_access.SqliteTaskDAO;
+import interface_adapter.calendar.CalendarController;
+import interface_adapter.calendar.CalendarPresenter;
+import interface_adapter.calendar.CalendarViewModel;
+import use_case.calendar.create_event.CreateEventInteractor;
+import use_case.calendar.list_events.ListEventsInteractor;
+import use_case.calendar.delete_event.DeleteEventInteractor;
+import view.CalendarPanel;
 import data_access.XweatherWeatherClient;
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentPresenter;
@@ -21,7 +28,7 @@ import interface_adapter.notes.NotesViewModel;
 import interface_adapter.notes.ReadNoteTool;
 import interface_adapter.notes.UpdateNoteTool;
 import interface_adapter.settings.SettingsController;
-import interface_adapter.todo.TodoAgentTools;
+
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
@@ -82,7 +89,7 @@ public class AppBuilder {
         TodoController todoController = buildTodoController(taskDataAccess, todoViewModel);
         TodoPanel todoPanel = new TodoPanel(todoController, todoViewModel);
         todoPanel.setPreferences(preferences);
-        List<AgentToolExecutor> todoTools = TodoAgentTools.create(taskDataAccess,
+        List<AgentToolExecutor> todoTools = TodoAgentToolFactory.create(taskDataAccess,
                 () -> SwingUtilities.invokeLater(todoController::loadTasks), todoPanel::confirmDeletion);
 
         NotesModule notes = buildNotesModule(
@@ -91,7 +98,32 @@ public class AppBuilder {
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
         notes.panel.setPreferences(preferences);
-        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController, profile, preferences);
+        return new MainFrame(buildWeatherPanel(), agentPanel, todoPanel, notes.panel, settingsController,
+                profile, preferences, buildCalendarPanel(taskDataAccess, todoController, todoViewModel));
+    }
+
+    private CalendarPanel buildCalendarPanel(SqliteTaskDAO tasks, TodoController todoController, TodoViewModel todos) {
+        use_case.calendar.TaskCalendarDataAccess store = new use_case.calendar.TaskCalendarDataAccess(
+                tasks, java.time.Clock.systemUTC(), java.time.ZoneId.systemDefault());
+        CalendarViewModel model = new CalendarViewModel();
+        CalendarPresenter presenter = new CalendarPresenter(model, SwingUtilities::invokeLater);
+        CalendarController controller = new CalendarController(new CreateEventInteractor(store, presenter),
+                new ListEventsInteractor(store, presenter), new DeleteEventInteractor(store, presenter));
+        CalendarPanel panel = new CalendarPanel(controller, model);
+        panel.setCompletionAction(todoController::setCompleted);
+        model.addPropertyChangeListener(event -> {
+            if (CalendarViewModel.EVENT_CREATED.equals(event.getPropertyName())
+                    || CalendarViewModel.EVENT_DELETED.equals(event.getPropertyName())) {
+                SwingUtilities.invokeLater(todoController::loadTasks);
+            }
+        });
+        todos.addPropertyChangeListener(event -> SwingUtilities.invokeLater(() -> {
+            if (TodoViewModel.ERROR.equals(event.getPropertyName())) {
+                presenter.prepareFailView(String.valueOf(event.getNewValue()));
+            } else panel.refresh();
+        }));
+        panel.refresh();
+        return panel;
     }
 
     private WeatherPanel buildWeatherPanel() {

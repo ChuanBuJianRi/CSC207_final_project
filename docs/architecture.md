@@ -2,9 +2,8 @@
 
 ## Scope and dependency direction
 
-This document describes the desktop baseline plus the durable workspace changes
-based on main `67de8af`. It does not assume
-that the unmerged Todo planning PR or the planned Calendar desktop flow exists.
+This document describes the integrated StudyDesk delivery: Todo planning, durable
+Notes, Calendar, Weather, and the Agent responsibility/extension refactor.
 
 The arrows below mean **source-code dependencies**, not the order of runtime calls.
 `AppBuilder` is the composition root: it constructs concrete implementations and
@@ -22,6 +21,7 @@ flowchart TB
     V -->|review boundary and DTOs| UC
     IA --> UC
     IA --> E[Entities]
+    V --> E
     DA -->|implements ports| UC
     DA --> E
     UC --> E
@@ -46,10 +46,41 @@ flowchart TB
    Swing/AWT, or JDBC.
 4. Data-access implementations do not depend on presentation or assembly.
 5. Views do not depend on concrete data access or JDBC.
+6. Agent, note and Todo tool adapters do not depend on concrete Interactors.
+7. Model protocol implementations do not perform network or database I/O.
+8. Agent use cases do not depend on network, JDBC, file or stream I/O.
 
 These checks run with the ordinary test suite. They do not prove the absence of
 business logic in a view, correct threading, all SOLID properties, or complete user
 stories. They check specific dependency constraints, not an architecture score.
+
+## Agent responsibility boundaries
+
+The detailed [Agent SOLID mapping and extension contracts](agent-interfaces.md#agent-solid-boundaries-2026-11-30)
+cover protocol strategy injection, reviewed-tool policy, prompt/history isolation,
+shared worker execution and use-case factory injection. `OpenaiClient` retains its
+public construction/settings API while delegating provider formats to narrow protocol
+implementations. The dependency overview diagram is unchanged because all extracted
+classes stay inside their existing architectural layers.
+
+## Calendar integration
+
+`AppBuilder` supplies `TaskCalendarDataAccess`, which implements the retained
+`EventDataAccessInterface` over the same `SqliteTaskDAO` used by My day and agent
+tools. The Calendar create/list/delete interactors and adapters remain in place.
+`Event` is now a display projection, with whole-hour local time, completion state,
+and optional unscheduled/date-only flags; it is not an independent live record.
+
+The presenter dispatches Calendar updates to the Swing event thread. Task view
+model notifications trigger calendar reloads; calendar creation/deletion reloads
+My day. Calendar completion uses the existing Todo controller. A refresh queued
+during a worker operation runs afterward instead of being lost.
+
+Schema version 6 imports legacy `calendar_event` rows into `task` once, preserving
+existing task IDs and retaining the original table as an archive. Calendar dates
+resolve in the workspace system zone, matching task deadlines. The projection
+uses a deadline first, then planned start or finish, and keeps undated tasks in
+All to dos.
 
 ## Durable workspace boundaries
 
@@ -210,7 +241,7 @@ refreshes the list; it no longer owns task timing or writes a second piece of me
 | --- | --- | --- | --- |
 | Dependency inversion | `AgentInteractor` receives `OpenAiGateway`, `AgentDataAccessInterface`, and `AgentToolRegistry`; Agent settings now also use ports. | Tests can replace API/storage with controlled implementations without changing use-case logic. | Startup assembly still intentionally knows concrete types. |
 | Single responsibility | Note/task interactors coordinate individual operations; DAOs own SQL; presenters own view-model output; views own widget behavior. | Changing SQL does not require moving validation or UI rendering into the DAO. | `NotesPanel` and `OpenaiClient` remain large and can be split further. |
-| Open/closed | `AgentToolDispatcher` indexes `AgentToolExecutor` implementations by name. | A normal new tool can be registered without changing the dispatch algorithm. | Creation review currently recognizes specific creation names in `AgentInteractor`; generalizing all creation tool types would require a capability/metadata contract. |
+| Open/closed | `AgentToolDispatcher` indexes `AgentToolExecutor` implementations by name. | A normal new tool can be registered without changing the dispatch algorithm. | Reviewed creation is selected by the injected `AgentToolPolicy`; additional tool types still need registration, validation, and a suitable review UI. |
 | Interface segregation | Separate task/note/weather/model ports; configuration persistence exposes only `save`. | A model client does not need to implement unrelated note or weather storage operations. | Some module interfaces group CRUD operations; split further only if actual clients need it. |
 
 For the presentation, explain dependency inversion and single responsibility in
@@ -272,13 +303,13 @@ without any existing-code change.
 | Folder hierarchy | Durable hierarchy and membership now use domain rules, an input boundary and a SQLite adapter. | Future reparenting needs cycle validation and atomic updates; no reparent UI is provided. |
 | Task timing | UTC instants persist; `Task` classifies completion timing. | Reminder scheduling and cross-time-zone profile support remain future work. |
 | Profile | Local profile and preference lifecycle persists; authenticated accounts do not exist. | Keep the local workspace distinction clear; multi-user isolation would be a separate feature. |
-| Calendar | Interactors and tests exist, but UI and concrete event storage are empty/unwired. | wzutoro: complete the end-to-end story. |
-| Threading | Agent and Weather calls use workers; several local note/task/settings operations remain synchronous. | Respective owners: introduce consistent background execution and EDT publication if I/O latency grows. |
+| Calendar | Calendar and My day share `SqliteTaskDAO` through `TaskCalendarDataAccess`; both use the workspace zone. | wzutoro: review and demonstrate the integration; editing, recurrence and reminders remain future scope. |
+| Threading | Calendar, Agent and Weather calls use workers; several local note/task/settings operations remain synchronous. | Respective owners: introduce consistent background execution and EDT publication if I/O latency grows. |
 | Provider protocols | `OpenaiClient` handles several protocols in one large class. | ChuanBuJianRi: consider separate protocol strategies when adding another provider; retain shared error/streaming contracts. |
 | Tool contracts | Some Agent boundaries carry JSON strings, and creation policy names particular tools. | ChuanBuJianRi: consider typed tool arguments/capabilities if tool diversity grows; avoid claiming provider-neutral domain semantics are complete. |
 
 These are openly recorded tradeoffs. Passing dependency tests does not erase them.
-No teammate's feature backend or database schema was rewritten to make this diagram fit.
+The Calendar integration extends existing use cases, uses a shared task store with a version-6 legacy calendar migration, and preserves the assigned story owner.
 
 ## Presentation path
 

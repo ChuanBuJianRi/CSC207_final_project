@@ -82,16 +82,11 @@ final class TodoSchedule {
     }
 
     static String durationLabel(Duration duration) {
-        long minutes = duration.toMinutes();
-        if (minutes == 0) {
-            return "<1m";
-        }
-        long days = minutes / 1440;
-        long hours = (minutes % 1440) / 60;
-        if (days > 0) {
-            return days + "d " + hours + "h";
-        }
-        return hours > 0 ? hours + "h " + minutes % 60 + "m" : minutes + "m";
+        long hours = duration.toHours();
+        if (hours == 0) return "<1h";
+        long days = hours / 24;
+        long remainder = hours % 24;
+        return days == 0 ? hours + "h" : days + "d" + (remainder == 0 ? "" : " " + remainder + "h");
     }
 
     private static ZonedDateTime target(Task task, ZonedDateTime now) {

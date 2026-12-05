@@ -17,10 +17,14 @@ public final class WeatherSummary {
     public final LocalDate forecastDate;
     public final Instant fetchedAt;
     public final ValueKind valueKind;
+    public final java.time.ZoneId locationZone;
+
+    public boolean isToday() { return forecastDate.equals(LocalDate.now(locationZone)); }
 
     WeatherSummary(GetWeatherOutputData forecast) {
         GetWeatherOutputData.Day day = forecast.getDays().get(0);
         location = forecast.getLocation();
+        locationZone = forecast.getLocationZone();
         temperatureC = day.getTemperature();
         conditionCode = day.getConditionCode();
         conditionText = day.getCondition();

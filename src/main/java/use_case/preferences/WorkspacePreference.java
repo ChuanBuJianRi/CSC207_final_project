@@ -6,7 +6,7 @@ public enum WorkspacePreference {
     TASK_SORT("NEWEST", "OLDEST", "TITLE", "DUE", "PRIORITY"),
     NOTE_SORT("UPDATED", "CREATED", "TITLE"),
     TASK_FILTER("ALL", "PENDING", "DONE"),
-    LAST_PAGE("Todo", "Notes"),
+    LAST_PAGE("Todo", "Notes", "Calendar"),
     ONBOARDING("PENDING", "DISMISSED");
 
     private final List<String> values;

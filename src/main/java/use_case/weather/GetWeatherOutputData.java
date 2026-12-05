@@ -10,12 +10,20 @@ public class GetWeatherOutputData {
     private final String location;
     private final List<Day> days;
     private final Instant fetchedAt;
+    private final java.time.ZoneId locationZone;
 
     public GetWeatherOutputData(String location, List<Day> days) {
+        this(location, days, java.time.ZoneId.systemDefault());
+    }
+
+    public GetWeatherOutputData(String location, List<Day> days, java.time.ZoneId locationZone) {
+        this.locationZone = locationZone;
         this.fetchedAt = Instant.now();
         this.location = location;
         this.days = List.copyOf(days);
     }
+
+    public java.time.ZoneId getLocationZone() { return locationZone; }
 
     public String getLocation() {
         return location;

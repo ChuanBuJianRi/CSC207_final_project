@@ -9,7 +9,7 @@ import interface_adapter.agent.AgentToolDispatcher;
 import interface_adapter.agent.AgentViewModel;
 import interface_adapter.notes.CreateNoteTool;
 import interface_adapter.notes.NotesToolCaptures;
-import interface_adapter.todo.TodoAgentTools;
+import app.TodoAgentToolFactory;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -38,7 +38,7 @@ class AgentCreationFlowTest {
         SqliteNoteDAO notes = new SqliteNoteDAO(database);
         NotesToolCaptures.Create capture = new NotesToolCaptures.Create(null);
         java.util.List<AgentToolExecutor> executors = new java.util.ArrayList<>(
-                TodoAgentTools.create(tasks, () -> { }, task -> false));
+                TodoAgentToolFactory.create(tasks, () -> { }, task -> false));
         executors.add(new CreateNoteTool(new CreateNoteInteractor(notes, capture), capture));
         AtomicInteger requests = new AtomicInteger();
         OpenAiGateway gateway = request -> requests.getAndIncrement() == 0
@@ -70,7 +70,7 @@ class AgentCreationFlowTest {
                 card.titleField.setText("My reviewed title");
                 card.bodyField.setText("# Edited content");
                 card.tagsField.setText("Study, Project");
-                card.dueField.setText("2026-12-18 23:59");
+                card.dueField.load("2026-12-18 23:59");
                 if (confirm) {
                     card.confirm.doClick(0);
                     card.confirm.doClick(0);

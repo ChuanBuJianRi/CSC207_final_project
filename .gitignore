@@ -97,3 +97,8 @@ Desktop.ini
 
 # Downloaded local search models, native libraries, and caches
 /database/local-search/
+
+# Local reference material and delivery backups (not part of the source release)
+/.local-archive/
+/task_requirements/
+/imgs/

@@ -19,5 +19,10 @@ public class AgentController {
         agentInputBoundary.execute(new AgentInputData(userMessage, model, effort, review));
     }
 
+    public void execute(String userMessage, String model, String effort, AgentCreationReview review,
+                        java.util.List<use_case.agent.AgentImage> images) {
+        agentInputBoundary.execute(new AgentInputData(userMessage, model, effort, review, images));
+    }
+
     public void clearConversation() { agentInputBoundary.clearConversation(); }
 }

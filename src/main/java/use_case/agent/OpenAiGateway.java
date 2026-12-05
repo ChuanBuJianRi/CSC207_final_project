@@ -4,6 +4,14 @@ public interface OpenAiGateway {
     OpenAiResponse complete(OpenAiRequest request);
 
     /**
+     * Whether this model accepts image attachments. The default preserves image support
+     * for existing gateways; gateways serving text-only models must override it.
+     */
+    default boolean supportsImages(String model) {
+        return true;
+    }
+
+    /**
      * Streaming variant. Implementations that do not support streaming fall
      * back to a single chunk containing the full response.
      */

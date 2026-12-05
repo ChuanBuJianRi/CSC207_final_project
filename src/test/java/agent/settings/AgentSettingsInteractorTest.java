@@ -9,6 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AgentSettingsInteractorTest {
     @Test
+    void aNewModelSelectionPolicyDoesNotChangeSettingsPersistence() {
+        ConnectionFake connection = new ConnectionFake();
+        AgentSettingsInteractor interactor = new AgentSettingsInteractor(connection, (key, url) -> { },
+                url -> "custom-model");
+        assertEquals("custom-model", interactor.getDefaultModel());
+        interactor.save("new-key", "https://new.example");
+        assertEquals("new-key", connection.getApiKey());
+        assertEquals("custom-model", interactor.getDefaultModel());
+    }
+
+    @Test
     void failedPersistenceLeavesTheActiveConnectionUnchanged() {
         ConnectionFake connection = new ConnectionFake();
         AgentSettingsInteractor interactor = new AgentSettingsInteractor(connection, (key, url) -> {

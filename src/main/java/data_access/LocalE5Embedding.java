@@ -82,7 +82,7 @@ public final class LocalE5Embedding implements MemoryEmbedding {
         if (!Files.isRegularFile(directory.resolve("model.onnx"))
                 || !Files.isRegularFile(directory.resolve("tokenizer.json"))) {
             throw new IllegalStateException("Local search model files are missing. "
-                    + "Run python3 database/setup_local_search.py first (see database/README.md).");
+                    + "Run java database/SetupLocalSearch.java first (see database/README.md).");
         }
         // Keep DJL's extracted native tokenizer library alongside the local assets.
         if (System.getProperty("DJL_CACHE_DIR") == null && System.getenv("DJL_CACHE_DIR") == null) {

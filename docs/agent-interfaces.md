@@ -14,8 +14,36 @@ AgentInteractor -> AgentOutputBoundary (AgentPresenter) -> AgentViewModel -> Age
                       ^ OpenAiStreamListener (chunks)
 ```
 
-`AppBuilder` creates every object. `AgentInteractor` depends only on the
-interfaces in `use_case.agent`.
+`AppBuilder` and `TodoAgentToolFactory` assemble the feature boundaries.
+`AgentInteractor` orchestrates each turn through use-case interfaces and owns bounded
+conversation state; transport, rendering and provider JSON stay outside the use case.
+
+## Agent SOLID boundaries (2026-11-30)
+
+| Principle | Implementation | Verification |
+| --- | --- | --- |
+| Single responsibility | `AgentInteractor` coordinates a turn; `StudyAgentPrompt` builds context; `ConversationHistory` owns bounded history; `ReviewedToolSession` manages review/deduplication. `OpenaiClient` transports HTTP while `OpenAiProtocol`, `GeminiProtocol` and `ClaudeProtocol` own their wire formats. | Existing chat, streaming, tool and creation-flow regression tests remain in place. |
+| Open/closed | Inject `ModelProtocolResolver`, `AgentPrompt`, `AgentToolPolicy` or `DefaultModelSelector`. Registration/configuration supplies new protocols and reviewed tools without editing the orchestration loops. | A fourth protocol runs through a local HTTP server using the unchanged client; a new reviewed event tool confirms/discards and deduplicates through the unchanged Agent. |
+| Liskov substitution | Protocols return the same provider-neutral response type; malformed/empty/error responses fail consistently. Synchronous gateways have a documented single-chunk streaming fallback. | Parameterized shared protocol contracts plus gateway fallback tests preserve text, tool calls and failure semantics. |
+| Interface segregation | Request execution, output presentation, review, tool dispatch, model configuration, model selection and embedding have separate purpose-specific interfaces. Tool adapters receive factories typed to each use case's own input/output boundary. | Compilation and architecture checks reject adapter dependencies on concrete Interactors. |
+| Dependency inversion | `TodoAgentToolFactory` creates concrete Todo Interactors in `app`; adapters only invoke injected boundaries. The memory store receives a `MemoryEmbedding` port. Swing never imports concrete network/database adapters. | Eight architecture rules, including Agent I/O isolation and protocol/transport separation. |
+
+`AgentRequestRunner` owns background execution and delivers exactly one completion
+on Swing's EDT. Panels retain layout and control state; `NoteAgentPrompts` and
+`CreationDraft` translate note commands and editable fields without Swing dependencies.
+`MarkdownTranscript` renders chat, and `ChatCreationReview` bridges the worker to the
+editable card. Settings persistence remains separate from model-default selection.
+
+To add a provider, implement `data_access.agent.ModelProtocol`, register it with a
+`ModelProtocolRegistry` (or supply a resolver), and inject it into `OpenaiClient`.
+To add a reviewed tool, register its executor and supply an `AgentToolPolicy` requiring
+review; provide the corresponding review UI if it needs a new form. The current draft
+card deliberately supports note and task fields only. Tests use an injected review
+handler for the extension example; the separate Calendar UI uses its own event use cases.
+
+Local HTTP fixtures verify format compatibility, not live provider availability.
+Local semantic search remains behind its existing port; optional native tests require
+installed E5/sqlite-vec assets. See [quality evidence](quality.md).
 
 ## Use case layer (`use_case.agent`)
 
@@ -45,8 +73,8 @@ Constructors: `AgentInputData(userMessage, model)` sets effort to `""`;
 `AgentCreationReview.review(AgentToolCall)` runs on the Agent worker and returns the
 user-edited call, or null to discard it. `completed(AgentToolResult)` receives the raw
 save outcome before reviewed fields are appended to the model-facing result. The view
-uses a successful task result's ID to apply the reviewed deadline to My day's session
-state. Call ID and tool name must be preserved; changing them rejects the draft.
+uses a successful task result's ID to refresh My day. The task tool already persists
+the reviewed deadline with the task. Call ID and tool name must be preserved; changing them rejects the draft.
 
 ### `AgentOutputBoundary`
 
@@ -71,10 +99,26 @@ Implemented by `AgentPresenter`.
 
 ```java
 OpenAiResponse complete(OpenAiRequest request);
+default boolean supportsImages(String model) { return true; }
 ```
 
-Implemented by `data_access.OpenaiClient`. It must not throw; failures come
-back as `OpenAiResponse.failure(...)`.
+Implemented by `data_access.OpenaiClient`. Expected connection, HTTP and malformed-response
+failures return `OpenAiResponse.failure(...)`; unexpected worker exceptions are reported
+once by `AgentRequestRunner`, without reusing a previous response.
+
+`AgentInteractor` queries `supportsImages(model)` once per turn to reject new
+attachments or omit earlier images when using a text-only model. It does not
+inspect provider names. Omission applies only to the outgoing request: switching
+back to an image-capable model retains the original images in conversation history.
+
+`OpenaiClient` delegates the capability to the same `ModelProtocolResolver` used
+for requests. `ModelProtocol.supportsImages()` defaults to true for compatibility;
+text-only protocols override it. For OpenAI-compatible endpoints, register
+`new OpenAiProtocol(reasoningEffort, images)` to configure the two capabilities
+independently. The default `deepseek-` registration uses `(false, false)`.
+New text-only models or image-capable variants can be registered with their own
+prefixes (longest prefix wins), without changing the interactor or HTTP transport.
+Capability queries use local configuration and do not require credentials or network I/O.
 
 `OpenAiRequest` holds `model`, a list of `AgentMessage`s, `effort`, and a list
 of `AgentToolDefinition`s. The legacy `(model, userMessage[, effort])`
@@ -149,7 +193,7 @@ List<Memory> findRelevant(String query);
 | `SqliteDataAccess` | Shared database-path configuration | Text-only memory utility with `findById`; not the active semantic adapter. |
 | `VectorDataAccess` | `VECTOR_DB_URL`, `VECTOR_DB_API_KEY` | Unused remote-client prototype. |
 
-Run `python3 database/setup_local_search.py` once before using semantic retrieval.
+Run `java database/SetupLocalSearch.java` once before using semantic retrieval.
 The model is loaded lazily in the Agent background worker. Existing memory rows
 without vectors are indexed on first use. Both panels share one provider and
 store; note CRUD remains independent of embedding files.

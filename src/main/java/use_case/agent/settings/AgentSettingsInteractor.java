@@ -1,13 +1,20 @@
 package use_case.agent.settings;
 
-import java.util.Locale;
+import java.util.Objects;
 
 /** Saves Agent configuration before changing the active model connection. */
 public final class AgentSettingsInteractor implements AgentSettingsInputBoundary {
     private final ModelConfiguration connection;
     private final AgentSettingsDataAccess settings;
+    private final DefaultModelSelector models;
 
     public AgentSettingsInteractor(ModelConfiguration connection, AgentSettingsDataAccess settings) {
+        this(connection, settings, ConfiguredModelSelector.defaults());
+    }
+
+    public AgentSettingsInteractor(ModelConfiguration connection, AgentSettingsDataAccess settings,
+                                   DefaultModelSelector models) {
+        this.models = Objects.requireNonNull(models);
         this.connection = connection;
         this.settings = settings;
     }
@@ -24,17 +31,7 @@ public final class AgentSettingsInteractor implements AgentSettingsInputBoundary
 
     @Override
     public String getDefaultModel() {
-        String url = getBaseUrl() == null ? "" : getBaseUrl().toLowerCase(Locale.ROOT);
-        if (url.contains("deepseek")) {
-            return "deepseek-chat";
-        }
-        if (url.contains("generativelanguage") || url.contains("gemini")) {
-            return "gemini-3.8-flash";
-        }
-        if (url.contains("anthropic") || url.contains("claude")) {
-            return "claude-opus-5-5";
-        }
-        return "gpt-6.1-sol";
+        return models.select(getBaseUrl());
     }
 
     @Override

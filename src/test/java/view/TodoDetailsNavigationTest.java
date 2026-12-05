@@ -83,6 +83,47 @@ class TodoDetailsNavigationTest {
         });
     }
 
+    @Test
+    void changingTagsPreservesHistoricalTimesAndWheelSelectionsSaveWithTheTask() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            InMemoryTaskDAO store = new InMemoryTaskDAO();
+            TodoViewModel model = new TodoViewModel();
+            TodoPresenter presenter = new TodoPresenter(model);
+            TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
+                    new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
+                    new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter),
+                    new TaskDetailsInteractor(store, presenter), new PlanTaskInteractor(store, presenter));
+            java.time.Instant deadline = java.time.Instant.parse("2026-12-18T22:37:22Z");
+            entity.TaskDetails oldDetails = new entity.TaskDetails(entity.TaskDate.parse("2026-12-18T10:25"),
+                    entity.TaskDate.parse("2026-12-18T12:10"), 105, entity.TaskDetails.Priority.NORMAL, "", "");
+            store.save(new entity.Task("legacy", "Historical task", false, null, deadline, null, null, oldDetails));
+            TodoPanel panel = new TodoPanel(controller, model, parent -> TodoDetailsPanel.UnsavedDecision.SAVE);
+            find(panel, JList.class, list -> true).setSelectedIndex(0);
+            click(panel, "Details");
+            field(panel, "Tags").setText("Study");
+            assertTrue(panel.closeDetails());
+            entity.Task saved = store.findAll().get(0);
+            assertEquals(deadline, saved.getDueAt());
+            assertEquals("2026-12-18T10:25", saved.getDetails().getPlannedStart().toString());
+            assertEquals(105, saved.getDetails().getEstimateMinutes());
+
+            click(panel, "Details");
+            DateTimeField start = (DateTimeField) find(panel, JLabel.class,
+                    label -> "Planned start".equals(label.getText())).getLabelFor();
+            DateTimePicker wheels = new DateTimePicker(start.value(), true);
+            wheels.hour.setValue(9);
+            start.setValue(wheels.value());
+            DurationField duration = (DurationField) find(panel, JLabel.class,
+                    label -> "Estimated duration".equals(label.getText())).getLabelFor();
+            duration.setMinutes(180);
+            assertTrue(panel.closeDetails());
+            saved = store.findAll().get(0);
+            assertEquals("2026-12-18T09:00", saved.getDetails().getPlannedStart().toString());
+            assertEquals(180, saved.getDetails().getEstimateMinutes());
+            assertEquals(deadline, saved.getDueAt());
+        });
+    }
+
     private static void click(Container root, String text) {
         find(root, JButton.class, button -> text.equals(button.getText())).doClick(0);
     }

@@ -20,6 +20,14 @@ public final class WorkspaceIcon implements Icon {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setColor(color); g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (kind) {
+            case "calendar":
+                g.drawRoundRect(3, 5, 18, 16, 3, 3);
+                g.drawLine(3, 10, 21, 10);
+                g.drawLine(8, 2, 8, 7);
+                g.drawLine(16, 2, 16, 7);
+                g.fillRect(7, 13, 3, 3);
+                g.fillRect(14, 13, 3, 3);
+                break;
             case "sparkles":
                 sparkle(g, 9, 13, 7);
                 sparkle(g, 19, 5, 3.5);
