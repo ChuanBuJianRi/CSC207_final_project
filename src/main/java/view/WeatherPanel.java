@@ -25,6 +25,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
@@ -60,7 +61,7 @@ public class WeatherPanel extends JPanel {
     private final JTextArea locationLabel = new JTextArea("Your forecast");
     private final JLabel dateLabel = label("", 13, Font.PLAIN, new Color(231, 241, 255));
     private final JLabel temperatureLabel = label("", 37, Font.BOLD, Color.WHITE);
-    private final JLabel conditionLabel = label("", 14, Font.PLAIN, Color.WHITE);
+    private final JTextArea conditionLabel = new JTextArea();
     private final JLabel heroIcon = new JLabel();
     private final JLabel emptyTitle = label("Your forecast starts here", 19, Font.BOLD, TEXT);
     private final JLabel emptyDetail = label("Search for a city to see the week ahead.", 13, Font.PLAIN, MUTED);
@@ -89,7 +90,7 @@ public class WeatherPanel extends JPanel {
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
 
-        JPanel top = new JPanel(new BorderLayout(0, 14));
+        JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setOpaque(false);
         top.add(buildHeading(), BorderLayout.NORTH);
         top.add(buildSearch(), BorderLayout.CENTER);
@@ -133,7 +134,7 @@ public class WeatherPanel extends JPanel {
     }
 
     private JPanel buildSearch() {
-        JPanel fields = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel fields = new JPanel(new GridLayout(1, 3, 12, 0));
         fields.setOpaque(false);
         fields.add(field("City", "Toronto", cityInput));
         fields.add(field("Province / State (opt.)", "Ontario or ON", provinceInput));
@@ -145,18 +146,21 @@ public class WeatherPanel extends JPanel {
         searchButton.setForeground(Color.WHITE);
         searchButton.setOpaque(true);
         searchButton.setBorderPainted(false);
-        searchButton.setPreferredSize(new Dimension(0, 39));
+        searchButton.setPreferredSize(new Dimension(searchButton.getPreferredSize().width, 39));
         searchButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        JPanel action = new JPanel(new BorderLayout(0, 6));
+        JPanel action = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         action.setOpaque(false);
-        action.add(label(" ", 12, Font.BOLD, MUTED), BorderLayout.NORTH);
-        action.add(searchButton, BorderLayout.CENTER);
-        fields.add(action);
+        action.add(searchButton);
+
+        JPanel content = new JPanel(new BorderLayout(0, 6));
+        content.setOpaque(false);
+        content.add(fields, BorderLayout.NORTH);
+        content.add(action, BorderLayout.SOUTH);
 
         RoundedPanel form = new RoundedPanel(new BorderLayout(), Color.WHITE, LINE);
         form.setBorder(BorderFactory.createEmptyBorder(14, 17, 14, 17));
-        form.add(fields, BorderLayout.CENTER);
+        form.add(content, BorderLayout.CENTER);
         return form;
     }
 
@@ -182,7 +186,7 @@ public class WeatherPanel extends JPanel {
         content.setOpaque(false);
 
         GradientPanel hero = new GradientPanel(new BorderLayout(0, 18));
-        hero.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        hero.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
         hero.setPreferredSize(new Dimension(252, 0));
         JPanel description = new JPanel();
         description.setOpaque(false);
@@ -190,7 +194,7 @@ public class WeatherPanel extends JPanel {
         JLabel eyebrow = label("DAILY AVERAGE FORECAST", 11, Font.BOLD, new Color(225, 239, 255));
         eyebrow.setAlignmentX(Component.LEFT_ALIGNMENT);
         description.add(eyebrow);
-        description.add(Box.createVerticalStrut(12));
+        description.add(Box.createVerticalStrut(8));
         locationLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 21));
         locationLabel.setForeground(Color.WHITE);
         locationLabel.setOpaque(false);
@@ -207,6 +211,15 @@ public class WeatherPanel extends JPanel {
         dateLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         description.add(dateLabel);
         description.add(Box.createVerticalStrut(3));
+        conditionLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        conditionLabel.setForeground(Color.WHITE);
+        conditionLabel.setOpaque(false);
+        conditionLabel.setEditable(false);
+        conditionLabel.setFocusable(false);
+        conditionLabel.setLineWrap(true);
+        conditionLabel.setWrapStyleWord(true);
+        conditionLabel.setRows(2);
+        conditionLabel.setBorder(BorderFactory.createEmptyBorder());
         conditionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         description.add(conditionLabel);
         hero.add(description, BorderLayout.NORTH);
@@ -396,6 +409,7 @@ public class WeatherPanel extends JPanel {
         dateLabel.setText(first.get(0) + " · " + first.get(1));
         temperatureLabel.setText(first.get(2));
         conditionLabel.setText(first.get(3));
+        conditionLabel.setToolTipText(first.get(3));
         WeatherSummary summary = viewModel.getSummary();
         String icon = summary == null
                 ? iconFor(first.get(3)) : summary.conditionCode.name().toLowerCase(Locale.ROOT);
