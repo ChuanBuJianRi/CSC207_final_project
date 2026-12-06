@@ -1,28 +1,38 @@
 package workspace;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import data_access.SqliteDatabase;
 import data_access.SqliteFolderDAO;
 import data_access.SqliteNoteDAO;
 import data_access.SqlitePreferenceDAO;
 import data_access.SqliteProfileDAO;
 import data_access.SqliteTaskDAO;
+
 import entity.Note;
 import entity.Task;
+
 import interface_adapter.notes.FolderController;
 import interface_adapter.profile.ProfileController;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
 import use_case.notes.folders.FolderInteractor;
 import use_case.preferences.PreferenceInteractor;
 import use_case.preferences.WorkspacePreference;
 import use_case.profile.ProfileInteractor;
+
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.List;
-import static org.junit.jupiter.api.Assertions.*;
 
 class DurableWorkspaceTest {
     @TempDir Path directory;
@@ -32,8 +42,13 @@ class DurableWorkspaceTest {
         database.initializeSchema();
         return database;
     }
-    private Note note(String id) { return new Note(id, "Study", "# Original text", List.of("course"), now, now); }
-    private FolderController folders(SqliteDatabase db) { return new FolderController(new FolderInteractor(new SqliteFolderDAO(db))); }
+    private Note note(String id) {
+        return new Note(id, "Study", "# Original text", List.of("course"), now, now);
+    }
+
+    private FolderController folders(SqliteDatabase db) {
+        return new FolderController(new FolderInteractor(new SqliteFolderDAO(db)));
+    }
 
     @Test void restoresProfileAndPreferencesAndClearsOnlyProfile() {
         SqliteDatabase db = database();
@@ -71,7 +86,9 @@ class DurableWorkspaceTest {
         tasks.markCompleted("new", completed.plusSeconds(9000));
         tasks.rename("new", "Renamed task");
         List<Task> restored = new SqliteTaskDAO(database()).findAll();
-        assertEquals(List.of("old", "new"), restored.stream().map(Task::getId).collect(java.util.stream.Collectors.toList()));
+        assertEquals(
+                List.of("old", "new"),
+                restored.stream().map(Task::getId).collect(java.util.stream.Collectors.toList()));
         Task task = restored.get(1);
         assertEquals(now, task.getCreatedAt());
         assertEquals(now.plusSeconds(3600), task.getDueAt());
@@ -119,7 +136,8 @@ class DurableWorkspaceTest {
         FolderController reopened = folders(database());
         assertEquals("Archive / School / Course", reopened.folderPath(course));
         assertEquals(course, reopened.noteFolder("n"));
-        assertEquals("# Original text", new SqliteNoteDAO(db).findById("n").orElseThrow().getMarkdown());
+        assertEquals(
+                "# Original text", new SqliteNoteDAO(db).findById("n").orElseThrow().getMarkdown());
         assertThrows(IllegalArgumentException.class, () -> reopened.moveFolder(target, course));
         assertEquals(FolderController.ALL, folders(database()).parentFolder(target));
         reopened.moveFolder(school, FolderController.ALL);
@@ -132,11 +150,17 @@ class DurableWorkspaceTest {
         String parent = folders.createFolder("School");
         SqliteNoteDAO notes = new SqliteNoteDAO(db);
         notes.saveInFolder(note("existing"), parent);
-        assertThrows(IllegalStateException.class, () -> notes.saveInFolder(note("new"), "missing-folder"));
+        assertThrows(
+                IllegalStateException.class,
+                () -> notes.saveInFolder(note("new"), "missing-folder"));
         assertTrue(notes.findById("new").isEmpty());
-        assertThrows(IllegalStateException.class, () -> new SqliteFolderDAO(db).moveNote("existing", "missing-folder"));
+        assertThrows(
+                IllegalStateException.class,
+                () -> new SqliteFolderDAO(db).moveNote("existing", "missing-folder"));
         assertTrue(folders(db).includes(parent, "existing"));
-        assertThrows(IllegalStateException.class, () -> new SqliteFolderDAO(db).moveNote("missing-note", parent));
+        assertThrows(
+                IllegalStateException.class,
+                () -> new SqliteFolderDAO(db).moveNote("missing-note", parent));
         new SqliteFolderDAO(db).moveNote("existing", FolderController.INBOX);
         assertTrue(folders(db).includes(FolderController.INBOX, "existing"));
     }
@@ -144,31 +168,45 @@ class DurableWorkspaceTest {
     @Test void upgradesPopulatedVersionTwoDatabaseRepeatedlyAndPreservesUnknownDates() throws Exception {
         SqliteDatabase db = new SqliteDatabase(directory.resolve("workspace.db"));
         try (Connection connection = db.connect(); Statement sql = connection.createStatement()) {
-            sql.execute("CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, completed INTEGER NOT NULL)");
-            sql.execute("INSERT INTO task VALUES (9, 'pending', 'Legacy pending', 0), (12, 'done', 'Legacy done', 1)");
+            sql.execute(
+                    "CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL"
+                        + " UNIQUE, title TEXT NOT NULL, completed INTEGER NOT NULL)");
+            sql.execute(
+                    "INSERT INTO task VALUES (9, 'pending', 'Legacy pending', 0), (12, 'done',"
+                        + " 'Legacy done', 1)");
             sql.execute("PRAGMA user_version = 2");
         }
-        db.initializeSchema(); db.initializeSchema();
+        db.initializeSchema();
+        db.initializeSchema();
         List<Task> tasks = new SqliteTaskDAO(db).findAll();
         assertEquals(2, tasks.size());
         assertEquals("pending", tasks.get(0).getId());
         assertTrue(tasks.get(1).isCompleted());
         assertNull(tasks.get(0).getCreatedAt());
         assertNull(tasks.get(1).getCompletedAt());
-        try (Connection connection = db.connect(); Statement sql = connection.createStatement();
-             ResultSet rows = sql.executeQuery("SELECT creation_order FROM task ORDER BY creation_order")) {
-            assertTrue(rows.next()); assertEquals(9, rows.getInt(1));
-            assertTrue(rows.next()); assertEquals(12, rows.getInt(1));
+        try (Connection connection = db.connect();
+                Statement sql = connection.createStatement();
+                ResultSet rows =
+                        sql.executeQuery(
+                                "SELECT creation_order FROM task ORDER BY creation_order")) {
+            assertTrue(rows.next());
+            assertEquals(9, rows.getInt(1));
+            assertTrue(rows.next());
+            assertEquals(12, rows.getInt(1));
         }
     }
 
     @Test void refusesNewerSchemaInsteadOfDowngradingIt() throws Exception {
         SqliteDatabase db = new SqliteDatabase(directory.resolve("workspace.db"));
-        try (Connection connection = db.connect(); Statement sql = connection.createStatement()) { sql.execute("PRAGMA user_version = 99"); }
+        try (Connection connection = db.connect();
+                Statement sql = connection.createStatement()) {
+            sql.execute("PRAGMA user_version = 99");
+        }
         assertThrows(IllegalStateException.class, db::initializeSchema);
         try (Connection connection = db.connect(); Statement sql = connection.createStatement();
              ResultSet rows = sql.executeQuery("PRAGMA user_version")) {
-            assertTrue(rows.next()); assertEquals(99, rows.getInt(1));
+            assertTrue(rows.next());
+            assertEquals(99, rows.getInt(1));
         }
     }
 }

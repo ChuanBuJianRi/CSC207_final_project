@@ -39,7 +39,9 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface, TaskDetai
     }
 
     @Override public synchronized Optional<Task> setCompletion(String taskId, boolean completed, java.time.Instant at) {
-        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, current) -> current.withCompletion(completed, at)));
+        return Optional.ofNullable(
+                tasks.computeIfPresent(
+                        taskId, (id, current) -> current.withCompletion(completed, at)));
     }
 
     @Override public synchronized Optional<Task> setDueAt(String taskId, java.time.Instant at) {
@@ -48,12 +50,17 @@ public final class InMemoryTaskDAO implements TaskDataAccessInterface, TaskDetai
 
     @Override
     public synchronized Optional<Task> markStarted(String taskId) {
-        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withStartedAt(java.time.Instant.now())));
+        return Optional.ofNullable(
+                tasks.computeIfPresent(
+                        taskId, (id, task) -> task.withStartedAt(java.time.Instant.now())));
     }
 
     @Override
-    public synchronized Optional<Task> updateDetails(String taskId, TaskDetails details, java.time.Instant deadline, String title) {
-        return Optional.ofNullable(tasks.computeIfPresent(taskId, (id, task) -> task.withDetails(details, deadline, title)));
+    public synchronized Optional<Task> updateDetails(
+            String taskId, TaskDetails details, java.time.Instant deadline, String title) {
+        return Optional.ofNullable(
+                tasks.computeIfPresent(
+                        taskId, (id, task) -> task.withDetails(details, deadline, title)));
     }
 
     @Override

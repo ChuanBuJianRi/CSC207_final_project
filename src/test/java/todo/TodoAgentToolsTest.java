@@ -57,16 +57,30 @@ class TodoAgentToolsTest {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
         database.initializeSchema();
         store = new SqliteTaskDAO(database);
-        dispatcher = new AgentToolDispatcher(TodoAgentToolFactory.create(store, refreshes::incrementAndGet, task -> true));
+        dispatcher =
+                new AgentToolDispatcher(
+                        TodoAgentToolFactory.create(
+                                store, refreshes::incrementAndGet, task -> true));
     }
 
     @Test
     void declaresTheTodoToolsAndTheirRequiredFields() {
         List<AgentToolDefinition> definitions = dispatcher.getDefinitions();
-        assertEquals(List.of("add_task", "list_tasks", "complete_task", "edit_task", "delete_task"), definitions.stream()
-                .map(AgentToolDefinition::getName).collect(Collectors.toList()));
-        assertEquals("title", new JSONObject(definitions.get(0).getParametersJson()).getJSONArray("required").get(0));
-        assertEquals("taskId", new JSONObject(definitions.get(2).getParametersJson()).getJSONArray("required").get(0));
+        assertEquals(
+                List.of("add_task", "list_tasks", "complete_task", "edit_task", "delete_task"),
+                definitions.stream()
+                        .map(AgentToolDefinition::getName)
+                        .collect(Collectors.toList()));
+        assertEquals(
+                "title",
+                new JSONObject(definitions.get(0).getParametersJson())
+                        .getJSONArray("required")
+                        .get(0));
+        assertEquals(
+                "taskId",
+                new JSONObject(definitions.get(2).getParametersJson())
+                        .getJSONArray("required")
+                        .get(0));
     }
 
     @Test
@@ -80,12 +94,18 @@ class TodoAgentToolsTest {
         assertEquals(second, listed.getJSONObject(1).getString("id"));
         assertEquals(2, refreshes.get());
 
-        JSONObject completed = payload(call(dispatcher, "complete_task", new JSONObject().put("taskId", second).toString()));
+        JSONObject completed =
+                payload(
+                        call(
+                                dispatcher,
+                                "complete_task",
+                                new JSONObject().put("taskId", second).toString()));
         assertEquals(second, completed.getString("id"));
         assertTrue(completed.getBoolean("completed"));
         assertEquals(3, refreshes.get());
 
-        List<Task> reopened = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
+        List<Task> reopened =
+                new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
         assertEquals(2, reopened.size());
         assertFalse(reopened.get(0).isCompleted());
         assertTrue(reopened.get(1).isCompleted());
@@ -96,7 +116,8 @@ class TodoAgentToolsTest {
         assertFalse(call(dispatcher, "list_tasks", "[1]").isSuccess());
         assertFalse(call(dispatcher, "add_task", "{\"title\": \"   \"}").isSuccess());
         assertFalse(call(dispatcher, "add_task", "{\"title\": 12}").isSuccess());
-        assertFalse(call(dispatcher, "complete_task", "{\"title\": \"Review CSC207\"}").isSuccess());
+        assertFalse(
+                call(dispatcher, "complete_task", "{\"title\": \"Review CSC207\"}").isSuccess());
         assertFalse(call(dispatcher, "complete_task", "{\"taskId\": \"unknown\"}").isSuccess());
 
         assertEquals(0, refreshes.get());
@@ -107,7 +128,8 @@ class TodoAgentToolsTest {
     @Test
     void acceptsDateOnlyDeadlinesAndRejectsInvalidDatesBeforeSaving() {
         LocalDate day = LocalDate.of(2026, 12, 1);
-        JSONObject arguments = new JSONObject().put("title", "Review notes").put("dueAt", "2026-02-30");
+        JSONObject arguments =
+                new JSONObject().put("title", "Review notes").put("dueAt", "2026-02-30");
         AgentToolResult invalid = call(dispatcher, "add_task", arguments.toString());
         assertFalse(invalid.isSuccess());
         assertTrue(store.findAll().isEmpty());
@@ -126,12 +148,18 @@ class TodoAgentToolsTest {
         JSONObject id = new JSONObject().put("taskId", taskId);
         payload(call(dispatcher, "complete_task", id.toString()));
 
-        JSONObject updated = payload(call(dispatcher, "edit_task", id.put("title", "  Final review  ").toString()));
+        JSONObject updated =
+                payload(
+                        call(
+                                dispatcher,
+                                "edit_task",
+                                id.put("title", "  Final review  ").toString()));
         assertEquals(taskId, updated.getString("id"));
         assertEquals("Final review", updated.getString("title"));
         assertTrue(updated.getBoolean("completed"));
 
-        SqliteTaskDAO reopenedStore = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db")));
+        SqliteTaskDAO reopenedStore =
+                new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db")));
         assertEquals("Final review", reopenedStore.findAll().get(0).getTitle());
         assertFalse(call(dispatcher, "edit_task", id.put("title", "  ").toString()).isSuccess());
         assertEquals("Final review", reopenedStore.findAll().get(0).getTitle());
@@ -151,7 +179,8 @@ class TodoAgentToolsTest {
         assertFalse(call(dispatcher, "delete_task", id.toString()).isSuccess());
         assertEquals(beforeDelete + 1, refreshes.get());
 
-        List<Task> reopened = new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
+        List<Task> reopened =
+                new SqliteTaskDAO(new SqliteDatabase(tempDir.resolve("notes.db"))).findAll();
         assertEquals(1, reopened.size());
         assertEquals(otherId, reopened.get(0).getId());
         assertEquals("Review CSC207", reopened.get(0).getTitle());
@@ -179,7 +208,12 @@ class TodoAgentToolsTest {
             assertFalse(displayedTask(panel).isCompleted());
         });
 
-        assertTrue(call(uiDispatcher, "complete_task", new JSONObject().put("taskId", taskId).toString()).isSuccess());
+        assertTrue(
+                call(
+                                uiDispatcher,
+                                "complete_task",
+                                new JSONObject().put("taskId", taskId).toString())
+                        .isSuccess());
         SwingUtilities.invokeAndWait(() -> {
             assertTrue(displayedTask(panel).isCompleted());
             assertEquals("Unsubmitted draft", titleField(panel).getText());

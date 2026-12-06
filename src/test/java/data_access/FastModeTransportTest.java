@@ -1,17 +1,23 @@
 package data_access;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.sun.net.httpserver.HttpServer;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+
+import use_case.agent.AgentImage;
+import use_case.agent.AgentMessage;
+import use_case.agent.OpenAiRequest;
+import use_case.agent.OpenAiResponse;
+
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import org.json.JSONObject;
-import org.junit.jupiter.api.Test;
-import use_case.agent.OpenAiRequest;
-import use_case.agent.OpenAiResponse;
-import use_case.agent.AgentImage;
-import use_case.agent.AgentMessage;
-import static org.junit.jupiter.api.Assertions.*;
 
 class FastModeTransportTest {
     @Test void fallbackRetainsImagesAndAuthenticationForBothProviders() throws Exception {
@@ -20,12 +26,24 @@ class FastModeTransportTest {
                 boolean claude = model.startsWith("claude");
                 String speedKey = claude ? "speed" : "service_tier";
                 fixture.statuses = new int[]{422, 200};
-                fixture.responses = new String[]{"{\"error\":{\"message\":\"Unsupported " + speedKey + "\"}}",
-                    claude ? "{\"content\":[{\"type\":\"text\",\"text\":\"OK\"}]}"
-                        : "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}"};
+                fixture.responses =
+                        new String[] {
+                            "{\"error\":{\"message\":\"Unsupported " + speedKey + "\"}}",
+                            claude
+                                    ? "{\"content\":[{\"type\":\"text\",\"text\":\"OK\"}]}"
+                                    : "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}"
+                        };
                 AgentImage image = new AgentImage("diagram.png", "image/png", new byte[]{1, 2, 3});
-                OpenAiResponse response = fixture.client().complete(new OpenAiRequest(model,
-                        List.of(AgentMessage.user("Explain", List.of(image))), "medium", List.of()));
+                OpenAiResponse response =
+                        fixture.client()
+                                .complete(
+                                        new OpenAiRequest(
+                                                model,
+                                                List.of(
+                                                        AgentMessage.user(
+                                                                "Explain", List.of(image))),
+                                                "medium",
+                                                List.of()));
                 assertTrue(response.isSuccess());
                 assertEquals(2, fixture.bodies.size());
                 JSONObject first = fixture.bodies.get(0);
@@ -45,8 +63,12 @@ class FastModeTransportTest {
         for (int status : new int[]{401, 429, 500, 503}) {
             try (Fixture fixture = new Fixture()) {
                 fixture.statuses = new int[]{status};
-                fixture.responses = new String[]{"{\"error\":{\"message\":\"service_tier unavailable\"}}"};
-                assertFalse(fixture.client().complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium")).isSuccess());
+                fixture.responses =
+                        new String[] {"{\"error\":{\"message\":\"service_tier unavailable\"}}"};
+                assertFalse(
+                        fixture.client()
+                                .complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium"))
+                                .isSuccess());
                 assertEquals(1, fixture.bodies.size(), "Unexpected retry for HTTP " + status);
             }
         }
@@ -55,7 +77,10 @@ class FastModeTransportTest {
     @Test void unrelatedValidationErrorsAreNotRetried() throws Exception {
         try (Fixture fixture = new Fixture()) {
             fixture.responses = new String[]{"{\"error\":{\"message\":\"Invalid image format\"}}"};
-            assertFalse(fixture.client().complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium")).isSuccess());
+            assertFalse(
+                    fixture.client()
+                            .complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium"))
+                            .isSuccess());
             assertEquals(1, fixture.bodies.size());
         }
     }
@@ -63,7 +88,10 @@ class FastModeTransportTest {
     @Test void standardSpeedFailureStopsAfterOneRetry() throws Exception {
         try (Fixture fixture = new Fixture()) {
             fixture.responses = new String[]{"{\"error\":{\"message\":\"Unknown service_tier\"}}"};
-            assertFalse(fixture.client().complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium")).isSuccess());
+            assertFalse(
+                    fixture.client()
+                            .complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium"))
+                            .isSuccess());
             assertEquals(2, fixture.bodies.size());
             assertFalse(fixture.bodies.get(1).has("service_tier"));
         }
@@ -72,10 +100,14 @@ class FastModeTransportTest {
     @Test void aStreamWithOutputIsNeverReplayedAsAStandardSpeedRequest() throws Exception {
         try (Fixture fixture = new Fixture()) {
             fixture.statuses = new int[]{200};
-            fixture.responses = new String[]{"data: {\"choices\":[{\"delta\":{\"content\":\"Partial\"}}]}\n\n"
-                    + "data: {\"error\":{\"message\":\"service_tier unavailable\"}}\n\n"};
+            fixture.responses =
+                    new String[] {
+                        "data: {\"choices\":[{\"delta\":{\"content\":\"Partial\"}}]}\n\n"
+                                + "data: {\"error\":{\"message\":\"service_tier unavailable\"}}\n\n"
+                    };
             List<String> chunks = new ArrayList<>();
-            fixture.client().complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium"), chunks::add);
+            fixture.client()
+                    .complete(new OpenAiRequest("gpt-6.1-sol", "Hi", "medium"), chunks::add);
             assertEquals(List.of("Partial"), chunks);
             assertEquals(1, fixture.bodies.size());
         }
@@ -91,16 +123,25 @@ class FastModeTransportTest {
 
         private Fixture() throws Exception {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/", exchange -> {
-                int index = bodies.size();
-                bodies.add(new JSONObject(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-                authorization.add(exchange.getRequestHeaders().getFirst("Authorization"));
-                paths.add(exchange.getRequestURI().getPath());
-                byte[] bytes = responses[Math.min(index, responses.length - 1)].getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(statuses[Math.min(index, statuses.length - 1)], bytes.length);
-                exchange.getResponseBody().write(bytes);
-                exchange.close();
-            });
+            server.createContext(
+                    "/",
+                    exchange -> {
+                        int index = bodies.size();
+                        bodies.add(
+                                new JSONObject(
+                                        new String(
+                                                exchange.getRequestBody().readAllBytes(),
+                                                StandardCharsets.UTF_8)));
+                        authorization.add(exchange.getRequestHeaders().getFirst("Authorization"));
+                        paths.add(exchange.getRequestURI().getPath());
+                        byte[] bytes =
+                                responses[Math.min(index, responses.length - 1)].getBytes(
+                                        StandardCharsets.UTF_8);
+                        exchange.sendResponseHeaders(
+                                statuses[Math.min(index, statuses.length - 1)], bytes.length);
+                        exchange.getResponseBody().write(bytes);
+                        exchange.close();
+                    });
             server.start();
         }
 
@@ -114,22 +155,35 @@ class FastModeTransportTest {
     @Test void rejectedFastParameterRetriesOnceAndStreamsOnlyTheSuccessfulReply() throws Exception {
         List<JSONObject> bodies = new ArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v1/chat/completions", exchange -> {
-            JSONObject body = new JSONObject(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            bodies.add(body);
-            boolean fast = body.has("service_tier");
-            byte[] reply = (fast ? "{\"error\":{\"message\":\"Unknown parameter: service_tier\"}}"
-                    : "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\ndata: [DONE]\n")
-                    .getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(fast ? 400 : 200, reply.length);
-            exchange.getResponseBody().write(reply);
-            exchange.close();
-        });
+        server.createContext(
+                "/v1/chat/completions",
+                exchange -> {
+                    JSONObject body =
+                            new JSONObject(
+                                    new String(
+                                            exchange.getRequestBody().readAllBytes(),
+                                            StandardCharsets.UTF_8));
+                    bodies.add(body);
+                    boolean fast = body.has("service_tier");
+                    byte[] reply =
+                            (fast
+                                            ? "{\"error\":{\"message\":\"Unknown parameter:"
+                                                  + " service_tier\"}}"
+                                            : "data:"
+                                                  + " {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n"
+                                                  + "data: [DONE]\n")
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(fast ? 400 : 200, reply.length);
+                    exchange.getResponseBody().write(reply);
+                    exchange.close();
+                });
         server.start();
         try {
-            OpenaiClient client = new OpenaiClient("http://127.0.0.1:" + server.getAddress().getPort(), "test");
+            OpenaiClient client =
+                    new OpenaiClient("http://127.0.0.1:" + server.getAddress().getPort(), "test");
             List<String> chunks = new ArrayList<>();
-            OpenAiResponse response = client.complete(new OpenAiRequest("gpt-6.1-sol", "hi", "medium"), chunks::add);
+            OpenAiResponse response =
+                    client.complete(new OpenAiRequest("gpt-6.1-sol", "hi", "medium"), chunks::add);
             assertTrue(response.isSuccess());
             assertEquals(List.of("Hello"), chunks);
             assertEquals(2, bodies.size());

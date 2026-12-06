@@ -51,7 +51,11 @@ final class NumberWheel extends JPanel {
         bind("DOWN", 1);
         add(values, BorderLayout.CENTER);
         model.addChangeListener(event -> render());
-        addMouseWheelListener(event -> { step(event.getWheelRotation()); event.consume(); });
+        addMouseWheelListener(
+                event -> {
+                    step(event.getWheelRotation());
+                    event.consume();
+                });
         render();
     }
 
@@ -63,7 +67,9 @@ final class NumberWheel extends JPanel {
     }
 
     void step(int amount) {
-        if (!isEnabled()) return;
+        if (!isEnabled()) {
+            return;
+        }
         int min = ((Number) model.getMinimum()).intValue();
         int max = ((Number) model.getMaximum()).intValue();
         model.setValue((int) Math.max(min, Math.min(max, (long) value() + amount)));
@@ -74,12 +80,16 @@ final class NumberWheel extends JPanel {
     void setValue(int value) {
         int min = ((Number) model.getMinimum()).intValue();
         int max = ((Number) model.getMaximum()).intValue();
-        if (value < min || value > max) throw new IllegalArgumentException("Value outside wheel range");
+        if (value < min || value > max) {
+            throw new IllegalArgumentException("Value outside wheel range");
+        }
         model.setValue(value);
     }
 
     void setMaximum(int maximum) {
-        if (value() > maximum) model.setValue(maximum);
+        if (value() > maximum) {
+            model.setValue(maximum);
+        }
         model.setMaximum(maximum);
         render();
     }
@@ -100,6 +110,8 @@ final class NumberWheel extends JPanel {
 
     @Override public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
-        if (model != null) render();
+        if (model != null) {
+            render();
+        }
     }
 }

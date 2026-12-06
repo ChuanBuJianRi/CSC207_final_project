@@ -48,6 +48,9 @@ public final class CalendarViewModel {
     }
 
     private void sortEvents() {
-        events.sort(Comparator.comparing(Event::getDateTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(Event::getId));
+        events.sort(
+                Comparator.comparing(
+                                Event::getDateTime, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Event::getId));
     }
 }

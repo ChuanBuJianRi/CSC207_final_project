@@ -25,7 +25,9 @@ final class ChatImages {
         try (ImageInputStream stream = ImageIO.createImageInputStream(file)) {
             Iterator<ImageReader> readers = stream == null ? java.util.Collections.emptyIterator()
                     : ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) throw new IllegalArgumentException("Choose a PNG or JPEG image.");
+            if (!readers.hasNext()) {
+                throw new IllegalArgumentException("Choose a PNG or JPEG image.");
+            }
             ImageReader reader = readers.next();
             try {
                 reader.setInput(stream);
@@ -45,7 +47,9 @@ final class ChatImages {
         for (int bound : new int[]{2048, 1536, 1024}) {
             bytes.reset();
             ImageIO.write(scale(image, bound, bound), "png", bytes);
-            if (bytes.size() <= AgentImage.MAX_TOTAL_BYTES) break;
+            if (bytes.size() <= AgentImage.MAX_TOTAL_BYTES) {
+                break;
+            }
         }
         return new AgentImage(name, "image/png", bytes.toByteArray());
     }
@@ -72,7 +76,8 @@ final class ChatImages {
 
     private static void checkDimensions(int width, int height) {
         if (width <= 0 || height <= 0 || (long) width * height > 32_000_000) {
-            throw new IllegalArgumentException("Choose an image with fewer than 32 million pixels.");
+            throw new IllegalArgumentException(
+                    "Choose an image with fewer than 32 million pixels.");
         }
     }
 }

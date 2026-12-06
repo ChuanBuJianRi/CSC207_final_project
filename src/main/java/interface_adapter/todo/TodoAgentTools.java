@@ -50,38 +50,75 @@ public final class TodoAgentTools {
             Function<DeleteTaskOutputBoundary, DeleteTaskInputBoundary> delete,
             Runnable onTasksChanged, Predicate<Task> confirmDeletion) {
         return List.of(
-                tool(new AgentToolDefinition("add_task", "Add a new pending task. Returns its ID and status.",
+                tool(
+                        new AgentToolDefinition(
+                                "add_task",
+                                "Add a new pending task. Returns its ID and status.",
                                 parameters("title", "The task title.")),
                         (arguments, output) -> {
                             String title = requiredString(arguments, "title");
-                            add.apply(output).execute(new AddTaskInputData(title, deadline(arguments)));
-                        }, onTasksChanged),
-                tool(new AgentToolDefinition("list_tasks",
-                                "List tasks in creation order, with IDs, titles and completion status.",
-                                new JSONObject().put("type", "object")
-                                        .put("properties", new JSONObject()).toString()),
-                        (arguments, output) ->
-                                list.apply(output).execute(new ListTasksInputData()), () -> { }),
-                tool(new AgentToolDefinition("complete_task",
-                                "Mark one task complete by its exact ID. Use list_tasks to look up the ID. "
-                                        + "If the title matches multiple tasks, ask the user which one to complete.",
-                                parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
+                            add.apply(output)
+                                    .execute(new AddTaskInputData(title, deadline(arguments)));
+                        },
+                        onTasksChanged),
+                tool(
+                        new AgentToolDefinition(
+                                "list_tasks",
+                                "List tasks in creation order, with IDs, titles and completion"
+                                    + " status.",
+                                new JSONObject()
+                                        .put("type", "object")
+                                        .put("properties", new JSONObject())
+                                        .toString()),
+                        (arguments, output) -> list.apply(output).execute(new ListTasksInputData()),
+                        () -> {}),
+                tool(
+                        new AgentToolDefinition(
+                                "complete_task",
+                                "Mark one task complete by its exact ID. Use list_tasks to look up"
+                                    + " the ID. If the title matches multiple tasks, ask the user"
+                                    + " which one to complete.",
+                                parameters(
+                                        "taskId",
+                                        "The exact task ID returned by list_tasks or add_task.")),
                         (arguments, output) -> {
                             String taskId = requiredString(arguments, "taskId");
                             complete.apply(output).execute(new CompleteTaskInputData(taskId));
-                        }, onTasksChanged),
-                tool(new AgentToolDefinition("edit_task",
-                                "Rename one task by its exact ID. Ask the user to choose if multiple tasks match.",
-                                parameters("taskId", "The exact task ID.", "title", "The new task title.")),
-                        (arguments, output) -> edit.apply(output).execute(
-                                requiredString(arguments, "taskId"), requiredString(arguments, "title")),
+                        },
                         onTasksChanged),
-                tool(new AgentToolDefinition("delete_task",
-                                "Permanently delete one task by its exact ID. Use only when the user asks to delete it. "
-                                        + "Ask which one if multiple tasks match. The app will request confirmation.",
-                                parameters("taskId", "The exact task ID returned by list_tasks or add_task.")),
-                        (arguments, output) -> deleteTask(list, delete, requiredString(arguments, "taskId"),
-                                confirmDeletion, output), onTasksChanged));
+                tool(
+                        new AgentToolDefinition(
+                                "edit_task",
+                                "Rename one task by its exact ID. Ask the user to choose if"
+                                    + " multiple tasks match.",
+                                parameters(
+                                        "taskId",
+                                        "The exact task ID.",
+                                        "title",
+                                        "The new task title.")),
+                        (arguments, output) ->
+                                edit.apply(output)
+                                        .execute(
+                                                requiredString(arguments, "taskId"),
+                                                requiredString(arguments, "title")),
+                        onTasksChanged),
+                tool(
+                        new AgentToolDefinition(
+                                "delete_task",
+                                "Permanently delete one task by its exact ID. Use only when the"
+                                    + " user asks to delete it. Ask which one if multiple tasks"
+                                    + " match. The app will request confirmation.",
+                                parameters(
+                                        "taskId",
+                                        "The exact task ID returned by list_tasks or add_task.")),
+                        (arguments, output) ->
+                                deleteTask(
+                                        list,
+                                        delete,
+                                        requiredString(arguments, "taskId"),
+                                        confirmDeletion,
+                                        output),
+                        onTasksChanged));
     }
 
     private static void deleteTask(
@@ -176,11 +213,23 @@ public final class TodoAgentTools {
     }
 
     private static JSONObject taskJson(Task task) {
-        return new JSONObject().put("id", task.getId()).put("title", task.getTitle())
+        return new JSONObject()
+                .put("id", task.getId())
+                .put("title", task.getTitle())
                 .put("completed", task.isCompleted())
-                .put("createdAt", task.getCreatedAt() == null ? JSONObject.NULL : task.getCreatedAt().toString())
-                .put("dueAt", task.getDueAt() == null ? JSONObject.NULL : task.getDueAt().toString())
-                .put("completedAt", task.getCompletedAt() == null ? JSONObject.NULL : task.getCompletedAt().toString());
+                .put(
+                        "createdAt",
+                        task.getCreatedAt() == null
+                                ? JSONObject.NULL
+                                : task.getCreatedAt().toString())
+                .put(
+                        "dueAt",
+                        task.getDueAt() == null ? JSONObject.NULL : task.getDueAt().toString())
+                .put(
+                        "completedAt",
+                        task.getCompletedAt() == null
+                                ? JSONObject.NULL
+                                : task.getCompletedAt().toString());
     }
 
     private static final class ResultCapture implements AddTaskOutputBoundary,

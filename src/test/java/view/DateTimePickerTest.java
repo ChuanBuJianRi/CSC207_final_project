@@ -1,31 +1,42 @@
 package view;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import entity.TaskDate;
+
 import org.junit.jupiter.api.Test;
-import javax.swing.JButton;
-import javax.swing.SwingUtilities;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.MouseWheelEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import static org.junit.jupiter.api.Assertions.*;
+
+import javax.swing.SwingUtilities;
 
 class DateTimePickerTest {
     @Test void calendarFieldsNormalizeSecondsWhileUntouchedDetailsKeepTheirSavedPrecision() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            TaskDate saved = TaskDate.parse("2026-12-04T14:37:12");
-            DateTimeField calendar = new DateTimeField("To do date and hour", false, true, true);
-            calendar.setValue(saved);
-            assertEquals("2026-12-04T14:00", calendar.value().toString());
-            DateTimeField details = new DateTimeField("Deadline", true, true);
-            details.setValue(saved);
-            assertEquals(saved, details.value());
-            assertEquals("2026-12-04T14:00", new DateTimePicker(details.value(), true).value().toString());
-            details.load("2026-12-04");
-            assertFalse(details.value().hasTime());
-            assertFalse(new DateTimePicker(details.value(), true).value().hasTime());
-        });
+        SwingUtilities.invokeAndWait(
+                () -> {
+                    TaskDate saved = TaskDate.parse("2026-12-04T14:37:12");
+                    DateTimeField calendar =
+                            new DateTimeField("To do date and hour", false, true, true);
+                    calendar.setValue(saved);
+                    assertEquals("2026-12-04T14:00", calendar.value().toString());
+                    DateTimeField details = new DateTimeField("Deadline", true, true);
+                    details.setValue(saved);
+                    assertEquals(saved, details.value());
+                    assertEquals(
+                            "2026-12-04T14:00",
+                            new DateTimePicker(details.value(), true).value().toString());
+                    details.load("2026-12-04");
+                    assertFalse(details.value().hasTime());
+                    assertFalse(new DateTimePicker(details.value(), true).value().hasTime());
+                });
     }
 
     @Test void zeroHourAndLastHourDoNotShiftTheSelectedDay() throws Exception {
@@ -92,7 +103,9 @@ class DateTimePickerTest {
     private void assertNoTextEntry(Container root) {
         for (Component child : root.getComponents()) {
             assertFalse(child instanceof javax.swing.text.JTextComponent);
-            if (child instanceof Container) assertNoTextEntry((Container) child);
+            if (child instanceof Container) {
+                assertNoTextEntry((Container) child);
+            }
         }
     }
 }

@@ -112,23 +112,34 @@ class NotesPanelTest {
                 java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image.toFile());
         Path invalid = tempDir.resolve("not an image.txt");
         java.nio.file.Files.writeString(invalid, "text");
-        SwingUtilities.invokeAndWait(() -> {
-            panel.newButton.doClick(0);
-            assertFalse(panel.previewTabs.isVisible());
-            javax.swing.TransferHandler handler = panel.markdownArea.getTransferHandler();
-            assertTrue(handler.importData(new javax.swing.TransferHandler.TransferSupport(
-                    panel.markdownArea, files(List.of(image.toFile())))));
-            assertTrue(panel.previewTabs.isVisible());
-            assertTrue(panel.previewToggle.isSelected());
-            assertTrue(panel.previewPane.getText().contains("<img"));
-            assertTrue(panel.markdownArea.getText().contains("desktop%20screenshot.png"));
-            String before = panel.markdownArea.getText();
-            assertFalse(handler.importData(new javax.swing.TransferHandler.TransferSupport(
-                    panel.markdownArea, files(List.of(image.toFile(), invalid.toFile())))));
-            assertEquals(before, panel.markdownArea.getText());
-            panel.saveButton.doClick(0);
-            assertEquals(before, dataAccess.findById(panel.noteList.getSelectedValue().getId()).orElseThrow().getMarkdown());
-        });
+        SwingUtilities.invokeAndWait(
+                () -> {
+                    panel.newButton.doClick(0);
+                    assertFalse(panel.previewTabs.isVisible());
+                    javax.swing.TransferHandler handler = panel.markdownArea.getTransferHandler();
+                    assertTrue(
+                            handler.importData(
+                                    new javax.swing.TransferHandler.TransferSupport(
+                                            panel.markdownArea, files(List.of(image.toFile())))));
+                    assertTrue(panel.previewTabs.isVisible());
+                    assertTrue(panel.previewToggle.isSelected());
+                    assertTrue(panel.previewPane.getText().contains("<img"));
+                    assertTrue(panel.markdownArea.getText().contains("desktop%20screenshot.png"));
+                    String before = panel.markdownArea.getText();
+                    assertFalse(
+                            handler.importData(
+                                    new javax.swing.TransferHandler.TransferSupport(
+                                            panel.markdownArea,
+                                            files(List.of(image.toFile(), invalid.toFile())))));
+                    assertEquals(before, panel.markdownArea.getText());
+                    panel.saveButton.doClick(0);
+                    assertEquals(
+                            before,
+                            dataAccess
+                                    .findById(panel.noteList.getSelectedValue().getId())
+                                    .orElseThrow()
+                                    .getMarkdown());
+                });
     }
 
     private static java.awt.datatransfer.Transferable files(List<java.io.File> files) {

@@ -64,14 +64,20 @@ public final class TodoController {
     public boolean supportsDetails() { return details != null; }
 
     public void setDueAt(String taskId, java.time.Instant dueAt) {
-        if (details == null) throw new IllegalStateException("Task scheduling is unavailable.");
+        if (details == null) {
+            throw new IllegalStateException("Task scheduling is unavailable.");
+        }
         details.setDueAt(taskId, dueAt);
     }
 
     public void setCompleted(String taskId, boolean completed) {
-        if (completed) completeTask(taskId);
-        else if (details != null) details.setCompleted(taskId, false);
-        else throw new IllegalStateException("Reopening tasks is unavailable.");
+        if (completed) {
+            completeTask(taskId);
+        } else if (details != null) {
+            details.setCompleted(taskId, false);
+        } else {
+            throw new IllegalStateException("Reopening tasks is unavailable.");
+        }
     }
 
     public boolean supportsPlanning() {

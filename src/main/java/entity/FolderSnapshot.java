@@ -26,15 +26,26 @@ public final class FolderSnapshot {
     }
     public NoteFolder requireFolder(String id) {
         NoteFolder folder = folders.get(id);
-        if (folder == null) throw new IllegalArgumentException("Select an existing folder you created.");
+        if (folder == null) {
+            throw new IllegalArgumentException("Select an existing folder you created.");
+        }
         return folder;
     }
-    public void requireParent(String id) { if (!ALL.equals(id)) requireFolder(id); }
+
+    public void requireParent(String id) {
+        if (!ALL.equals(id)) {
+            requireFolder(id);
+        }
+    }
+
     public List<String> children(String id) {
         requireParent(id);
         List<String> children = new ArrayList<>();
-        folders.values().stream().filter(folder -> folder.getParent().equals(id))
-                .sorted(Comparator.comparing(NoteFolder::getName, String.CASE_INSENSITIVE_ORDER).thenComparing(NoteFolder::getId))
+        folders.values().stream()
+                .filter(folder -> folder.getParent().equals(id))
+                .sorted(
+                        Comparator.comparing(NoteFolder::getName, String.CASE_INSENSITIVE_ORDER)
+                                .thenComparing(NoteFolder::getId))
                 .forEach(folder -> children.add(folder.getId()));
         return List.copyOf(children);
     }
@@ -45,11 +56,15 @@ public final class FolderSnapshot {
         return ALL.equals(id) || INBOX.equals(id) ? ALL : requireFolder(id).getParent();
     }
     public String folderPath(String id) {
-        if (ALL.equals(id) || INBOX.equals(id)) return id;
+        if (ALL.equals(id) || INBOX.equals(id)) {
+            return id;
+        }
         List<String> names = new ArrayList<>();
         Set<String> visited = new HashSet<>();
         for (String current = id; !ALL.equals(current); current = parentFolder(current)) {
-            if (!visited.add(current)) throw new IllegalStateException("The folder hierarchy contains a cycle.");
+            if (!visited.add(current)) {
+                throw new IllegalStateException("The folder hierarchy contains a cycle.");
+            }
             names.add(folderName(current));
         }
         Collections.reverse(names);
@@ -64,8 +79,13 @@ public final class FolderSnapshot {
         requireParent(parent);
         Set<String> visited = new HashSet<>();
         for (String ancestor = parent; !ALL.equals(ancestor); ancestor = parentFolder(ancestor)) {
-            if (id.equals(ancestor)) throw new IllegalArgumentException("A folder cannot move into itself or its subfolders.");
-            if (!visited.add(ancestor)) throw new IllegalStateException("The folder hierarchy contains a cycle.");
+            if (id.equals(ancestor)) {
+                throw new IllegalArgumentException(
+                        "A folder cannot move into itself or its subfolders.");
+            }
+            if (!visited.add(ancestor)) {
+                throw new IllegalStateException("The folder hierarchy contains a cycle.");
+            }
         }
         validateName(parent, folder.getName(), id);
     }
@@ -75,7 +95,8 @@ public final class FolderSnapshot {
         if (clean.isEmpty() || clean.length() > 120 || clean.contains("/") || clean.contains("\\")
                 || ALL.equalsIgnoreCase(clean) || INBOX.equalsIgnoreCase(clean)
                 || clean.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("Use 1–120 characters without slashes, line breaks or reserved names.");
+            throw new IllegalArgumentException(
+                    "Use 1–120 characters without slashes, line breaks or reserved names.");
         }
         for (String id : children(parent)) {
             if (!id.equals(except) && folderName(id).equalsIgnoreCase(clean)) {

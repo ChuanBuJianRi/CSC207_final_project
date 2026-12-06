@@ -46,26 +46,47 @@ final class ModelPicker extends JComboBox<String> {
 
     @Override public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
-        if (getEditor() instanceof BrandedEditor) ((BrandedEditor) getEditor()).setEnabled(enabled);
+        if (getEditor() instanceof BrandedEditor) {
+            ((BrandedEditor) getEditor()).setEnabled(enabled);
+        }
     }
 
     static String brand(String model) {
         String value = model.toLowerCase(Locale.ROOT);
-        if (value.contains("gpt") || value.startsWith("o1") || value.startsWith("o3") || value.startsWith("o4")) return "ChatGPT";
-        if (value.contains("gemini")) return "Gemini";
-        if (value.contains("claude")) return "Claude";
-        if (value.contains("deepseek")) return "DeepSeek";
+        if (value.contains("gpt")
+                || value.startsWith("o1")
+                || value.startsWith("o3")
+                || value.startsWith("o4")) {
+            return "ChatGPT";
+        }
+        if (value.contains("gemini")) {
+            return "Gemini";
+        }
+        if (value.contains("claude")) {
+            return "Claude";
+        }
+        if (value.contains("deepseek")) {
+            return "DeepSeek";
+        }
         return "Custom model";
     }
 
     static Icon icon(String model) {
         String name = brand(model);
-        return ICONS.computeIfAbsent(name, key -> {
-            String asset = "ChatGPT".equals(key) ? "openai" : key.toLowerCase(Locale.ROOT);
-            java.net.URL url = ModelPicker.class.getResource("/view/models/" + asset + ".png");
-            if (url == null) return javax.swing.UIManager.getIcon("Tree.leafIcon");
-            return new ImageIcon(new ImageIcon(url).getImage().getScaledInstance(24, 24, Image.SCALE_SMOOTH));
-        });
+        return ICONS.computeIfAbsent(
+                name,
+                key -> {
+                    String asset = "ChatGPT".equals(key) ? "openai" : key.toLowerCase(Locale.ROOT);
+                    java.net.URL url =
+                            ModelPicker.class.getResource("/view/models/" + asset + ".png");
+                    if (url == null) {
+                        return javax.swing.UIManager.getIcon("Tree.leafIcon");
+                    }
+                    return new ImageIcon(
+                            new ImageIcon(url)
+                                    .getImage()
+                                    .getScaledInstance(24, 24, Image.SCALE_SMOOTH));
+                });
     }
 
     private static final class BrandedEditor extends BasicComboBoxEditor {

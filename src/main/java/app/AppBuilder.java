@@ -3,21 +3,18 @@ package app;
 import data_access.AppSettings;
 import data_access.OpenaiClient;
 import data_access.SqliteDatabase;
-import data_access.SqliteVectorDataAccess;
 import data_access.SqliteNoteDAO;
 import data_access.SqliteTaskDAO;
-import interface_adapter.calendar.CalendarController;
-import interface_adapter.calendar.CalendarPresenter;
-import interface_adapter.calendar.CalendarViewModel;
-import use_case.calendar.create_event.CreateEventInteractor;
-import use_case.calendar.list_events.ListEventsInteractor;
-import use_case.calendar.delete_event.DeleteEventInteractor;
-import view.CalendarPanel;
+import data_access.SqliteVectorDataAccess;
 import data_access.XweatherWeatherClient;
+
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentPresenter;
 import interface_adapter.agent.AgentToolDispatcher;
 import interface_adapter.agent.AgentViewModel;
+import interface_adapter.calendar.CalendarController;
+import interface_adapter.calendar.CalendarPresenter;
+import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.notes.CreateNoteTool;
 import interface_adapter.notes.DeleteNoteTool;
 import interface_adapter.notes.ListNotesTool;
@@ -28,23 +25,25 @@ import interface_adapter.notes.NotesViewModel;
 import interface_adapter.notes.ReadNoteTool;
 import interface_adapter.notes.UpdateNoteTool;
 import interface_adapter.settings.SettingsController;
-
 import interface_adapter.todo.TodoController;
 import interface_adapter.todo.TodoPresenter;
 import interface_adapter.todo.TodoViewModel;
 import interface_adapter.weather.WeatherController;
 import interface_adapter.weather.WeatherPresenter;
 import interface_adapter.weather.WeatherViewModel;
+
 import use_case.agent.AgentDataAccessInterface;
 import use_case.agent.AgentInteractor;
-import use_case.agent.settings.AgentSettingsInteractor;
 import use_case.agent.AgentToolExecutor;
+import use_case.agent.settings.AgentSettingsInteractor;
+import use_case.calendar.create_event.CreateEventInteractor;
+import use_case.calendar.delete_event.DeleteEventInteractor;
+import use_case.calendar.list_events.ListEventsInteractor;
 import use_case.notes.create_note.CreateNoteInteractor;
 import use_case.notes.delete_note.DeleteNoteInteractor;
 import use_case.notes.get_note.GetNoteInteractor;
 import use_case.notes.list_notes.ListNotesInteractor;
 import use_case.notes.update_note.UpdateNoteInteractor;
-import use_case.todo.TaskDataAccessInterface;
 import use_case.todo.add_task.AddTaskInteractor;
 import use_case.todo.complete_task.CompleteTaskInteractor;
 import use_case.todo.delete_task.DeleteTaskInteractor;
@@ -52,15 +51,18 @@ import use_case.todo.edit_task.EditTaskInteractor;
 import use_case.todo.list_tasks.ListTasksInteractor;
 import use_case.weather.GetWeatherInputBoundary;
 import use_case.weather.GetWeatherInteractor;
+
 import view.AgentPanel;
+import view.CalendarPanel;
 import view.MainFrame;
 import view.NotesPanel;
 import view.TodoPanel;
 import view.WeatherPanel;
 
-import javax.swing.SwingUtilities;
 import java.util.ArrayList;
 import java.util.List;
+
+import javax.swing.SwingUtilities;
 
 public class AppBuilder {
     public MainFrame build() {
@@ -68,7 +70,8 @@ public class AppBuilder {
         database.initializeSchema();
         SqliteNoteDAO noteDataAccess = new SqliteNoteDAO(database);
         SqliteVectorDataAccess memoryDataAccess = SqliteVectorDataAccess.fromDatabase(database);
-        Runtime.getRuntime().addShutdownHook(new Thread(memoryDataAccess::close, "close-local-search"));
+        Runtime.getRuntime()
+                .addShutdownHook(new Thread(memoryDataAccess::close, "close-local-search"));
         OpenaiClient openaiClient = OpenaiClient.fromEnvironment();
         AppSettings appSettings = AppSettings.load();
         if (!appSettings.getApiKey().isBlank()) {
@@ -77,12 +80,15 @@ public class AppBuilder {
         if (!appSettings.getBaseUrl().isBlank()) {
             openaiClient.setBaseUrl(appSettings.getBaseUrl());
         }
-        SettingsController settingsController = new SettingsController(new AgentSettingsInteractor(openaiClient, appSettings));
+        SettingsController settingsController =
+                new SettingsController(new AgentSettingsInteractor(openaiClient, appSettings));
         String defaultModel = settingsController.getDefaultModel();
 
         SqliteTaskDAO taskDataAccess = new SqliteTaskDAO(database);
-        interface_adapter.preferences.PreferencesController preferences = new interface_adapter.preferences.PreferencesController(
-                new use_case.preferences.PreferenceInteractor(new data_access.SqlitePreferenceDAO(database)));
+        interface_adapter.preferences.PreferencesController preferences =
+                new interface_adapter.preferences.PreferencesController(
+                        new use_case.preferences.PreferenceInteractor(
+                                new data_access.SqlitePreferenceDAO(database)));
         interface_adapter.profile.ProfileController profile = new interface_adapter.profile.ProfileController(
                 new use_case.profile.ProfileInteractor(new data_access.SqliteProfileDAO(database)));
         TodoViewModel todoViewModel = new TodoViewModel();
@@ -92,9 +98,16 @@ public class AppBuilder {
         List<AgentToolExecutor> todoTools = TodoAgentToolFactory.create(taskDataAccess,
                 () -> SwingUtilities.invokeLater(todoController::loadTasks), todoPanel::confirmDeletion);
 
-        NotesModule notes = buildNotesModule(
-                noteDataAccess, memoryDataAccess, openaiClient, defaultModel, todoTools, new interface_adapter.notes.FolderController(
-                        new use_case.notes.folders.FolderInteractor(new data_access.SqliteFolderDAO(database))));
+        NotesModule notes =
+                buildNotesModule(
+                        noteDataAccess,
+                        memoryDataAccess,
+                        openaiClient,
+                        defaultModel,
+                        todoTools,
+                        new interface_adapter.notes.FolderController(
+                                new use_case.notes.folders.FolderInteractor(
+                                        new data_access.SqliteFolderDAO(database))));
         AgentPanel agentPanel = buildAgentPanel(
                 memoryDataAccess, openaiClient, notes.dispatcher, defaultModel);
         notes.panel.setPreferences(preferences);
@@ -117,11 +130,17 @@ public class AppBuilder {
                 SwingUtilities.invokeLater(todoController::loadTasks);
             }
         });
-        todos.addPropertyChangeListener(event -> SwingUtilities.invokeLater(() -> {
-            if (TodoViewModel.ERROR.equals(event.getPropertyName())) {
-                presenter.prepareFailView(String.valueOf(event.getNewValue()));
-            } else panel.refresh();
-        }));
+        todos.addPropertyChangeListener(
+                event ->
+                        SwingUtilities.invokeLater(
+                                () -> {
+                                    if (TodoViewModel.ERROR.equals(event.getPropertyName())) {
+                                        presenter.prepareFailView(
+                                                String.valueOf(event.getNewValue()));
+                                    } else {
+                                        panel.refresh();
+                                    }
+                                }));
         panel.refresh();
         return panel;
     }
@@ -137,11 +156,13 @@ public class AppBuilder {
         return new WeatherPanel(controller, viewModel);
     }
 
-    private NotesModule buildNotesModule(SqliteNoteDAO noteDataAccess,
-                                         AgentDataAccessInterface memoryDataAccess,
-                                         OpenaiClient openaiClient,
-                                         String defaultModel,
-                                         List<AgentToolExecutor> todoTools, interface_adapter.notes.FolderController folders) {
+    private NotesModule buildNotesModule(
+            SqliteNoteDAO noteDataAccess,
+            AgentDataAccessInterface memoryDataAccess,
+            OpenaiClient openaiClient,
+            String defaultModel,
+            List<AgentToolExecutor> todoTools,
+            interface_adapter.notes.FolderController folders) {
         NotesViewModel viewModel = new NotesViewModel();
         NotesPresenter presenter = new NotesPresenter(viewModel);
 

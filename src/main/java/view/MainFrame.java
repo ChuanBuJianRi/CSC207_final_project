@@ -1,10 +1,28 @@
 package view;
 
 import interface_adapter.settings.SettingsController;
-import javax.swing.*;
-import java.awt.*;
+
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 
 /** Desktop shell: Todo/Notes/Calendar navigation, weather and an on-demand assistant. */
 public class MainFrame extends JFrame {
@@ -66,8 +84,11 @@ public class MainFrame extends JFrame {
         JToggleButton todoTab = nav("My day", "todo", true);
         JToggleButton notesTab = nav("Notes", "notes", false);
         JToggleButton calendarTab = nav("Calendar", "calendar", false);
-        ButtonGroup group = new ButtonGroup(); group.add(todoTab); group.add(notesTab);
-        navigation.add(todoTab); navigation.add(notesTab);
+        ButtonGroup group = new ButtonGroup();
+        group.add(todoTab);
+        group.add(notesTab);
+        navigation.add(todoTab);
+        navigation.add(notesTab);
         if (calendar != null) {
             group.add(calendarTab);
             navigation.add(calendarTab);
@@ -97,43 +118,63 @@ public class MainFrame extends JFrame {
                 todoTab.setSelected(true);
             }
         });
-        content.add(todo, "Todo"); content.add(notes, "Notes");
+        content.add(todo, "Todo");
+        content.add(notes, "Notes");
 
         JPanel utilities = WorkspaceTheme.transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton forecast = weather.compactButton();
-        forecast.addActionListener(e -> {
-            if (weatherDialog == null) {
-                weatherDialog = new JDialog(this, "Your weather", false);
-                weatherDialog.setContentPane(weather);
-                WorkspaceTheme.styleDialog(weatherDialog);
-                weatherDialog.setSize(860, 600);
-                weatherDialog.setLocationRelativeTo(this);
-            }
-            weatherDialog.setVisible(true); weatherDialog.toFront();
-        });
+        forecast.addActionListener(
+                e -> {
+                    if (weatherDialog == null) {
+                        weatherDialog = new JDialog(this, "Your weather", false);
+                        weatherDialog.setContentPane(weather);
+                        WorkspaceTheme.styleDialog(weatherDialog);
+                        weatherDialog.setSize(860, 600);
+                        weatherDialog.setLocationRelativeTo(this);
+                    }
+                    weatherDialog.setVisible(true);
+                    weatherDialog.toFront();
+                });
         JButton sidebarWeather = weather.sidebarButton();
         sidebarWeather.addActionListener(event -> forecast.doClick());
         sidebar.add(sidebarWeather, BorderLayout.SOUTH);
-        user.setToolTipText("User settings"); user.getAccessibleContext().setAccessibleName("User settings");
+        user.setToolTipText("User settings");
+        user.getAccessibleContext().setAccessibleName("User settings");
         JPopupMenu userMenu = new JPopupMenu();
         JMenuItem edit = new JMenuItem("Edit profile & location");
         edit.addActionListener(e -> { editProfile(false); });
         JMenuItem api = new JMenuItem("AI connection settings");
         api.addActionListener(e -> new SettingsDialog(this, settings).setVisible(true));
         JMenuItem reset = new JMenuItem("Clear saved profile");
-        reset.addActionListener(e -> {
-            if (JOptionPane.showConfirmDialog(this, "Clear your saved name and weather location?\nYour notes and tasks will be kept.",
-                    "Clear profile", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-                try {
-                    if (profileController != null) profileController.clear();
-                    applyActiveProfile("", "", "", "");
-                    savePreference(use_case.preferences.WorkspacePreference.ONBOARDING, "DISMISSED");
-                } catch (IllegalStateException error) { showProfileError(error); }
-            }
-        });
-        userMenu.add(edit); userMenu.add(api); userMenu.addSeparator(); userMenu.add(reset);
+        reset.addActionListener(
+                e -> {
+                    if (JOptionPane.showConfirmDialog(
+                                    this,
+                                    "Clear your saved name and weather location?\n"
+                                        + "Your notes and tasks will be kept.",
+                                    "Clear profile",
+                                    JOptionPane.OK_CANCEL_OPTION)
+                            == JOptionPane.OK_OPTION) {
+                        try {
+                            if (profileController != null) {
+                                profileController.clear();
+                            }
+                            applyActiveProfile("", "", "", "");
+                            savePreference(
+                                    use_case.preferences.WorkspacePreference.ONBOARDING,
+                                    "DISMISSED");
+                        } catch (IllegalStateException error) {
+                            showProfileError(error);
+                        }
+                    }
+                });
+        userMenu.add(edit);
+        userMenu.add(api);
+        userMenu.addSeparator();
+        userMenu.add(reset);
         user.addActionListener(e -> userMenu.show(user, 0, user.getHeight()));
-        utilities.add(forecast); utilities.add(user);
+        utilities.add(forecast);
+        utilities.add(user);
         header = new WorkspaceHeader(utilities);
 
         JPanel footer = WorkspaceTheme.transparent(new BorderLayout());
@@ -141,32 +182,47 @@ public class MainFrame extends JFrame {
         JButton assistant = WorkspaceTheme.primary("AI assistant");
         assistant.setIcon(new WorkspaceIcon("sparkles", 23, Color.WHITE));
         assistant.setToolTipText("Ask about your notes or plan your next task");
-        assistant.addActionListener(e -> {
-            if ("Notes".equals(currentPage)) notes.openAssistant();
-            else {
-                if (agentDialog == null) {
-                agentDialog = new JDialog(this, "Your assistant", false);
-                JPanel body = new JPanel(new BorderLayout(0, 18));
-                body.setBackground(WorkspaceTheme.BG);
-                body.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-                body.add(WorkspaceTheme.label("Your study assistant", 26, WorkspaceTheme.INK), BorderLayout.NORTH);
-                body.add(agent, BorderLayout.CENTER); agentDialog.setContentPane(body);
-                WorkspaceTheme.styleDialog(agentDialog);
-                ChatWindowSize.apply(agentDialog, 1060, 840);
-                agentDialog.setLocationRelativeTo(this);
-                }
-                agentDialog.setVisible(true); agentDialog.toFront();
-            }
-        });
+        assistant.addActionListener(
+                e -> {
+                    if ("Notes".equals(currentPage)) {
+                        notes.openAssistant();
+                    } else {
+                        if (agentDialog == null) {
+                            agentDialog = new JDialog(this, "Your assistant", false);
+                            JPanel body = new JPanel(new BorderLayout(0, 18));
+                            body.setBackground(WorkspaceTheme.BG);
+                            body.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+                            body.add(
+                                    WorkspaceTheme.label(
+                                            "Your study assistant", 26, WorkspaceTheme.INK),
+                                    BorderLayout.NORTH);
+                            body.add(agent, BorderLayout.CENTER);
+                            agentDialog.setContentPane(body);
+                            WorkspaceTheme.styleDialog(agentDialog);
+                            ChatWindowSize.apply(agentDialog, 1060, 840);
+                            agentDialog.setLocationRelativeTo(this);
+                        }
+                        agentDialog.setVisible(true);
+                        agentDialog.toFront();
+                    }
+                });
         footer.add(assistant, BorderLayout.EAST);
         JPanel workspace = new JPanel(new BorderLayout());
-        workspace.add(header, BorderLayout.NORTH); workspace.add(content, BorderLayout.CENTER); workspace.add(footer, BorderLayout.SOUTH);
-        root.add(sidebar, BorderLayout.WEST); root.add(workspace, BorderLayout.CENTER);
-        setContentPane(root); setSize(1220, 800); setMinimumSize(new Dimension(1080, 700)); setLocationRelativeTo(null);
+        workspace.add(header, BorderLayout.NORTH);
+        workspace.add(content, BorderLayout.CENTER);
+        workspace.add(footer, BorderLayout.SOUTH);
+        root.add(sidebar, BorderLayout.WEST);
+        root.add(workspace, BorderLayout.CENTER);
+        setContentPane(root);
+        setSize(1220, 800);
+        setMinimumSize(new Dimension(1080, 700));
+        setLocationRelativeTo(null);
         if (profileController != null) {
             entity.UserProfile saved = profileController.current();
             applyActiveProfile(saved.getName(), saved.getCity(), saved.getRegion(), saved.getCountry());
-        } else refreshProfile();
+        } else {
+            refreshProfile();
+        }
         pages.show(content, currentPage);
         if (preferences != null) {
             currentPage = preferences.get(use_case.preferences.WorkspacePreference.LAST_PAGE);
@@ -178,12 +234,22 @@ public class MainFrame extends JFrame {
             notesTab.setSelected("Notes".equals(currentPage));
             calendarTab.setSelected("Calendar".equals(currentPage));
         }
-        addWindowListener(new WindowAdapter() {
-            @Override public void windowOpened(WindowEvent event) {
-                if (profile.name.isEmpty() && (preferences == null || "PENDING".equals(
-                        preferences.get(use_case.preferences.WorkspacePreference.ONBOARDING)))) editProfile(true);
-            }
-        });
+        addWindowListener(
+                new WindowAdapter() {
+                    @Override
+                    public void windowOpened(WindowEvent event) {
+                        if (profile.name.isEmpty()
+                                && (preferences == null
+                                        || "PENDING"
+                                                .equals(
+                                                        preferences.get(
+                                                                use_case.preferences
+                                                                        .WorkspacePreference
+                                                                        .ONBOARDING)))) {
+                            editProfile(true);
+                        }
+                    }
+                });
     }
     private void showPage(String page) {
         currentPage = page;
@@ -192,33 +258,44 @@ public class MainFrame extends JFrame {
     }
 
     private void savePreference(use_case.preferences.WorkspacePreference key, String value) {
-        if (preferences == null) return;
+        if (preferences == null) {
+            return;
+        }
         try { preferences.set(key, value); }
         catch (IllegalStateException error) { showProfileError(error); }
     }
 
     private void editProfile(boolean first) {
         ProfileDialog.Profile draft = new ProfileDialog.Profile();
-        draft.name = profile.name; draft.city = profile.city;
-        draft.province = profile.province; draft.country = profile.country;
+        draft.name = profile.name;
+        draft.city = profile.city;
+        draft.province = profile.province;
+        draft.country = profile.country;
         while (ProfileDialog.show(this, draft, first)) {
             try {
-                if (profileController != null) profileController.save(draft.name, draft.city, draft.province, draft.country);
+                if (profileController != null) {
+                    profileController.save(draft.name, draft.city, draft.province, draft.country);
+                }
                 applyActiveProfile(draft.name, draft.city, draft.province, draft.country);
                 return;
             } catch (IllegalArgumentException | IllegalStateException error) { showProfileError(error); }
         }
-        if (first) savePreference(use_case.preferences.WorkspacePreference.ONBOARDING, "DISMISSED");
+        if (first) {
+            savePreference(use_case.preferences.WorkspacePreference.ONBOARDING, "DISMISSED");
+        }
     }
 
     private void showProfileError(RuntimeException error) {
-        JOptionPane.showMessageDialog(this, error.getMessage(), "Workspace settings", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(
+                this, error.getMessage(), "Workspace settings", JOptionPane.ERROR_MESSAGE);
     }
 
     private JToggleButton nav(String title, String icon, boolean selected) {
         JToggleButton b = new JToggleButton(title, new WorkspaceIcon(icon, 20, WorkspaceTheme.ACCENT), selected);
-        b.setHorizontalAlignment(SwingConstants.LEFT); b.setIconTextGap(12);
-        b.setPreferredSize(new Dimension(160, 46)); return b;
+        b.setHorizontalAlignment(SwingConstants.LEFT);
+        b.setIconTextGap(12);
+        b.setPreferredSize(new Dimension(160, 46));
+        return b;
     }
     /** Profile owner calls this on the EDT after loading, updating or clearing the active profile.
      * Apply the initial profile before showing the frame so onboarding sees the loaded state.
@@ -234,8 +311,16 @@ public class MainFrame extends JFrame {
     private void refreshProfile() {
         header.setDisplayName(profile.name);
         user.putClientProperty("html.disable", Boolean.TRUE);
-        user.setText(profile.name.isEmpty() ? "Guest" : profile.name.length() > 18 ? profile.name.substring(0, 18) + "…" : profile.name);
-        user.setToolTipText(profile.name.isEmpty() ? "Guest · set up a local profile" : "Local profile: " + profile.name);
+        user.setText(
+                profile.name.isEmpty()
+                        ? "Guest"
+                        : profile.name.length() > 18
+                                ? profile.name.substring(0, 18) + "…"
+                                : profile.name);
+        user.setToolTipText(
+                profile.name.isEmpty()
+                        ? "Guest · set up a local profile"
+                        : "Local profile: " + profile.name);
         weather.useProfileLocation(profile.city, profile.province, profile.country);
     }
 }

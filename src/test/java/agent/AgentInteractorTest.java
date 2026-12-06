@@ -44,7 +44,8 @@ public class AgentInteractorTest {
     void executeAddsRelevantMemoriesAndSavesTheTurn() {
         RecordingGateway gateway = new RecordingGateway(OpenAiResponse.success("done"));
         RecordingPresenter presenter = new RecordingPresenter();
-        RecordingDataAccess dataAccess = new RecordingDataAccess(List.of(new Memory("1", "exam at 9", "note")));
+        RecordingDataAccess dataAccess =
+                new RecordingDataAccess(List.of(new Memory("1", "exam at 9", "note")));
         AgentInteractor interactor = new AgentInteractor(gateway, presenter, dataAccess);
 
         interactor.execute(new AgentInputData("hello", "gpt-6.1-sol"));
@@ -109,7 +110,8 @@ public class AgentInteractorTest {
         AgentInteractor interactor = new AgentInteractor(
                 gateway, presenter, dataAccess, registry);
 
-        interactor.execute(new AgentInputData("make a note", "gpt-6.1-sol", "medium", proposed -> proposed));
+        interactor.execute(
+                new AgentInputData("make a note", "gpt-6.1-sol", "medium", proposed -> proposed));
 
         assertEquals(2, gateway.requests.size());
         assertEquals(1, registry.calls.size());
@@ -121,7 +123,12 @@ public class AgentInteractorTest {
                 .findFirst()
                 .orElseThrow();
         assertTrue(toolMessage.getToolResults().get(0).getContent().startsWith("{\"id\":\"n1\"}"));
-        assertTrue(toolMessage.getToolResults().get(0).getContent().contains("User-confirmed fields:"));
+        assertTrue(
+                toolMessage
+                        .getToolResults()
+                        .get(0)
+                        .getContent()
+                        .contains("User-confirmed fields:"));
         assertEquals(2, dataAccess.saved.size());
     }
 
@@ -200,20 +207,32 @@ public class AgentInteractorTest {
     @Test
     void createsOnlyWithReviewedArgumentsAndDoesNotRepeatTheSameCall() {
         AgentToolCall call = new AgentToolCall("c1", "add_task", "{\"title\":\"AI title\"}");
-        SequencedGateway gateway = new SequencedGateway(List.of(
-                OpenAiResponse.toolCalls("", List.of(call, call)), OpenAiResponse.success("Created.")));
+        SequencedGateway gateway =
+                new SequencedGateway(
+                        List.of(
+                                OpenAiResponse.toolCalls("", List.of(call, call)),
+                                OpenAiResponse.success("Created.")));
         RecordingRegistry registry = new RecordingRegistry(List.of(),
                 AgentToolResult.success("c1", "add_task", "Created."));
         java.util.concurrent.atomic.AtomicInteger reviewed = new java.util.concurrent.atomic.AtomicInteger();
         java.util.List<AgentToolResult> outcomes = new java.util.ArrayList<>();
-        use_case.agent.AgentCreationReview review = new use_case.agent.AgentCreationReview() {
-            @Override public AgentToolCall review(AgentToolCall proposed) {
-                assertTrue(registry.calls.isEmpty());
-                reviewed.incrementAndGet();
-                return new AgentToolCall(proposed.getId(), proposed.getName(), "{\"title\":\"My edited title\"}");
-            }
-            @Override public void completed(AgentToolResult result) { outcomes.add(result); }
-        };
+        use_case.agent.AgentCreationReview review =
+                new use_case.agent.AgentCreationReview() {
+                    @Override
+                    public AgentToolCall review(AgentToolCall proposed) {
+                        assertTrue(registry.calls.isEmpty());
+                        reviewed.incrementAndGet();
+                        return new AgentToolCall(
+                                proposed.getId(),
+                                proposed.getName(),
+                                "{\"title\":\"My edited title\"}");
+                    }
+
+                    @Override
+                    public void completed(AgentToolResult result) {
+                        outcomes.add(result);
+                    }
+                };
         new AgentInteractor(gateway, new RecordingPresenter(), new RecordingDataAccess(), registry)
                 .execute(new AgentInputData("Make a task", "model", "medium", review));
         assertEquals(1, reviewed.get());
@@ -229,16 +248,30 @@ public class AgentInteractorTest {
     @Test
     void missingReviewAndDiscardNeverExecuteCreationTools() {
         for (boolean withReview : List.of(false, true)) {
-            SequencedGateway gateway = new SequencedGateway(List.of(
-                    OpenAiResponse.toolCalls("", List.of(new AgentToolCall("c1", "create_note", "{}"))),
-                    OpenAiResponse.toolCalls("", List.of(new AgentToolCall("c2", "add_task", "{}"))),
-                    OpenAiResponse.success("Nothing created.")));
+            SequencedGateway gateway =
+                    new SequencedGateway(
+                            List.of(
+                                    OpenAiResponse.toolCalls(
+                                            "",
+                                            List.of(new AgentToolCall("c1", "create_note", "{}"))),
+                                    OpenAiResponse.toolCalls(
+                                            "", List.of(new AgentToolCall("c2", "add_task", "{}"))),
+                                    OpenAiResponse.success("Nothing created.")));
             RecordingRegistry registry = new RecordingRegistry(List.of(), null);
             java.util.concurrent.atomic.AtomicInteger reviewed = new java.util.concurrent.atomic.AtomicInteger();
-            new AgentInteractor(gateway, new RecordingPresenter(), new RecordingDataAccess(), registry)
-                    .execute(new AgentInputData("Make a note", "model", "medium", withReview ? call -> {
-                        reviewed.incrementAndGet(); return null;
-                    } : null));
+            new AgentInteractor(
+                            gateway, new RecordingPresenter(), new RecordingDataAccess(), registry)
+                    .execute(
+                            new AgentInputData(
+                                    "Make a note",
+                                    "model",
+                                    "medium",
+                                    withReview
+                                            ? call -> {
+                                                reviewed.incrementAndGet();
+                                                return null;
+                                            }
+                                            : null));
             assertTrue(registry.calls.isEmpty());
             assertEquals(withReview ? 1 : 0, reviewed.get());
             AgentMessage message = gateway.requests.get(2).getMessages().stream()
@@ -250,36 +283,71 @@ public class AgentInteractorTest {
     @Test
     void reportsPersistenceFailureToTheReviewCard() {
         AgentToolCall call = new AgentToolCall("c1", "create_note", "{\"title\":\"Draft\"}");
-        SequencedGateway gateway = new SequencedGateway(List.of(
-                OpenAiResponse.toolCalls("", List.of(call)), OpenAiResponse.success("Could not save.")));
-        AgentToolResult failure = AgentToolResult.failure("c1", "create_note", "Database unavailable.");
+        SequencedGateway gateway =
+                new SequencedGateway(
+                        List.of(
+                                OpenAiResponse.toolCalls("", List.of(call)),
+                                OpenAiResponse.success("Could not save.")));
+        AgentToolResult failure =
+                AgentToolResult.failure("c1", "create_note", "Database unavailable.");
         RecordingRegistry registry = new RecordingRegistry(List.of(), failure);
         java.util.List<AgentToolResult> outcomes = new java.util.ArrayList<>();
         new AgentInteractor(gateway, new RecordingPresenter(), new RecordingDataAccess(), registry)
-                .execute(new AgentInputData("Make a note", "model", "medium", new use_case.agent.AgentCreationReview() {
-                    @Override public AgentToolCall review(AgentToolCall draft) { return draft; }
-                    @Override public void completed(AgentToolResult result) { outcomes.add(result); }
-                }));
+                .execute(
+                        new AgentInputData(
+                                "Make a note",
+                                "model",
+                                "medium",
+                                new use_case.agent.AgentCreationReview() {
+                                    @Override
+                                    public AgentToolCall review(AgentToolCall draft) {
+                                        return draft;
+                                    }
+
+                                    @Override
+                                    public void completed(AgentToolResult result) {
+                                        outcomes.add(result);
+                                    }
+                                }));
         assertEquals(List.of(failure), outcomes);
     }
 
     @Test
     void exposesDeadlineSeparatelyAndKeepsClarificationContextUntilCleared() {
-        RecordingGateway gateway = new RecordingGateway(OpenAiResponse.success("What is your exam date?"));
+        RecordingGateway gateway =
+                new RecordingGateway(OpenAiResponse.success("What is your exam date?"));
         RecordingRegistry registry = new RecordingRegistry(List.of(
                 new AgentToolDefinition("add_task", "Legacy title-only tool", "{}")), null);
-        AgentInteractor interactor = new AgentInteractor(gateway, new RecordingPresenter(), new RecordingDataAccess(), registry);
-        interactor.execute(new AgentInputData("Finish reviewing CSC 236 two days before my exam", "model"));
+        AgentInteractor interactor =
+                new AgentInteractor(
+                        gateway, new RecordingPresenter(), new RecordingDataAccess(), registry);
+        interactor.execute(
+                new AgentInputData("Finish reviewing CSC 236 two days before my exam", "model"));
         String schema = gateway.lastRequest.getTools().get(0).getParametersJson();
         assertTrue(schema.contains("dueAt"));
         assertTrue(schema.contains("timingNote"));
-        assertTrue(gateway.lastRequest.getMessages().get(0).getContent().contains("Current local date and time:"));
-        assertTrue(gateway.lastRequest.getMessages().get(0).getContent().contains("do not call add_task yet"));
+        assertTrue(
+                gateway.lastRequest
+                        .getMessages()
+                        .get(0)
+                        .getContent()
+                        .contains("Current local date and time:"));
+        assertTrue(
+                gateway.lastRequest
+                        .getMessages()
+                        .get(0)
+                        .getContent()
+                        .contains("do not call add_task yet"));
         interactor.execute(new AgentInputData("December 20, 2026", "model"));
         assertTrue(gateway.lastRequest.getMessages().stream().anyMatch(message ->
                 message.getContent().equals("Finish reviewing CSC 236 two days before my exam")));
-        assertTrue(gateway.lastRequest.getMessages().stream().anyMatch(message ->
-                message.getRole() == AgentMessage.Role.ASSISTANT && message.getContent().equals("What is your exam date?")));
+        assertTrue(
+                gateway.lastRequest.getMessages().stream()
+                        .anyMatch(
+                                message ->
+                                        message.getRole() == AgentMessage.Role.ASSISTANT
+                                                && message.getContent()
+                                                        .equals("What is your exam date?")));
         interactor.clearConversation();
         interactor.execute(new AgentInputData("New topic", "model"));
         assertEquals(2, gateway.lastRequest.getMessages().size());

@@ -48,8 +48,9 @@ public final class CalendarPanel extends JPanel {
     final JLabel status = WorkspaceTheme.label(" ", 13, WorkspaceTheme.MUTED);
     private final JLabel monthLabel = WorkspaceTheme.label("", 18, WorkspaceTheme.INK);
     private final JLabel agendaLabel = WorkspaceTheme.label("All to dos", 18, WorkspaceTheme.INK);
-    private final JLabel emptyLabel = WorkspaceTheme.label("No to dos yet. Add your first to do above.",
-            13, WorkspaceTheme.MUTED);
+    private final JLabel emptyLabel =
+            WorkspaceTheme.label(
+                    "No to dos yet. Add your first to do above.", 13, WorkspaceTheme.MUTED);
     private final JPanel days = WorkspaceTheme.transparent(new BorderLayout(0, 8));
     private final JButton previous = new JButton("‹");
     private final JButton next = new JButton("›");
@@ -67,9 +68,17 @@ public final class CalendarPanel extends JPanel {
         this.controller = controller;
         this.viewModel = viewModel;
         eventTime.load(LocalDate.now().atTime(9, 0).toString());
-        this.confirm = confirmation == null ? message -> JOptionPane.showConfirmDialog(this, message,
-                "Calendar", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION
-                : confirmation;
+        this.confirm =
+                confirmation == null
+                        ? message ->
+                                JOptionPane.showConfirmDialog(
+                                                this,
+                                                message,
+                                                "Calendar",
+                                                JOptionPane.OK_CANCEL_OPTION,
+                                                JOptionPane.WARNING_MESSAGE)
+                                        == JOptionPane.OK_OPTION
+                        : confirmation;
         setBorder(BorderFactory.createEmptyBorder(6, 26, 12, 26));
         setOpaque(false);
         add(buildForm(), BorderLayout.NORTH);
@@ -131,7 +140,9 @@ public final class CalendarPanel extends JPanel {
         JPanel form = WorkspaceTheme.transparent(new BorderLayout(0, 12));
         JPanel heading = WorkspaceTheme.transparent(new BorderLayout());
         heading.add(WorkspaceTheme.label("Calendar", 24, WorkspaceTheme.INK), BorderLayout.WEST);
-        heading.add(WorkspaceTheme.label("Your My day to dos · whole hours · 24h", 12, WorkspaceTheme.MUTED),
+        heading.add(
+                WorkspaceTheme.label(
+                        "Your My day to dos · whole hours · 24h", 12, WorkspaceTheme.MUTED),
                 BorderLayout.EAST);
         form.add(heading, BorderLayout.NORTH);
         JPanel inputs = WorkspaceTheme.transparent(new BorderLayout(12, 0));
@@ -285,14 +296,20 @@ public final class CalendarPanel extends JPanel {
 
     private void deleteSelected() {
         Event selected = eventList.getSelectedValue();
-        if (!busy && selected != null && confirm.test("Delete to do \"" + selected.getTitle() + "\" from My day and Calendar?")) {
+        if (!busy
+                && selected != null
+                && confirm.test(
+                        "Delete to do \"" + selected.getTitle() + "\" from My day and Calendar?")) {
             run(() -> controller.deleteEvent(selected.getId()));
         }
     }
 
     public void refresh() {
-        if (busy) refreshPending = true;
-        else run(controller::loadEvents);
+        if (busy) {
+            refreshPending = true;
+        } else {
+            run(controller::loadEvents);
+        }
     }
 
     public boolean confirmLeaveWorkspace() {
@@ -300,7 +317,8 @@ public final class CalendarPanel extends JPanel {
             status.setText("Wait for the calendar operation to finish before closing.");
             return false;
         }
-        return titleField.getText().isBlank() || confirm.test("Close without saving this to do draft?");
+        return titleField.getText().isBlank()
+                || confirm.test("Close without saving this to do draft?");
     }
 
     boolean isBusy() {
@@ -325,9 +343,11 @@ public final class CalendarPanel extends JPanel {
                     get();
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    status.setText("Calendar operation interrupted. Refresh to check saved to dos.");
+                    status.setText(
+                            "Calendar operation interrupted. Refresh to check saved to dos.");
                 } catch (ExecutionException exception) {
-                    status.setText("Calendar unavailable. Your draft is kept; refresh to try again.");
+                    status.setText(
+                            "Calendar unavailable. Your draft is kept; refresh to try again.");
                 } finally {
                     busy = false;
                     updateButtons();
@@ -358,10 +378,16 @@ public final class CalendarPanel extends JPanel {
             JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focused);
             Event event = (Event) value;
             label.putClientProperty("html.disable", Boolean.TRUE);
-            String time = !event.isScheduled() ? "No date" : event.isDateOnly()
-                    ? event.getDateTime().toLocalDate() + " · Date only" : event.getTime().replace('T', ' ');
+            String time =
+                    !event.isScheduled()
+                            ? "No date"
+                            : event.isDateOnly()
+                                    ? event.getDateTime().toLocalDate() + " · Date only"
+                                    : event.getTime().replace('T', ' ');
             label.setText((event.isCompleted() ? "✓  " : "") + time + "   " + event.getTitle());
-            if (!selected && event.isCompleted()) label.setForeground(WorkspaceTheme.MUTED);
+            if (!selected && event.isCompleted()) {
+                label.setForeground(WorkspaceTheme.MUTED);
+            }
             label.setToolTipText(label.getText());
             label.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
             return label;

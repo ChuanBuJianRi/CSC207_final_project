@@ -264,89 +264,136 @@ class TodoPanelTest {
 
     @Test
     void checkboxClickCompletesOnlyTheHitRowAndBlankSpaceDoesNothing() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            InMemoryTaskDAO store = new InMemoryTaskDAO();
-            TodoViewModel model = new TodoViewModel();
-            TodoPresenter presenter = new TodoPresenter(model);
-            TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
-                    new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
-                    new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter));
-            TodoPanel panel = new TodoPanel(controller, model);
-            controller.addTask("First"); controller.addTask("Second");
-            JScrollPane scroll = (JScrollPane) listLayout(panel).getLayoutComponent(BorderLayout.CENTER);
-            JList<?> list = (JList<?>) scroll.getViewport().getView();
-            list.setSize(700, 300);
-            list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                    0, 0, 12, 90, 1, false, java.awt.event.MouseEvent.BUTTON1));
-            assertTrue(store.findAll().get(0).isCompleted());
-            assertFalse(store.findAll().get(1).isCompleted());
-            list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                    0, 0, 12, 250, 1, false, java.awt.event.MouseEvent.BUTTON1));
-            assertFalse(store.findAll().get(1).isCompleted());
-            controller.loadTasks();
-            assertTrue(((Task) list.getModel().getElementAt(1)).isCompleted());
-        });
+        SwingUtilities.invokeAndWait(
+                () -> {
+                    InMemoryTaskDAO store = new InMemoryTaskDAO();
+                    TodoViewModel model = new TodoViewModel();
+                    TodoPresenter presenter = new TodoPresenter(model);
+                    TodoController controller =
+                            new TodoController(
+                                    new AddTaskInteractor(store, presenter),
+                                    new ListTasksInteractor(store, presenter),
+                                    new CompleteTaskInteractor(store, presenter),
+                                    new EditTaskInteractor(store, presenter),
+                                    new DeleteTaskInteractor(store, presenter));
+                    TodoPanel panel = new TodoPanel(controller, model);
+                    controller.addTask("First");
+                    controller.addTask("Second");
+                    JScrollPane scroll =
+                            (JScrollPane) listLayout(panel).getLayoutComponent(BorderLayout.CENTER);
+                    JList<?> list = (JList<?>) scroll.getViewport().getView();
+                    list.setSize(700, 300);
+                    list.dispatchEvent(
+                            new java.awt.event.MouseEvent(
+                                    list,
+                                    java.awt.event.MouseEvent.MOUSE_CLICKED,
+                                    0,
+                                    0,
+                                    12,
+                                    90,
+                                    1,
+                                    false,
+                                    java.awt.event.MouseEvent.BUTTON1));
+                    assertTrue(store.findAll().get(0).isCompleted());
+                    assertFalse(store.findAll().get(1).isCompleted());
+                    list.dispatchEvent(
+                            new java.awt.event.MouseEvent(
+                                    list,
+                                    java.awt.event.MouseEvent.MOUSE_CLICKED,
+                                    0,
+                                    0,
+                                    12,
+                                    250,
+                                    1,
+                                    false,
+                                    java.awt.event.MouseEvent.BUTTON1));
+                    assertFalse(store.findAll().get(1).isCompleted());
+                    controller.loadTasks();
+                    assertTrue(((Task) list.getModel().getElementAt(1)).isCompleted());
+                });
     }
 
     @Test
     void savesPlanningThroughTheTaskCardAndPreservesCompletionAndReopen() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            InMemoryTaskDAO store = new InMemoryTaskDAO();
-            TodoViewModel model = new TodoViewModel();
-            TodoPresenter presenter = new TodoPresenter(model);
-            TodoController controller = new TodoController(new AddTaskInteractor(store, presenter),
-                    new ListTasksInteractor(store, presenter), new CompleteTaskInteractor(store, presenter),
-                    new EditTaskInteractor(store, presenter), new DeleteTaskInteractor(store, presenter),
-                    new TaskDetailsInteractor(store, presenter), new PlanTaskInteractor(store, presenter));
-            TodoPanel panel = new TodoPanel(controller, model);
-            controller.addTask("Prepare the demo");
-            JList<?> tasks = taskList(panel);
-            JButton details = button(panel, "Details");
-            assertFalse(details.isEnabled());
-            tasks.setSelectedIndex(0);
-            details.doClick(0);
-            assertFalse(panel.getComponent(0).isVisible());
+        SwingUtilities.invokeAndWait(
+                () -> {
+                    InMemoryTaskDAO store = new InMemoryTaskDAO();
+                    TodoViewModel model = new TodoViewModel();
+                    TodoPresenter presenter = new TodoPresenter(model);
+                    TodoController controller =
+                            new TodoController(
+                                    new AddTaskInteractor(store, presenter),
+                                    new ListTasksInteractor(store, presenter),
+                                    new CompleteTaskInteractor(store, presenter),
+                                    new EditTaskInteractor(store, presenter),
+                                    new DeleteTaskInteractor(store, presenter),
+                                    new TaskDetailsInteractor(store, presenter),
+                                    new PlanTaskInteractor(store, presenter));
+                    TodoPanel panel = new TodoPanel(controller, model);
+                    controller.addTask("Prepare the demo");
+                    JList<?> tasks = taskList(panel);
+                    JButton details = button(panel, "Details");
+                    assertFalse(details.isEnabled());
+                    tasks.setSelectedIndex(0);
+                    details.doClick(0);
+                    assertFalse(panel.getComponent(0).isVisible());
 
-            LocalDate today = LocalDate.now();
-            dateField(panel, "Planned start").setValue(entity.TaskDate.parse(today + "T09:00"));
-            dateField(panel, "Deadline").setValue(entity.TaskDate.parse(today.toString()));
-            durationField(panel).setMinutes(0);
-            field(panel, "Tags").setText("CSC207, Demo");
-            button(panel, "Save details").doClick(0);
-            assertNull(store.findAll().get(0).getDueAt());
-            assertNull(store.findAll().get(0).getDetails().getEstimateMinutes());
-            assertNotNull(findComponent(panel, JLabel.class,
-                    label -> "Estimated minutes must be greater than zero.".equals(label.getText())));
+                    LocalDate today = LocalDate.now();
+                    dateField(panel, "Planned start")
+                            .setValue(entity.TaskDate.parse(today + "T09:00"));
+                    dateField(panel, "Deadline").setValue(entity.TaskDate.parse(today.toString()));
+                    durationField(panel).setMinutes(0);
+                    field(panel, "Tags").setText("CSC207, Demo");
+                    button(panel, "Save details").doClick(0);
+                    assertNull(store.findAll().get(0).getDueAt());
+                    assertNull(store.findAll().get(0).getDetails().getEstimateMinutes());
+                    assertNotNull(
+                            findComponent(
+                                    panel,
+                                    JLabel.class,
+                                    label ->
+                                            "Estimated minutes must be greater than zero."
+                                                    .equals(label.getText())));
 
-            durationField(panel).setMinutes(60);
-            button(panel, "Save details").doClick(0);
-            Task planned = (Task) tasks.getModel().getElementAt(0);
-            assertEquals(today.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant(), planned.getDueAt());
-            assertEquals(today + "T10:00", planned.getDetails().getPlannedEnd().toString());
-            assertTrue(planned.getDetails().hasTag("demo"));
+                    durationField(panel).setMinutes(60);
+                    button(panel, "Save details").doClick(0);
+                    Task planned = (Task) tasks.getModel().getElementAt(0);
+                    assertEquals(
+                            today.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant(),
+                            planned.getDueAt());
+                    assertEquals(today + "T10:00", planned.getDetails().getPlannedEnd().toString());
+                    assertTrue(planned.getDetails().hasTag("demo"));
 
-            dateField(panel, "Deadline").setValue(null);
-            button(panel, "Save details").doClick(0);
-            assertNull(((Task) tasks.getModel().getElementAt(0)).getDueAt());
-            button(panel, "Back to tasks").doClick(0);
-            assertTrue(panel.getComponent(0).isVisible());
-            assertEquals(planned.getId(), ((Task) tasks.getSelectedValue()).getId());
-            findComponent(panel, JToggleButton.class, entry -> entry.getText().equals("Today")).doClick(0);
-            assertEquals(1, tasks.getModel().getSize());
-            button(panel, "Start").doClick(0);
-            assertNotNull(store.findAll().get(0).getStartedAt());
-            button(panel, "Complete").doClick(0);
-            assertEquals(0, tasks.getModel().getSize());
+                    dateField(panel, "Deadline").setValue(null);
+                    button(panel, "Save details").doClick(0);
+                    assertNull(((Task) tasks.getModel().getElementAt(0)).getDueAt());
+                    button(panel, "Back to tasks").doClick(0);
+                    assertTrue(panel.getComponent(0).isVisible());
+                    assertEquals(planned.getId(), ((Task) tasks.getSelectedValue()).getId());
+                    findComponent(
+                                    panel,
+                                    JToggleButton.class,
+                                    entry -> entry.getText().equals("Today"))
+                            .doClick(0);
+                    assertEquals(1, tasks.getModel().getSize());
+                    button(panel, "Start").doClick(0);
+                    assertNotNull(store.findAll().get(0).getStartedAt());
+                    button(panel, "Complete").doClick(0);
+                    assertEquals(0, tasks.getModel().getSize());
 
-            findComponent(panel, JToggleButton.class, entry -> entry.getText().equals("Completed")).doClick(0);
-            tasks.setSelectedIndex(0);
-            assertNotNull(((Task) tasks.getSelectedValue()).getCompletedAt());
-            button(panel, "Reopen").doClick(0);
-            Task reopened = store.findAll().get(0);
-            assertFalse(reopened.isCompleted());
-            assertNull(reopened.getCompletedAt());
-            assertNotNull(reopened.getStartedAt());
-        });
+                    findComponent(
+                                    panel,
+                                    JToggleButton.class,
+                                    entry -> entry.getText().equals("Completed"))
+                            .doClick(0);
+                    tasks.setSelectedIndex(0);
+                    assertNotNull(((Task) tasks.getSelectedValue()).getCompletedAt());
+                    button(panel, "Reopen").doClick(0);
+                    Task reopened = store.findAll().get(0);
+                    assertFalse(reopened.isCompleted());
+                    assertNull(reopened.getCompletedAt());
+                    assertNotNull(reopened.getStartedAt());
+                });
     }
 
     @Test
@@ -378,7 +425,10 @@ class TodoPanelTest {
 
     private int cardBackground(JList<Task> list, Task task) {
         Component row = list.getCellRenderer().getListCellRendererComponent(list, task, 0, false, false);
-        assertTrue(row.getAccessibleContext().getAccessibleName().contains(task.getDetails().getPriority() + " priority"));
+        assertTrue(
+                row.getAccessibleContext()
+                        .getAccessibleName()
+                        .contains(task.getDetails().getPriority() + " priority"));
         row.setSize(600, 72);
         BufferedImage canvas = new BufferedImage(600, 72, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = canvas.createGraphics();
@@ -416,7 +466,9 @@ class TodoPanelTest {
             }
             if (child instanceof Container) {
                 T result = findComponent((Container) child, type, match);
-                if (result != null) return result;
+                if (result != null) {
+                    return result;
+                }
             }
         }
         return null;

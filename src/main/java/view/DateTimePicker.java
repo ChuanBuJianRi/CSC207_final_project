@@ -30,19 +30,35 @@ final class DateTimePicker extends JPanel {
                 ? TaskDate.parse(value.asStart().withMinute(0).withSecond(0).withNano(0).toString()) : value;
         LocalDateTime initial = value == null ? LocalDateTime.now().plusHours(1).withMinute(0)
                 : value.asStart();
-        year = new NumberWheel("Year", initial.getYear(), 1, 9999, v -> String.format(Locale.ROOT, "%04d", v));
+        year =
+                new NumberWheel(
+                        "Year",
+                        initial.getYear(),
+                        1,
+                        9999,
+                        v -> String.format(Locale.ROOT, "%04d", v));
         month = new NumberWheel("Month", initial.getMonthValue(), 1, 12,
                 v -> java.time.Month.of(v).getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH));
-        day = new NumberWheel("Day", initial.getDayOfMonth(), 1,
-                YearMonth.from(initial).lengthOfMonth(), v -> String.format(Locale.ROOT, "%02d", v));
+        day =
+                new NumberWheel(
+                        "Day",
+                        initial.getDayOfMonth(),
+                        1,
+                        YearMonth.from(initial).lengthOfMonth(),
+                        v -> String.format(Locale.ROOT, "%02d", v));
         hour = new NumberWheel("Hour · 24h", initial.getHour(), 0, 23,
                 v -> String.format(Locale.ROOT, "%02d:00", v));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(8, 4, 8, 4));
-        add(WorkspaceTheme.label("Scroll each column or use its arrow keys.", 13, WorkspaceTheme.MUTED),
+        add(
+                WorkspaceTheme.label(
+                        "Scroll each column or use its arrow keys.", 13, WorkspaceTheme.MUTED),
                 BorderLayout.NORTH);
         JPanel wheels = WorkspaceTheme.transparent(new GridLayout(1, 4, 12, 0));
-        wheels.add(year); wheels.add(month); wheels.add(day); wheels.add(hour);
+        wheels.add(year);
+        wheels.add(month);
+        wheels.add(day);
+        wheels.add(hour);
         add(wheels, BorderLayout.CENTER);
         dateOnly.setOpaque(false);
         dateOnly.setSelected(allowDateOnly && value != null && !value.hasTime());
@@ -64,10 +80,15 @@ final class DateTimePicker extends JPanel {
         selectionChanged();
     }
 
-    private void selectionChanged() { changed = true; render(); }
+    private void selectionChanged() {
+        changed = true;
+        render();
+    }
 
     TaskDate value() {
-        if (!changed && original != null) return original;
+        if (!changed && original != null) {
+            return original;
+        }
         LocalDate date = LocalDate.of(year.value(), month.value(), day.value());
         return TaskDate.parse(dateOnly.isSelected() ? date.toString() : date.atTime(hour.value(), 0).toString());
     }
@@ -75,7 +96,13 @@ final class DateTimePicker extends JPanel {
     private void render() {
         hour.setEnabled(!dateOnly.isSelected());
         TaskDate selected = value();
-        String date = selected.getDate().format(DateTimeFormatter.ofPattern("EEE, MMM d, uuuu", Locale.ENGLISH));
-        preview.setText(date + (selected.hasTime() ? " · " + selected.asStart().toLocalTime() : " · date only"));
+        String date =
+                selected.getDate()
+                        .format(DateTimeFormatter.ofPattern("EEE, MMM d, uuuu", Locale.ENGLISH));
+        preview.setText(
+                date
+                        + (selected.hasTime()
+                                ? " · " + selected.asStart().toLocalTime()
+                                : " · date only"));
     }
 }

@@ -20,8 +20,9 @@ import java.util.Optional;
  * Stores Todo tasks in the shared local SQLite database.
  */
 public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetailsDataAccess, TaskPlanningDataAccess {
-    private static final String COLUMNS = "id, title, completed, created_at, due_at, completed_at, started_at,"
-            + " planned_start, planned_end, estimate_minutes, priority, tags, notes";
+    private static final String COLUMNS =
+            "id, title, completed, created_at, due_at, completed_at, started_at,"
+                    + " planned_start, planned_end, estimate_minutes, priority, tags, notes";
     private final SqliteDatabase database;
 
     public SqliteTaskDAO(SqliteDatabase database) {
@@ -30,7 +31,8 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetails
 
     @Override
     public void save(Task task) {
-        String sql = "INSERT INTO task (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql =
+                "INSERT INTO task (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, task.getId());
@@ -79,40 +81,62 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetails
     }
 
     @Override public Optional<Task> setCompletion(String taskId, boolean completed, java.time.Instant at) {
-        return updateTask("UPDATE task SET completed_at = CASE WHEN ? = '0' THEN NULL "
-                + "WHEN completed = 1 THEN completed_at ELSE ? END, completed = ? WHERE id = ? RETURNING " + COLUMNS,
-                completed ? "1" : "0", timestamp(at), completed ? "1" : "0", taskId);
+        return updateTask(
+                "UPDATE task SET completed_at = CASE WHEN ? = '0' THEN NULL WHEN completed = 1 THEN"
+                    + " completed_at ELSE ? END, completed = ? WHERE id = ? RETURNING "
+                        + COLUMNS,
+                completed ? "1" : "0",
+                timestamp(at),
+                completed ? "1" : "0",
+                taskId);
     }
 
     @Override public Optional<Task> setDueAt(String taskId, java.time.Instant at) {
-        return updateTask("UPDATE task SET due_at = ? WHERE id = ? RETURNING " + COLUMNS, timestamp(at), taskId);
+        return updateTask(
+                "UPDATE task SET due_at = ? WHERE id = ? RETURNING " + COLUMNS,
+                timestamp(at),
+                taskId);
     }
 
     @Override
     public Optional<Task> markStarted(String taskId) {
-        return updateTask("UPDATE task SET started_at = CASE WHEN completed = 0 "
-                + "THEN COALESCE(started_at, ?) ELSE started_at END WHERE id = ? RETURNING " + COLUMNS,
-                timestamp(Instant.now()), taskId);
+        return updateTask(
+                "UPDATE task SET started_at = CASE WHEN completed = 0 "
+                        + "THEN COALESCE(started_at, ?) ELSE started_at END WHERE id = ? RETURNING "
+                        + COLUMNS,
+                timestamp(Instant.now()),
+                taskId);
     }
 
     @Override
     public Optional<Task> updateDetails(String taskId, TaskDetails details, Instant deadline, String title) {
-        return updateTask("UPDATE task SET planned_start = ?, planned_end = ?, estimate_minutes = ?, "
-                + "priority = ?, tags = ?, notes = ?, due_at = ?, title = COALESCE(?, title) "
-                + "WHERE id = ? RETURNING " + COLUMNS,
-                text(details.getPlannedStart()), text(details.getPlannedEnd()), details.getEstimateMinutes(),
-                details.getPriority().name(), details.getTags(), details.getNotes(), timestamp(deadline), title, taskId);
+        return updateTask(
+                "UPDATE task SET planned_start = ?, planned_end = ?, estimate_minutes = ?, priority"
+                    + " = ?, tags = ?, notes = ?, due_at = ?, title = COALESCE(?, title) WHERE id ="
+                    + " ? RETURNING "
+                        + COLUMNS,
+                text(details.getPlannedStart()),
+                text(details.getPlannedEnd()),
+                details.getEstimateMinutes(),
+                details.getPriority().name(),
+                details.getTags(),
+                details.getNotes(),
+                timestamp(deadline),
+                title,
+                taskId);
     }
 
     @Override
     public Optional<Task> rename(String taskId, String title) {
-        return updateTask("UPDATE task SET title = ? WHERE id = ? RETURNING " + COLUMNS, title, taskId);
+        return updateTask(
+                "UPDATE task SET title = ? WHERE id = ? RETURNING " + COLUMNS, title, taskId);
     }
 
     @Override
     public boolean delete(String taskId) {
         try (Connection connection = database.connect();
-             PreparedStatement statement = connection.prepareStatement("DELETE FROM task WHERE id = ?")) {
+                PreparedStatement statement =
+                        connection.prepareStatement("DELETE FROM task WHERE id = ?")) {
             statement.setString(1, taskId);
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
@@ -137,12 +161,23 @@ public final class SqliteTaskDAO implements TaskDataAccessInterface, TaskDetails
     private Task readTask(ResultSet row) throws SQLException {
         int minutes = row.getInt("estimate_minutes");
         Integer estimate = row.wasNull() ? null : minutes;
-        TaskDetails details = new TaskDetails(TaskDate.parse(row.getString("planned_start")),
-                TaskDate.parse(row.getString("planned_end")), estimate,
-                TaskDetails.Priority.valueOf(row.getString("priority")), row.getString("tags"), row.getString("notes"));
-        return new Task(row.getString("id"), row.getString("title"), row.getBoolean("completed"),
-                instant(row.getString("created_at")), instant(row.getString("due_at")), instant(row.getString("completed_at")),
-                instant(row.getString("started_at")), details);
+        TaskDetails details =
+                new TaskDetails(
+                        TaskDate.parse(row.getString("planned_start")),
+                        TaskDate.parse(row.getString("planned_end")),
+                        estimate,
+                        TaskDetails.Priority.valueOf(row.getString("priority")),
+                        row.getString("tags"),
+                        row.getString("notes"));
+        return new Task(
+                row.getString("id"),
+                row.getString("title"),
+                row.getBoolean("completed"),
+                instant(row.getString("created_at")),
+                instant(row.getString("due_at")),
+                instant(row.getString("completed_at")),
+                instant(row.getString("started_at")),
+                details);
     }
 
     private static String text(TaskDate value) {
