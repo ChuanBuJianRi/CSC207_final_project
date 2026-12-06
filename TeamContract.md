@@ -3,6 +3,7 @@
 **Course:** CSC207H1F 20269 — Software Design  
 **Tutorial / group:** TUT0201, Group 05 — BA2210 Project Groups  
 **Prepared by:** Yiyang Gao (`ChuanBuJianRi`), Kai Zang (`zangkai233`), Weichun Zhang (`wzutoro`), Heyuan Liu (`yaakov-lio`), Brian Zu (`Friedforks`)
+
 **Status:** Agreed by all five team members on December 3, 2026.
 
 ## Purpose
