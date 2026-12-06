@@ -34,11 +34,11 @@ The main workspace contains **My day**, **Notes**, and **Calendar**. Weather is 
 
 | Feature | Lead | User Story | MVP Use Case |
 | --- | --- | --- | --- |
-| AI assistant | Yiyang Gao | As a student, I want to review and edit a proposed note or task before saving it, so that I can decide what goes into my workspace. | Review an assistant creation draft |
+| AI assistant | Yiyang Gao | As a student, I want to ask questions, summarize or rewrite notes, and review new note or task drafts before creating them, so that I can understand material and control what gets saved. | Discuss study material and review creation drafts |
 | Tasks | Heyuan Liu | As a student, I want to set deadlines and priorities for my study tasks and track their progress, so that I know what to work on next and can pick up where I left off. | Maintain a study checklist |
-| Notes | Brian Zu | As a student, I want to organize my notes in folders and find them by tag, so that I can recover relevant study material when I need it. | Save and retrieve a study note |
-| Weather | Zang Kai | As a student, I want to compare the coming week's forecasts for my location, so that I can plan my commute and outdoor activities. | Check a seven-day forecast |
-| Calendar | Weichun Zhang | As a student, I want to see my study tasks on a month view and open a day's agenda, so that I can see how my work is distributed across the week. | View and update dated study tasks |
+| Notes | Brian Zu | As a student, I want to write and preview Markdown and LaTeX notes, organize them with folders and tags, and search my material, so that I can keep course material organized and easy to find. | Save and retrieve a study note |
+| Weather | Kai Zang | As a student, I want to compare up to seven days of forecasts for my chosen or saved location, so that I can plan my commute and outdoor activities. | Check a seven-day forecast |
+| Calendar | Weichun Zhang | As a student, I want to plan tasks by date and view my agenda, with changes shared across My day, so that I can plan my study time across days and weeks. | View and update dated study tasks |
 
 The [product specification](docs/specification.md) describes the full user stories and acceptance scenarios.
 
