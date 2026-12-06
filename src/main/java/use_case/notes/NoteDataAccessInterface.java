@@ -16,7 +16,9 @@ public interface NoteDataAccessInterface {
     void save(Note note);
 
     default void saveInFolder(Note note, String folderId) {
-        if (folderId != null) throw new IllegalStateException("This note store does not support folders.");
+        if (folderId != null) {
+            throw new IllegalStateException("This note store does not support folders.");
+        }
         save(note);
     }
 

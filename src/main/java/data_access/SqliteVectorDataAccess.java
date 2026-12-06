@@ -62,9 +62,11 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         byte[] vector = vectorBytes(embedding.embedPassage(memory.getContent()));
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO memory(id, content, source) VALUES (?, ?, ?) "
-                            + "ON CONFLICT(id) DO UPDATE SET content=excluded.content, source=excluded.source")) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            "INSERT INTO memory(id, content, source) VALUES (?, ?, ?) ON"
+                                + " CONFLICT(id) DO UPDATE SET content=excluded.content,"
+                                + " source=excluded.source")) {
                 statement.setString(1, memory.getId());
                 statement.setString(2, memory.getContent());
                 statement.setString(3, memory.getSource());
@@ -76,7 +78,8 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
                 throw exception;
             }
         } catch (SQLException exception) {
-            throw new IllegalStateException("Could not save the memory and its vector to SQLite.", exception);
+            throw new IllegalStateException(
+                    "Could not save the memory and its vector to SQLite.", exception);
         }
     }
 
@@ -123,24 +126,32 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
-                statement.executeUpdate("CREATE TABLE IF NOT EXISTS memory_embedding_config ("
-                        + "id INTEGER PRIMARY KEY CHECK(id=1), model TEXT NOT NULL, dimensions INTEGER NOT NULL)");
-                try (ResultSet config = statement.executeQuery("SELECT model, dimensions FROM memory_embedding_config")) {
+                statement.executeUpdate(
+                        "CREATE TABLE IF NOT EXISTS memory_embedding_config (id INTEGER PRIMARY KEY"
+                            + " CHECK(id=1), model TEXT NOT NULL, dimensions INTEGER NOT NULL)");
+                try (ResultSet config =
+                        statement.executeQuery(
+                                "SELECT model, dimensions FROM memory_embedding_config")) {
                     if (config.next() && (!embedding.modelId().equals(config.getString(1))
                             || embedding.dimensions() != config.getInt(2))) {
-                        throw new IllegalStateException("Stored embeddings use another model. "
-                                + "Rebuild the vector index before changing models (see database/README.md).");
+                        throw new IllegalStateException(
+                                "Stored embeddings use another model. Rebuild the vector index"
+                                    + " before changing models (see database/README.md).");
                     }
                 }
-                try (PreparedStatement config = connection.prepareStatement(
-                        "INSERT OR IGNORE INTO memory_embedding_config(id, model, dimensions) VALUES (1, ?, ?)")) {
+                try (PreparedStatement config =
+                        connection.prepareStatement(
+                                "INSERT OR IGNORE INTO memory_embedding_config(id, model,"
+                                    + " dimensions) VALUES (1, ?, ?)")) {
                     config.setString(1, embedding.modelId());
                     config.setInt(2, embedding.dimensions());
                     config.executeUpdate();
                 }
-                statement.executeUpdate("CREATE VIRTUAL TABLE IF NOT EXISTS memory_vectors USING vec0("
-                        + "memory_id TEXT PRIMARY KEY, embedding FLOAT[" + embedding.dimensions()
-                        + "] distance_metric=cosine)");
+                statement.executeUpdate(
+                        "CREATE VIRTUAL TABLE IF NOT EXISTS memory_vectors USING vec0("
+                                + "memory_id TEXT PRIMARY KEY, embedding FLOAT["
+                                + embedding.dimensions()
+                                + "] distance_metric=cosine)");
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
@@ -156,8 +167,11 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
     private void backfill(Connection connection) throws SQLException {
         List<Memory> missing = new ArrayList<>();
         try (Statement statement = connection.createStatement();
-             ResultSet results = statement.executeQuery("SELECT m.id, m.content, m.source FROM memory m "
-                     + "LEFT JOIN memory_vectors v ON m.id = v.memory_id WHERE v.memory_id IS NULL")) {
+                ResultSet results =
+                        statement.executeQuery(
+                                "SELECT m.id, m.content, m.source FROM memory m LEFT JOIN"
+                                    + " memory_vectors v ON m.id = v.memory_id WHERE v.memory_id IS"
+                                    + " NULL")) {
             while (results.next()) {
                 missing.add(new Memory(results.getString(1), results.getString(2), results.getString(3)));
             }
@@ -177,9 +191,12 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
     }
 
     private void replaceVector(Connection connection, String id, byte[] vector) throws SQLException {
-        try (PreparedStatement delete = connection.prepareStatement("DELETE FROM memory_vectors WHERE memory_id=?");
-             PreparedStatement insert = connection.prepareStatement(
-                     "INSERT INTO memory_vectors(memory_id, embedding) VALUES (?, ?)")) {
+        try (PreparedStatement delete =
+                        connection.prepareStatement(
+                                "DELETE FROM memory_vectors WHERE memory_id=?");
+                PreparedStatement insert =
+                        connection.prepareStatement(
+                                "INSERT INTO memory_vectors(memory_id, embedding) VALUES (?, ?)")) {
             delete.setString(1, id);
             delete.executeUpdate();
             insert.setString(1, id);
@@ -212,8 +229,10 @@ public final class SqliteVectorDataAccess implements AgentDataAccessInterface, A
         config.enableLoadExtension(true);
         config.setBusyTimeout(5000);
         config.enforceForeignKeys(true);
-        Connection connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath, config.toProperties());
-        try (PreparedStatement statement = connection.prepareStatement("SELECT load_extension(?)")) {
+        Connection connection =
+                DriverManager.getConnection("jdbc:sqlite:" + databasePath, config.toProperties());
+        try (PreparedStatement statement =
+                connection.prepareStatement("SELECT load_extension(?)")) {
             statement.setString(1, extensionPath.toString());
             statement.execute();
             ((SQLiteConnection) connection).getDatabase().enable_load_extension(false);

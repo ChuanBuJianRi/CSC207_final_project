@@ -113,11 +113,20 @@ public final class ClaudeProtocol implements ModelProtocol {
     }
 
     private Object userContent(AgentMessage message) {
-        if (message.getImages().isEmpty()) return message.getContent();
+        if (message.getImages().isEmpty()) {
+            return message.getContent();
+        }
         JSONArray blocks = new JSONArray();
         for (use_case.agent.AgentImage image : message.getImages()) {
-            blocks.put(new JSONObject().put("type", "image").put("source", new JSONObject()
-                    .put("type", "base64").put("media_type", image.getMediaType()).put("data", image.getBase64())));
+            blocks.put(
+                    new JSONObject()
+                            .put("type", "image")
+                            .put(
+                                    "source",
+                                    new JSONObject()
+                                            .put("type", "base64")
+                                            .put("media_type", image.getMediaType())
+                                            .put("data", image.getBase64())));
         }
         return blocks.put(new JSONObject().put("type", "text").put("text", message.getContent()));
     }

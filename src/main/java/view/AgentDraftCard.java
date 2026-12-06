@@ -53,7 +53,9 @@ final class AgentDraftCard extends JPanel {
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(WorkspaceTheme.LINE),
                 BorderFactory.createEmptyBorder(12, 14, 12, 14)));
-        JLabel heading = WorkspaceTheme.label(note ? "New note draft" : "New task draft", 15, WorkspaceTheme.INK);
+        JLabel heading =
+                WorkspaceTheme.label(
+                        note ? "New note draft" : "New task draft", 15, WorkspaceTheme.INK);
         heading.setIcon(new WorkspaceIcon(note ? "notes" : "todo", 20, WorkspaceTheme.ACCENT));
         add(heading, BorderLayout.NORTH);
 
@@ -64,17 +66,25 @@ final class AgentDraftCard extends JPanel {
             bodyField.setWrapStyleWord(true);
             bodyField.setCaretPosition(0);
             bodyField.getAccessibleContext().setAccessibleName("Draft Markdown content");
-            fields.add(field("Content (Markdown)", new JScrollPane(bodyField)), BorderLayout.CENTER);
+            fields.add(
+                    field("Content (Markdown)", new JScrollPane(bodyField)), BorderLayout.CENTER);
             fields.add(field("Tags (comma-separated)", tagsField), BorderLayout.SOUTH);
         } else {
             dueField.getAccessibleContext().setAccessibleName("Draft due date and time");
             JPanel dateInput = WorkspaceTheme.transparent(new BorderLayout(6, 0));
             dateInput.add(dueField, BorderLayout.CENTER);
             dateInput.add(clearDue, BorderLayout.EAST);
-            clearDue.addActionListener(event -> { dueField.setValue(null); invalidProposedDate = false; });
+            clearDue.addActionListener(
+                    event -> {
+                        dueField.setValue(null);
+                        invalidProposedDate = false;
+                    });
             JPanel timing = WorkspaceTheme.transparent(new BorderLayout(0, 5));
-            timing.add(field("Due date · local time (saved with the task)", dateInput), BorderLayout.NORTH);
-            String explanation = "Scroll to choose a date and hour, select End of day, or Clear the deadline.";
+            timing.add(
+                    field("Due date · local time (saved with the task)", dateInput),
+                    BorderLayout.NORTH);
+            String explanation =
+                    "Scroll to choose a date and hour, select End of day, or Clear the deadline.";
             String timingNote = draft.timingNote();
             if (!timingNote.isBlank()) {
                 explanation += "\n" + timingNote;

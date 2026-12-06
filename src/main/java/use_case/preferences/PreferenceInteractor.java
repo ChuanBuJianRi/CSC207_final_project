@@ -8,7 +8,9 @@ public final class PreferenceInteractor implements PreferenceInputBoundary {
         return preference.accepts(stored) ? stored : preference.defaultValue();
     }
     @Override public void set(WorkspacePreference preference, String value) {
-        if (!preference.accepts(value)) throw new IllegalArgumentException("Unknown workspace preference value.");
+        if (!preference.accepts(value)) {
+            throw new IllegalArgumentException("Unknown workspace preference value.");
+        }
         preferences.put(preference.name(), value);
     }
 }

@@ -1,13 +1,20 @@
 package view;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import interface_adapter.notes.FolderController;
-import java.time.LocalDateTime;
-import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
 
 class FolderOrganizationTest {
     @Test void nestedFoldersKeepStableMembershipAndAllowNamesInDifferentParents() {
-        FolderController s = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
+        FolderController s =
+                new FolderController(
+                        new use_case.notes.folders.FolderInteractor(
+                                new data_access.InMemoryFolderDAO()));
         String school = s.createFolder("School");
         String personal = s.createFolder("Personal");
         String course = s.createFolder(school, "CSC236");
@@ -27,8 +34,12 @@ class FolderOrganizationTest {
         assertTrue(s.folders().contains(other));
     }
     @Test void folderRenameAndDeletePreserveNoteMembershipWithoutDeletingNotes() {
-        FolderController s = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO()));
-        String folder = s.createFolder("Class"); s.moveNote("note-1", folder);
+        FolderController s =
+                new FolderController(
+                        new use_case.notes.folders.FolderInteractor(
+                                new data_access.InMemoryFolderDAO()));
+        String folder = s.createFolder("Class");
+        s.moveNote("note-1", folder);
         s.renameFolder(folder, "University");
         assertEquals("University", s.folderName(folder));
         assertTrue(s.includes(folder, "note-1"));
@@ -41,7 +52,16 @@ class FolderOrganizationTest {
         assertThrows(IllegalArgumentException.class, () -> s.createFolder(FolderController.ALL));
     }
     @Test void separateInMemoryAdaptersAreIsolated() {
-        FolderController first = new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO())); String id = first.createFolder("Temporary");
-        assertFalse(new FolderController(new use_case.notes.folders.FolderInteractor(new data_access.InMemoryFolderDAO())).folders().contains(id));
+        FolderController first =
+                new FolderController(
+                        new use_case.notes.folders.FolderInteractor(
+                                new data_access.InMemoryFolderDAO()));
+        String id = first.createFolder("Temporary");
+        assertFalse(
+                new FolderController(
+                                new use_case.notes.folders.FolderInteractor(
+                                        new data_access.InMemoryFolderDAO()))
+                        .folders()
+                        .contains(id));
     }
 }

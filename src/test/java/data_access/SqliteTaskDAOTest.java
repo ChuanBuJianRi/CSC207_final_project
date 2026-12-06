@@ -69,7 +69,8 @@ class SqliteTaskDAOTest {
         SqliteTaskDAO tasks = new SqliteTaskDAO(database);
         tasks.save(new Task("1", "Original title", false));
 
-        assertThrows(IllegalStateException.class, () -> tasks.save(new Task("1", "Replacement", true)));
+        assertThrows(
+                IllegalStateException.class, () -> tasks.save(new Task("1", "Replacement", true)));
 
         List<Task> loaded = tasks.findAll();
         assertEquals(1, loaded.size());
@@ -81,11 +82,16 @@ class SqliteTaskDAOTest {
     void upgradesBothVersionThreeLayoutsAndKeepsARemovedDeadlineCleared() throws Exception {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("planning.db"));
         try (Connection connection = database.connect(); Statement sql = connection.createStatement()) {
-            sql.execute("CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,"
-                    + " title TEXT NOT NULL, completed INTEGER NOT NULL, due_at TEXT, deadline TEXT)");
-            sql.execute("INSERT INTO task (id, title, completed, deadline) VALUES ('planning', 'Existing plan', 0, '2026-12-04')");
-            sql.execute("INSERT INTO task (id, title, completed, due_at, deadline) "
-                    + "VALUES ('main', 'Existing deadline', 1, '2026-12-05T16:00:00Z', '2026-12-04')");
+            sql.execute(
+                    "CREATE TABLE task (creation_order INTEGER PRIMARY KEY, id TEXT NOT NULL"
+                        + " UNIQUE, title TEXT NOT NULL, completed INTEGER NOT NULL, due_at TEXT,"
+                        + " deadline TEXT)");
+            sql.execute(
+                    "INSERT INTO task (id, title, completed, deadline) VALUES ('planning',"
+                        + " 'Existing plan', 0, '2026-12-04')");
+            sql.execute(
+                    "INSERT INTO task (id, title, completed, due_at, deadline) VALUES ('main',"
+                        + " 'Existing deadline', 1, '2026-12-05T16:00:00Z', '2026-12-04')");
             sql.execute("PRAGMA user_version = 3");
         }
         database.initializeSchema();
@@ -120,16 +126,22 @@ class SqliteTaskDAOTest {
     void upgradesVersionOneDatabaseAndPreservesNotesTagsAndMemories() throws Exception {
         SqliteDatabase database = new SqliteDatabase(tempDir.resolve("notes.db"));
         try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE note (id TEXT PRIMARY KEY, title TEXT NOT NULL,"
-                    + " markdown TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
-            statement.execute("CREATE TABLE note_tag (note_id TEXT NOT NULL REFERENCES note(id) ON DELETE CASCADE,"
-                    + " tag TEXT COLLATE NOCASE NOT NULL, PRIMARY KEY (note_id, tag))");
-            statement.execute("CREATE TABLE memory (id TEXT PRIMARY KEY, content TEXT NOT NULL, source TEXT)");
+            statement.execute(
+                    "CREATE TABLE note (id TEXT PRIMARY KEY, title TEXT NOT NULL, markdown TEXT NOT"
+                        + " NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+            statement.execute(
+                    "CREATE TABLE note_tag (note_id TEXT NOT NULL REFERENCES note(id) ON DELETE"
+                        + " CASCADE, tag TEXT COLLATE NOCASE NOT NULL, PRIMARY KEY (note_id,"
+                        + " tag))");
+            statement.execute(
+                    "CREATE TABLE memory (id TEXT PRIMARY KEY, content TEXT NOT NULL, source"
+                        + " TEXT)");
             statement.execute("PRAGMA user_version = 1");
         }
         SqliteNoteDAO notes = new SqliteNoteDAO(database);
         Instant timestamp = Instant.parse("2026-11-28T15:00:00Z");
-        notes.save(new Note("n", "Course notes", "# CSC207", List.of("study"), timestamp, timestamp));
+        notes.save(
+                new Note("n", "Course notes", "# CSC207", List.of("study"), timestamp, timestamp));
         SqliteMemoryDAO memories = new SqliteMemoryDAO(database);
         memories.save(new Memory("m", "Review CSC207", "user"));
 

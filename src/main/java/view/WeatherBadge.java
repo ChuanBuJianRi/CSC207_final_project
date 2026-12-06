@@ -28,15 +28,25 @@ final class WeatherBadge extends JButton {
     private ConditionCode condition = ConditionCode.UNKNOWN;
 
     WeatherBadge(Runnable refreshForecast) {
-        refresh = new Timer(30 * 60 * 1000, event -> {
-            if (summary != null && !summary.isToday()) showStatus("Updating weather…", "Refreshing today's forecast");
-            refreshForecast.run();
-        });
-        addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
-                if (isShowing()) animation.start(); else animation.stop();
-            }
-        });
+        refresh =
+                new Timer(
+                        30 * 60 * 1000,
+                        event -> {
+                            if (summary != null && !summary.isToday()) {
+                                showStatus("Updating weather…", "Refreshing today's forecast");
+                            }
+                            refreshForecast.run();
+                        });
+        addHierarchyListener(
+                event -> {
+                    if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                        if (isShowing()) {
+                            animation.start();
+                        } else {
+                            animation.stop();
+                        }
+                    }
+                });
         setOpaque(false);
         setContentAreaFilled(false);
         setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
@@ -59,8 +69,12 @@ final class WeatherBadge extends JButton {
         setIcon(ICONS.get(condition).get(0));
         String location = forecast.location;
         String shortLocation = location.length() > 22 ? location.substring(0, 21) + "…" : location;
-        setText("<html><center><b>" + String.format(Locale.ROOT, "%.1f °C", forecast.temperatureC)
-                + "</b><br>" + escape(shortLocation) + "<br><font color='#64748b'>Today's forecast</font></center></html>");
+        setText(
+                "<html><center><b>"
+                        + String.format(Locale.ROOT, "%.1f °C", forecast.temperatureC)
+                        + "</b><br>"
+                        + escape(shortLocation)
+                        + "<br><font color='#64748b'>Today's forecast</font></center></html>");
         setToolTipText(location + " · " + forecast.forecastDate + " · " + forecast.conditionText
                 + " · daily average forecast");
         getAccessibleContext().setAccessibleDescription(getToolTipText());
@@ -79,8 +93,18 @@ final class WeatherBadge extends JButton {
     ConditionCode condition() { return condition; }
     WeatherSummary summary() { return summary; }
 
-    @Override public void addNotify() { super.addNotify(); refresh.start(); }
-    @Override public void removeNotify() { refresh.stop(); animation.stop(); super.removeNotify(); }
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        refresh.start();
+    }
+
+    @Override
+    public void removeNotify() {
+        refresh.stop();
+        animation.stop();
+        super.removeNotify();
+    }
 
     void advanceFrame() {
         List<ImageIcon> frames = ICONS.get(condition);
@@ -93,7 +117,9 @@ final class WeatherBadge extends JButton {
         for (ConditionCode code : ConditionCode.values()) {
             String path = "/view/weather/" + code.name().toLowerCase(Locale.ROOT) + ".gif";
             java.net.URL resource = WeatherBadge.class.getResource(path);
-            if (resource == null) throw new IllegalStateException("Missing weather artwork: " + path);
+            if (resource == null) {
+                throw new IllegalStateException("Missing weather artwork: " + path);
+            }
             try (java.io.InputStream stream = resource.openStream();
                     ImageInputStream input = ImageIO.createImageInputStream(stream)) {
                 ImageReader reader = ImageIO.getImageReadersByFormatName("gif").next();
@@ -108,8 +134,18 @@ final class WeatherBadge extends JButton {
                         while (!"ImageDescriptor".equals(descriptor.getNodeName())) {
                             descriptor = descriptor.getNextSibling();
                         }
-                        int x = Integer.parseInt(descriptor.getAttributes().getNamedItem("imageLeftPosition").getNodeValue());
-                        int y = Integer.parseInt(descriptor.getAttributes().getNamedItem("imageTopPosition").getNodeValue());
+                        int x =
+                                Integer.parseInt(
+                                        descriptor
+                                                .getAttributes()
+                                                .getNamedItem("imageLeftPosition")
+                                                .getNodeValue());
+                        int y =
+                                Integer.parseInt(
+                                        descriptor
+                                                .getAttributes()
+                                                .getNamedItem("imageTopPosition")
+                                                .getNodeValue());
                         try {
                             graphics.setColor(new java.awt.Color(237, 243, 253));
                             graphics.fillRect(0, 0, 160, 108);
@@ -120,7 +156,8 @@ final class WeatherBadge extends JButton {
                     icons.put(code, List.copyOf(frames));
                 } finally { reader.dispose(); }
             } catch (java.io.IOException exception) {
-                throw new IllegalStateException("Could not load weather artwork: " + path, exception);
+                throw new IllegalStateException(
+                        "Could not load weather artwork: " + path, exception);
             }
         }
         return icons;

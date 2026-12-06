@@ -1,16 +1,20 @@
 package data_access;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import entity.Memory;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+
 import use_case.agent.MemoryEmbedding;
 
 import java.nio.file.Path;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /** Uses real sqlite-vec with deterministic vectors to test database behavior. */
 @EnabledIfSystemProperty(named = "localSearchTests", matches = "true")
@@ -77,7 +81,9 @@ class SqliteVectorDataAccessTest {
     void failedSqlWriteKeepsTextAndVectorConsistent() {
         try (SqliteVectorDataAccess store = store(new TestEmbedding(), 5)) {
             store.save(new Memory("one", "east", "note"));
-            assertThrows(IllegalStateException.class, () -> store.save(new Memory("one", null, "assistant")));
+            assertThrows(
+                    IllegalStateException.class,
+                    () -> store.save(new Memory("one", null, "assistant")));
             assertEquals("east", store.findRelevant("east").get(0).getContent());
         }
     }
@@ -124,8 +130,17 @@ class SqliteVectorDataAccessTest {
 
         public int dimensions() { return 2; }
         public String modelId() { return id; }
-        public float[] embedQuery(String text) { queries++; return vector(text); }
-        public float[] embedPassage(String text) { passages++; return vector(text); }
+
+        public float[] embedQuery(String text) {
+            queries++;
+            return vector(text);
+        }
+
+        public float[] embedPassage(String text) {
+            passages++;
+            return vector(text);
+        }
+
         private float[] vector(String text) {
             return override != null ? override : "east".equals(text) ? new float[]{1, 0} : new float[]{0, 1};
         }

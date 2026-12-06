@@ -1,12 +1,17 @@
 package weather;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
 import entity.WeatherReport;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import use_case.weather.GetWeatherInputData;
 import use_case.weather.GetWeatherInteractor;
 import use_case.weather.GetWeatherOutputBoundary;
@@ -17,8 +22,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 public class GetWeatherInteractorTest {
     private static final LocalDate START = LocalDate.of(2026, 11, 15);

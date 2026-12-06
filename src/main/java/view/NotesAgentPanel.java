@@ -87,9 +87,13 @@ public final class NotesAgentPanel extends JPanel {
         explainButton.addActionListener(event -> sendQuick(
                 "Explain this note.", explainPrompt(currentNote)));
         composer.onSend(this::sendFreeForm);
-        transcript.setSuggestionHandler(text -> {
-            if (canUseAgent()) { input.setText(text); input.requestFocusInWindow(); }
-        });
+        transcript.setSuggestionHandler(
+                text -> {
+                    if (canUseAgent()) {
+                        input.setText(text);
+                        input.requestFocusInWindow();
+                    }
+                });
         agentViewModel.addPropertyChangeListener(event -> {
             if (AgentViewModel.STREAM_CHUNK.equals(event.getPropertyName())) {
                 String chunk = (String) event.getNewValue();
@@ -217,7 +221,9 @@ public final class NotesAgentPanel extends JPanel {
         if (!canUseAgent() || prompt == null) {
             return;
         }
-        if (!composer.isReady()) return;
+        if (!composer.isReady()) {
+            return;
+        }
         transcript.addUserMessage(display);
         execute(prompt, java.util.List.of());
     }
@@ -232,13 +238,18 @@ public final class NotesAgentPanel extends JPanel {
             composer.showError("Write a message or add an image.");
             return;
         }
-        if (!composer.isReady()) return;
+        if (!composer.isReady()) {
+            return;
+        }
         String selected = String.valueOf(modelBox.getEditor().getItem());
         if (!images.isEmpty() && "DeepSeek".equals(ModelPicker.brand(selected))) {
             composer.showError("Choose GPT, Gemini or Claude for images.");
             return;
         }
-        if (selected.isBlank()) { composer.showError("Choose a model first."); return; }
+        if (selected.isBlank()) {
+            composer.showError("Choose a model first.");
+            return;
+        }
         transcript.addUserMessage(text, images);
         composer.clear();
         retryText = text;
@@ -272,7 +283,9 @@ public final class NotesAgentPanel extends JPanel {
         busy = false;
         updateControls();
         notifyActivity(false);
-        if (error != null && !error.isBlank() && retryText != null) composer.restore(retryText, retryImages);
+        if (error != null && !error.isBlank() && retryText != null) {
+            composer.restore(retryText, retryImages);
+        }
         retryText = null;
         retryImages = java.util.List.of();
         setStatus(error != null && !error.isBlank() ? "Agent request failed." : "Ready.",

@@ -1,21 +1,29 @@
 package calendar;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import data_access.SqliteDatabase;
 import data_access.SqliteTaskDAO;
+
 import entity.Event;
 import entity.Task;
 import entity.TaskDate;
 import entity.TaskDetails;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
 import use_case.calendar.TaskCalendarDataAccess;
+
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SharedCalendarTodosTest {
     @TempDir Path directory;

@@ -34,7 +34,8 @@ public class VectorDataAccess implements AgentDataAccessInterface {
 
     public static VectorDataAccess fromEnvironment() {
         Map<String, String> file = readDotEnv(Path.of(".env"));
-        return new VectorDataAccess(setting(file, "VECTOR_DB_URL"), setting(file, "VECTOR_DB_API_KEY"));
+        return new VectorDataAccess(
+                setting(file, "VECTOR_DB_URL"), setting(file, "VECTOR_DB_API_KEY"));
     }
 
     @Override
@@ -66,9 +67,15 @@ public class VectorDataAccess implements AgentDataAccessInterface {
             builder.header("Authorization", "Bearer " + apiKey);
         }
         try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response =
+                    httpClient.send(
+                            builder.build(),
+                            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Vector database request failed with status " + response.statusCode() + ".");
+                throw new IllegalStateException(
+                        "Vector database request failed with status "
+                                + response.statusCode()
+                                + ".");
             }
             return response.body();
         } catch (IOException exception) {

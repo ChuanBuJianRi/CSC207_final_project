@@ -1,5 +1,9 @@
 package view;
 
+import java.awt.BorderLayout;
+import java.util.ArrayList;
+import java.util.List;
+
 import javax.swing.BorderFactory;
 import javax.swing.JEditorPane;
 import javax.swing.JPanel;
@@ -7,11 +11,6 @@ import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * A chat transcript that renders assistant messages as Markdown while keeping
@@ -36,7 +35,9 @@ public final class MarkdownTranscript extends JPanel {
     }
 
     boolean applyTaskCreation(String id, java.time.LocalDateTime due) {
-        if (taskCreatedListener == null) return false;
+        if (taskCreatedListener == null) {
+            return false;
+        }
         taskCreatedListener.accept(id, due);
         return true;
     }
@@ -76,9 +77,12 @@ public final class MarkdownTranscript extends JPanel {
         entry.text.append(text == null ? "" : text);
         for (use_case.agent.AgentImage image : images) {
             java.awt.image.BufferedImage thumb = ChatImages.thumbnail(image, 180, 120);
-            if (thumb == null) continue;
+            if (thumb == null) {
+                continue;
+            }
             try {
-                java.net.URL url = new java.net.URL("file:/studydesk-chat/" + java.util.UUID.randomUUID());
+                java.net.URL url =
+                        new java.net.URL("file:/studydesk-chat/" + java.util.UUID.randomUUID());
                 imageCache.put(url, thumb);
                 entry.imageHtml.append("<img src='").append(url).append("' width='")
                         .append(thumb.getWidth()).append("' height='").append(thumb.getHeight())
@@ -103,7 +107,9 @@ public final class MarkdownTranscript extends JPanel {
         javax.swing.JLabel mark = WorkspaceTheme.label("✦", 44, WorkspaceTheme.ACCENT);
         content.add(mark, position);
         position.gridy++;
-        content.add(WorkspaceTheme.label("What would you like to work on?", 26, WorkspaceTheme.INK), position);
+        content.add(
+                WorkspaceTheme.label("What would you like to work on?", 26, WorkspaceTheme.INK),
+                position);
         position.gridy++;
         content.add(WorkspaceTheme.label("Talk through your notes, make a plan, or share an image.",
                 14, WorkspaceTheme.MUTED), position);
@@ -184,7 +190,10 @@ public final class MarkdownTranscript extends JPanel {
 
     public void clear() {
         cancelCreationReview();
-        if (draft != null) { remove(draft); draft = null; }
+        if (draft != null) {
+            remove(draft);
+            draft = null;
+        }
         renderTimer.stop();
         entries.clear();
         imageCache.clear();
@@ -201,12 +210,18 @@ public final class MarkdownTranscript extends JPanel {
     }
 
     private void cancelCreationReview() {
-        if (creationReview != null) creationReview.cancel();
+        if (creationReview != null) {
+            creationReview.cancel();
+        }
     }
 
     void showDraft(AgentDraftCard card) {
         if (draft != null) {
-            addEntry("Draft", draft.status.getText() + " " + draft.titleField.getText(), false, false);
+            addEntry(
+                    "Draft",
+                    draft.status.getText() + " " + draft.titleField.getText(),
+                    false,
+                    false);
             remove(draft);
         }
         draft = card;
@@ -234,7 +249,9 @@ public final class MarkdownTranscript extends JPanel {
         StringBuilder builder = new StringBuilder();
         for (Entry entry : entries) {
             builder.append(entry.speaker).append(": ").append(entry.text).append("\n\n");
-            for (String name : entry.imageNames) builder.append("[Image: ").append(name).append("]\n");
+            for (String name : entry.imageNames) {
+                builder.append("[Image: ").append(name).append("]\n");
+            }
         }
         return builder.toString();
     }
@@ -267,24 +284,36 @@ public final class MarkdownTranscript extends JPanel {
     }
 
     private String buildHtml() {
-        StringBuilder html = new StringBuilder("<html><head><style>")
-                .append("body { font-family: sans-serif; font-size: 12px; color: #1c2c46; margin: 0; }")
-                .append("p { margin: 8px 0; }")
-                .append("h1, h2, h3 { color: #0f172a; }")
-                .append("pre { background-color: #f1f5f9; padding: 6px; }")
-                .append("code { background-color: #f1f5f9; }")
-                .append("blockquote { color: #475569; }")
-                .append("</style></head><body>");
+        StringBuilder html =
+                new StringBuilder("<html><head><style>")
+                        .append(
+                                "body { font-family: sans-serif; font-size: 12px; color: #1c2c46;"
+                                    + " margin: 0; }")
+                        .append("p { margin: 8px 0; }")
+                        .append("h1, h2, h3 { color: #0f172a; }")
+                        .append("pre { background-color: #f1f5f9; padding: 6px; }")
+                        .append("code { background-color: #f1f5f9; }")
+                        .append("blockquote { color: #475569; }")
+                        .append("</style></head><body>");
         for (Entry entry : entries) {
             String background = entry.error ? "#fef2f2"
                     : "You".equals(entry.speaker) ? "#eaf0fc"
                     : "Quoted".equals(entry.speaker) ? "#fffbeb" : "#ffffff";
             html.append("<table width='100%' cellpadding='16' cellspacing='0' border='0'>")
-                    .append("<tr><td bgcolor='").append(background).append("'>")
-                    .append("<font color='").append(entry.error ? "#b91c1c" : "#64748b")
-                    .append("' size='3'><b>").append(entry.assistant ? "STUDY ASSISTANT" : entry.speaker.toUpperCase(java.util.Locale.ROOT))
+                    .append("<tr><td bgcolor='")
+                    .append(background)
+                    .append("'>")
+                    .append("<font color='")
+                    .append(entry.error ? "#b91c1c" : "#64748b")
+                    .append("' size='3'><b>")
+                    .append(
+                            entry.assistant
+                                    ? "STUDY ASSISTANT"
+                                    : entry.speaker.toUpperCase(java.util.Locale.ROOT))
                     .append("</b></font><br><br>");
-            if (entry.imageHtml.length() > 0) html.append(entry.imageHtml).append("<br><br>");
+            if (entry.imageHtml.length() > 0) {
+                html.append(entry.imageHtml).append("<br><br>");
+            }
             if (entry.error) {
                 html.append("<font color='#b91c1c'>")
                         .append(escapeHtml(entry.text.toString()).replace("\n", "<br>"))

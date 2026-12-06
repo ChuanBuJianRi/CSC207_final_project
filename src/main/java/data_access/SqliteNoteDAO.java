@@ -37,8 +37,13 @@ public final class SqliteNoteDAO implements NoteDataAccessInterface {
             try {
                 insertNote(connection, note);
                 if (folderId != null) {
-                    try (PreparedStatement member = connection.prepareStatement("INSERT INTO note_folder_member (note_id, folder_id) VALUES (?, ?)")) {
-                        member.setString(1, note.getId()); member.setString(2, folderId); member.executeUpdate();
+                    try (PreparedStatement member =
+                            connection.prepareStatement(
+                                    "INSERT INTO note_folder_member (note_id, folder_id) VALUES (?,"
+                                        + " ?)")) {
+                        member.setString(1, note.getId());
+                        member.setString(2, folderId);
+                        member.executeUpdate();
                     }
                 }
                 replaceTags(connection, note);

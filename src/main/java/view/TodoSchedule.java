@@ -67,7 +67,8 @@ final class TodoSchedule {
         if (target != null) {
             boolean overdue = now.isAfter(target);
             if (task.getDueAt() != null) {
-                return (overdue ? "Overdue " : "Due in ") + durationLabel(Duration.between(now, target).abs());
+                return (overdue ? "Overdue " : "Due in ")
+                        + durationLabel(Duration.between(now, target).abs());
             }
             TaskDate finish = task.getDetails().getPlannedEnd();
             String prefix = overdue ? "Behind plan " : "Planned in ";
@@ -78,12 +79,16 @@ final class TodoSchedule {
             return prefix + durationLabel(Duration.between(now, target).abs());
         }
         TaskDate start = task.getDetails().getPlannedStart();
-        return start != null && now.isBefore(start.asStart().atZone(now.getZone())) ? "Starts " + start.toString().replace('T', ' ') : "";
+        return start != null && now.isBefore(start.asStart().atZone(now.getZone()))
+                ? "Starts " + start.toString().replace('T', ' ')
+                : "";
     }
 
     static String durationLabel(Duration duration) {
         long hours = duration.toHours();
-        if (hours == 0) return "<1h";
+        if (hours == 0) {
+            return "<1h";
+        }
         long days = hours / 24;
         long remainder = hours % 24;
         return days == 0 ? hours + "h" : days + "d" + (remainder == 0 ? "" : " " + remainder + "h");

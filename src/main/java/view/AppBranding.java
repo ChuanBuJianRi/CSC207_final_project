@@ -41,10 +41,15 @@ public final class AppBranding {
     }
 
     private static BufferedImage loadLogo() {
-        try (InputStream input = AppBranding.class.getResourceAsStream("/view/branding/studydesk.png")) {
-            if (input == null) throw new IllegalStateException("Missing StudyDesk logo resource");
+        try (InputStream input =
+                AppBranding.class.getResourceAsStream("/view/branding/studydesk.png")) {
+            if (input == null) {
+                throw new IllegalStateException("Missing StudyDesk logo resource");
+            }
             BufferedImage image = ImageIO.read(input);
-            if (image == null) throw new IllegalStateException("Invalid StudyDesk logo resource");
+            if (image == null) {
+                throw new IllegalStateException("Invalid StudyDesk logo resource");
+            }
             return image;
         } catch (IOException exception) {
             throw new IllegalStateException("Could not load StudyDesk logo", exception);

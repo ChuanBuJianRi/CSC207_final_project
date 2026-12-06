@@ -24,8 +24,12 @@ public final class FolderInteractor implements FolderInputBoundary {
         folders.delete(id);
     }
     @Override public void moveNote(String noteId, String folderId) {
-        if (noteId == null || noteId.isBlank()) throw new IllegalArgumentException("Select a saved note first.");
-        if (!FolderSnapshot.INBOX.equals(folderId)) load().requireFolder(folderId);
+        if (noteId == null || noteId.isBlank()) {
+            throw new IllegalArgumentException("Select a saved note first.");
+        }
+        if (!FolderSnapshot.INBOX.equals(folderId)) {
+            load().requireFolder(folderId);
+        }
         folders.moveNote(noteId, folderId);
     }
     @Override public void moveFolder(String id, String parent) {

@@ -46,7 +46,9 @@ public final class Task {
     public TaskDetails getDetails() { return details; }
 
     public Task withStartedAt(Instant at) {
-        if (completed || startedAt != null) return this;
+        if (completed || startedAt != null) {
+            return this;
+        }
         return new Task(id, title, completed, createdAt, dueAt, completedAt, at, details);
     }
 
@@ -64,13 +66,19 @@ public final class Task {
     }
 
     public Task withCompletion(boolean value, Instant at) {
-        if (completed == value) return this;
+        if (completed == value) {
+            return this;
+        }
         return new Task(id, title, value, createdAt, dueAt, value ? at : null, startedAt, details);
     }
 
     public CompletionTiming completionTiming() {
-        if (!completed || dueAt == null || completedAt == null) return CompletionTiming.UNKNOWN;
-        if (!completedAt.isAfter(dueAt)) return CompletionTiming.ON_TIME;
+        if (!completed || dueAt == null || completedAt == null) {
+            return CompletionTiming.UNKNOWN;
+        }
+        if (!completedAt.isAfter(dueAt)) {
+            return CompletionTiming.ON_TIME;
+        }
         return Duration.between(dueAt, completedAt).compareTo(Duration.ofHours(24)) <= 0
                 ? CompletionTiming.WITHIN_ONE_DAY : CompletionTiming.LATE;
     }

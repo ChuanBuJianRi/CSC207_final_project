@@ -78,7 +78,8 @@ public class AgentInteractor implements AgentInputBoundary {
         try {
             memories = agentDataAccessInterface.findRelevant(userMessage);
         } catch (RuntimeException exception) {
-            agentOutputBoundary.prepareFailView("Could not load memories: " + exception.getMessage());
+            agentOutputBoundary.prepareFailView(
+                    "Could not load memories: " + exception.getMessage());
             return;
         }
 
@@ -86,15 +87,25 @@ public class AgentInteractor implements AgentInputBoundary {
         if (!agentInputData.getImages().isEmpty()) {
             for (int index = messages.size() - 1; index >= 0; index--) {
                 if (messages.get(index).getRole() == AgentMessage.Role.USER) {
-                    messages.set(index, AgentMessage.user(messages.get(index).getContent(), agentInputData.getImages()));
+                    messages.set(
+                            index,
+                            AgentMessage.user(
+                                    messages.get(index).getContent(), agentInputData.getImages()));
                     break;
                 }
             }
         }
         // Text-only models cannot replay earlier image attachments either.
         if (!supportsImages) {
-            messages.replaceAll(message -> message.getImages().isEmpty() ? message
-                    : AgentMessage.user(message.getContent() + "\n[Earlier image omitted for this text-only model.]"));
+            messages.replaceAll(
+                    message ->
+                            message.getImages().isEmpty()
+                                    ? message
+                                    : AgentMessage.user(
+                                            message.getContent()
+                                                    + "\n"
+                                                    + "[Earlier image omitted for this text-only"
+                                                    + " model.]"));
         }
         List<AgentToolDefinition> tools = new ArrayList<>();
         for (AgentToolDefinition definition : toolRegistry.getDefinitions()) {

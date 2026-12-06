@@ -1,10 +1,30 @@
 package view;
 
 import entity.Note;
+
 import interface_adapter.agent.AgentController;
 import interface_adapter.agent.AgentViewModel;
 import interface_adapter.notes.NotesController;
 import interface_adapter.notes.NotesViewModel;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.beans.PropertyChangeEvent;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
@@ -30,24 +50,6 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GridLayout;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.beans.PropertyChangeEvent;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 
 public final class NotesPanel extends JPanel {
     public static final String ALL_TAGS = "All tags";
@@ -62,7 +64,8 @@ public final class NotesPanel extends JPanel {
 
     private final interface_adapter.notes.FolderController workspace;
     private String selectedFolder = interface_adapter.notes.FolderController.ALL;
-    private final JComboBox<interface_adapter.notes.NoteSort> sortOrder = new JComboBox<>(interface_adapter.notes.NoteSort.values());
+    private final JComboBox<interface_adapter.notes.NoteSort> sortOrder =
+            new JComboBox<>(interface_adapter.notes.NoteSort.values());
     private interface_adapter.preferences.PreferencesController preferences;
     private boolean restoringPreferences;
     private final NotesController controller;
@@ -121,12 +124,16 @@ public final class NotesPanel extends JPanel {
     public interface ConfirmAction {
         boolean confirm(String message);
         default UnsavedDecision unsavedChanges() {
-            return confirm("Discard unsaved changes?") ? UnsavedDecision.DISCARD : UnsavedDecision.CANCEL;
+            return confirm("Discard unsaved changes?")
+                    ? UnsavedDecision.DISCARD
+                    : UnsavedDecision.CANCEL;
         }
     }
 
     public void setTaskCreatedListener(java.util.function.BiConsumer<String, java.time.LocalDateTime> listener) {
-        if (notesAgentPanel != null) notesAgentPanel.setTaskCreatedListener(listener);
+        if (notesAgentPanel != null) {
+            notesAgentPanel.setTaskCreatedListener(listener);
+        }
     }
 
     public NotesPanel(NotesController controller, NotesViewModel viewModel,
@@ -191,15 +198,32 @@ public final class NotesPanel extends JPanel {
 
     private ConfirmAction defaultConfirmAction() {
         return new ConfirmAction() {
-            @Override public boolean confirm(String message) {
-                return JOptionPane.showConfirmDialog(NotesPanel.this, message, "Confirm", JOptionPane.YES_NO_OPTION,
-                        JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+            @Override
+            public boolean confirm(String message) {
+                return JOptionPane.showConfirmDialog(
+                                NotesPanel.this,
+                                message,
+                                "Confirm",
+                                JOptionPane.YES_NO_OPTION,
+                                JOptionPane.WARNING_MESSAGE)
+                        == JOptionPane.YES_OPTION;
             }
-            @Override public UnsavedDecision unsavedChanges() {
-                int choice = JOptionPane.showOptionDialog(NotesPanel.this, "Save your note changes before continuing?", "Unsaved note",
-                        JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
-                        new String[]{"Save", "Discard", "Cancel"}, "Save");
-                return choice == 0 ? UnsavedDecision.SAVE : choice == 1 ? UnsavedDecision.DISCARD : UnsavedDecision.CANCEL;
+
+            @Override
+            public UnsavedDecision unsavedChanges() {
+                int choice =
+                        JOptionPane.showOptionDialog(
+                                NotesPanel.this,
+                                "Save your note changes before continuing?",
+                                "Unsaved note",
+                                JOptionPane.DEFAULT_OPTION,
+                                JOptionPane.WARNING_MESSAGE,
+                                null,
+                                new String[] {"Save", "Discard", "Cancel"},
+                                "Save");
+                return choice == 0
+                        ? UnsavedDecision.SAVE
+                        : choice == 1 ? UnsavedDecision.DISCARD : UnsavedDecision.CANCEL;
             }
         };
     }
@@ -229,7 +253,9 @@ public final class NotesPanel extends JPanel {
     private JPanel buildToolbar() {
         JPanel toolbar = WorkspaceTheme.transparent(new BorderLayout());
         toolbar.add(WorkspaceTheme.label("Notes", 24, WorkspaceTheme.INK), BorderLayout.WEST);
-        toolbar.add(WorkspaceTheme.label("Your notes, organized by folder", 12, WorkspaceTheme.MUTED), BorderLayout.EAST);
+        toolbar.add(
+                WorkspaceTheme.label("Your notes, organized by folder", 12, WorkspaceTheme.MUTED),
+                BorderLayout.EAST);
         return toolbar;
     }
 
@@ -247,79 +273,133 @@ public final class NotesPanel extends JPanel {
         JButton images = new JButton("Images");
         javax.swing.JPopupMenu imageMenu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem insert = new javax.swing.JMenuItem("Insert image…");
-        insert.addActionListener(e -> {
-            java.io.File file = NoteImages.choose(this);
-            if (file != null && NoteImages.insert(this, markdownArea, file)) showImagePreview();
-        });
+        insert.addActionListener(
+                e -> {
+                    java.io.File file = NoteImages.choose(this);
+                    if (file != null && NoteImages.insert(this, markdownArea, file)) {
+                        showImagePreview();
+                    }
+                });
         javax.swing.JMenuItem manage = new javax.swing.JMenuItem("Manage images…");
-        manage.addActionListener(e -> {
-            String before = markdownArea.getText();
-            NoteImages.manage(this, markdownArea);
-            if (!before.equals(markdownArea.getText())) showImagePreview();
-        });
-        imageMenu.add(insert); imageMenu.add(manage);
+        manage.addActionListener(
+                e -> {
+                    String before = markdownArea.getText();
+                    NoteImages.manage(this, markdownArea);
+                    if (!before.equals(markdownArea.getText())) {
+                        showImagePreview();
+                    }
+                });
+        imageMenu.add(insert);
+        imageMenu.add(manage);
         images.setToolTipText("Insert or manage images linked to local files");
-        images.addActionListener(e -> imageMenu.show(images, 0, images.getHeight())); tools.add(images);
+        images.addActionListener(e -> imageMenu.show(images, 0, images.getHeight()));
+        tools.add(images);
         JButton more = new JButton("More");
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem move = new javax.swing.JMenuItem("Move to folder…");
-        move.addActionListener(e -> moveSelectedNote()); menu.add(move);
+        move.addActionListener(e -> moveSelectedNote());
+        menu.add(move);
         javax.swing.JMenuItem quote = new javax.swing.JMenuItem("Quote selection to assistant");
         quote.addActionListener(e -> quoteButton.doClick());
-        if (notesAgentPanel != null) menu.add(quote);
+        if (notesAgentPanel != null) {
+            menu.add(quote);
+        }
         javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Delete note…");
-        delete.addActionListener(e -> deleteButton.doClick()); menu.addSeparator(); menu.add(delete);
-        more.addActionListener(e -> {
-            move.setEnabled(noteList.getSelectedValue() != null);
-            quote.setEnabled(quoteButton.isEnabled()); delete.setEnabled(deleteButton.isEnabled());
-            menu.show(more, 0, more.getHeight());
-        });
-        tools.add(more); actions.add(tools, BorderLayout.WEST); actions.add(saveButton, BorderLayout.EAST);
+        delete.addActionListener(e -> deleteButton.doClick());
+        menu.addSeparator();
+        menu.add(delete);
+        more.addActionListener(
+                e -> {
+                    move.setEnabled(noteList.getSelectedValue() != null);
+                    quote.setEnabled(quoteButton.isEnabled());
+                    delete.setEnabled(deleteButton.isEnabled());
+                    menu.show(more, 0, more.getHeight());
+                });
+        tools.add(more);
+        actions.add(tools, BorderLayout.WEST);
+        actions.add(saveButton, BorderLayout.EAST);
         return actions;
     }
 
     private void moveSelectedNote() {
         Note note = noteList.getSelectedValue();
-        if (note == null) { setStatus("Select a saved note to move.", false); return; }
+        if (note == null) {
+            setStatus("Select a saved note to move.", false);
+            return;
+        }
         java.util.Map<String, String> destinations = new java.util.LinkedHashMap<>();
         for (String id : workspace.folders()) {
-            if (!interface_adapter.notes.FolderController.ALL.equals(id)) destinations.put(workspace.folderPath(id), id);
+            if (!interface_adapter.notes.FolderController.ALL.equals(id)) {
+                destinations.put(workspace.folderPath(id), id);
+            }
         }
-        Object folder = JOptionPane.showInputDialog(this, "Destination folder", "Move note", JOptionPane.PLAIN_MESSAGE,
-                null, destinations.keySet().toArray(), interface_adapter.notes.FolderController.INBOX);
+        Object folder =
+                JOptionPane.showInputDialog(
+                        this,
+                        "Destination folder",
+                        "Move note",
+                        JOptionPane.PLAIN_MESSAGE,
+                        null,
+                        destinations.keySet().toArray(),
+                        interface_adapter.notes.FolderController.INBOX);
         if (folder != null) {
-            if (!resolveUnsavedChanges()) return;
+            if (!resolveUnsavedChanges()) {
+                return;
+            }
             try {
                 workspace.moveNote(note.getId(), destinations.get(folder.toString()));
-                clearEditor(); rebuildList();
+                clearEditor();
+                rebuildList();
                 setStatus("Note moved.", false);
             } catch (IllegalArgumentException | IllegalStateException error) { setStatus(error.getMessage(), true); }
         }
     }
 
     private void installNoteMenu() {
-        noteList.addMouseListener(new MouseAdapter() {
-            @Override public void mousePressed(MouseEvent event) { showMenu(event); }
-            @Override public void mouseReleased(MouseEvent event) { showMenu(event); }
-            private void showMenu(MouseEvent event) {
-                if (!event.isPopupTrigger()) return;
-                int index = noteList.locationToIndex(event.getPoint());
-                if (index < 0 || !noteList.getCellBounds(index, index).contains(event.getPoint())) return;
-                String id = listModel.get(index).getId();
-                noteList.setSelectedIndex(index);
-                if (id.equals(currentNoteId)) noteContextMenu().show(noteList, event.getX(), event.getY());
-            }
-        });
+        noteList.addMouseListener(
+                new MouseAdapter() {
+                    @Override
+                    public void mousePressed(MouseEvent event) {
+                        showMenu(event);
+                    }
+
+                    @Override
+                    public void mouseReleased(MouseEvent event) {
+                        showMenu(event);
+                    }
+
+                    private void showMenu(MouseEvent event) {
+                        if (!event.isPopupTrigger()) {
+                            return;
+                        }
+                        int index = noteList.locationToIndex(event.getPoint());
+                        if (index < 0
+                                || !noteList.getCellBounds(index, index)
+                                        .contains(event.getPoint())) {
+                            return;
+                        }
+                        String id = listModel.get(index).getId();
+                        noteList.setSelectedIndex(index);
+                        if (id.equals(currentNoteId)) {
+                            noteContextMenu().show(noteList, event.getX(), event.getY());
+                        }
+                    }
+                });
     }
 
     javax.swing.JPopupMenu noteContextMenu() {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem rename = new javax.swing.JMenuItem("Rename note…");
         rename.setEnabled(currentNoteId != null);
-        rename.addActionListener(event -> {
-            String title = JOptionPane.showInputDialog(this, "New note title", titleField.getText());
-            if (title != null) renameSelectedNote(title);
-        });
+        rename.addActionListener(
+                event -> {
+                    String title =
+                            JOptionPane.showInputDialog(
+                                    this, "New note title", titleField.getText());
+                    if (title != null) {
+                        renameSelectedNote(title);
+                    }
+                });
         javax.swing.JMenuItem up = new javax.swing.JMenuItem("Move up one level");
         up.setEnabled(currentNoteId != null
                 && !interface_adapter.notes.FolderController.ALL.equals(workspace.noteFolder(currentNoteId)));
@@ -327,69 +407,135 @@ public final class NotesPanel extends JPanel {
         javax.swing.JMenuItem move = new javax.swing.JMenuItem("Move to folder…");
         move.setEnabled(currentNoteId != null);
         move.addActionListener(event -> moveSelectedNote());
-        menu.add(rename); menu.add(up); menu.add(move);
+        menu.add(rename);
+        menu.add(up);
+        menu.add(move);
         return menu;
     }
 
     void renameSelectedNote(String title) {
-        if (currentNoteId == null) return;
-        if (title.isBlank()) { setStatus("Enter a note title.", true); return; }
+        if (currentNoteId == null) {
+            return;
+        }
+        if (title.isBlank()) {
+            setStatus("Enter a note title.", true);
+            return;
+        }
         titleField.setText(title.strip());
         save();
     }
 
     void moveSelectedNoteOutward() {
-        if (currentNoteId == null) return;
+        if (currentNoteId == null) {
+            return;
+        }
         String folder = workspace.noteFolder(currentNoteId);
-        if (interface_adapter.notes.FolderController.ALL.equals(folder) || !resolveUnsavedChanges()) return;
+        if (interface_adapter.notes.FolderController.ALL.equals(folder)
+                || !resolveUnsavedChanges()) {
+            return;
+        }
         String destination = workspace.parentFolder(folder);
         try {
             workspace.moveNote(currentNoteId, interface_adapter.notes.FolderController.ALL.equals(destination)
                     ? interface_adapter.notes.FolderController.INBOX : destination);
-            clearEditor(); rebuildList();
+            clearEditor();
+            rebuildList();
             setStatus("Note moved to the parent folder.", false);
         } catch (IllegalArgumentException | IllegalStateException error) { setStatus(error.getMessage(), true); }
     }
 
     private void installNoteTransfers() {
-        noteList.setTransferHandler(new javax.swing.TransferHandler() {
-            @Override protected java.awt.datatransfer.Transferable createTransferable(JComponent source) {
-                Note note = noteList.getSelectedValue();
-                return note == null ? null : new java.awt.datatransfer.StringSelection("desktop-note:" + note.getId());
-            }
-            @Override public int getSourceActions(JComponent source) { return MOVE; }
-        });
-        if (!java.awt.GraphicsEnvironment.isHeadless()) noteList.setDragEnabled(true);
+        noteList.setTransferHandler(
+                new javax.swing.TransferHandler() {
+                    @Override
+                    protected java.awt.datatransfer.Transferable createTransferable(
+                            JComponent source) {
+                        Note note = noteList.getSelectedValue();
+                        return note == null
+                                ? null
+                                : new java.awt.datatransfer.StringSelection(
+                                        "desktop-note:" + note.getId());
+                    }
+
+                    @Override
+                    public int getSourceActions(JComponent source) {
+                        return MOVE;
+                    }
+                });
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            noteList.setDragEnabled(true);
+        }
         javax.swing.TransferHandler textHandler = markdownArea.getTransferHandler();
-        markdownArea.setTransferHandler(new javax.swing.TransferHandler() {
-            @Override public boolean canImport(TransferSupport support) {
-                if (!markdownArea.isEnabled()) return false;
-                return support.isDataFlavorSupported(java.awt.datatransfer.DataFlavor.javaFileListFlavor)
-                        || textHandler.canImport(support);
-            }
-            @Override public boolean importData(TransferSupport support) {
-                if (!markdownArea.isEnabled()) return false;
-                if (!support.isDataFlavorSupported(java.awt.datatransfer.DataFlavor.javaFileListFlavor)) return textHandler.importData(support);
-                try {
-                    java.util.List<?> files = (java.util.List<?>) support.getTransferable().getTransferData(java.awt.datatransfer.DataFlavor.javaFileListFlavor);
-                    // Validate the whole drop before changing the draft.
-                    StringBuilder insert = new StringBuilder();
-                    for (Object file : files) {
-                        java.io.File image = (java.io.File) file;
-                        insert.append("\n").append(NoteImages.markup(image, image.getName())).append("\n");
+        markdownArea.setTransferHandler(
+                new javax.swing.TransferHandler() {
+                    @Override
+                    public boolean canImport(TransferSupport support) {
+                        if (!markdownArea.isEnabled()) {
+                            return false;
+                        }
+                        return support.isDataFlavorSupported(
+                                        java.awt.datatransfer.DataFlavor.javaFileListFlavor)
+                                || textHandler.canImport(support);
                     }
-                    if (support.isDrop() && support.getDropLocation() instanceof javax.swing.text.JTextComponent.DropLocation) {
-                        markdownArea.setCaretPosition(((javax.swing.text.JTextComponent.DropLocation) support.getDropLocation()).getIndex());
+
+                    @Override
+                    public boolean importData(TransferSupport support) {
+                        if (!markdownArea.isEnabled()) {
+                            return false;
+                        }
+                        if (!support.isDataFlavorSupported(
+                                java.awt.datatransfer.DataFlavor.javaFileListFlavor)) {
+                            return textHandler.importData(support);
+                        }
+                        try {
+                            java.util.List<?> files =
+                                    (java.util.List<?>)
+                                            support.getTransferable()
+                                                    .getTransferData(
+                                                            java.awt.datatransfer.DataFlavor
+                                                                    .javaFileListFlavor);
+                            // Validate the whole drop before changing the draft.
+                            StringBuilder insert = new StringBuilder();
+                            for (Object file : files) {
+                                java.io.File image = (java.io.File) file;
+                                insert.append("\n")
+                                        .append(NoteImages.markup(image, image.getName()))
+                                        .append("\n");
+                            }
+                            if (support.isDrop()
+                                    && support.getDropLocation()
+                                            instanceof
+                                            javax.swing.text.JTextComponent.DropLocation) {
+                                markdownArea.setCaretPosition(
+                                        ((javax.swing.text.JTextComponent.DropLocation)
+                                                        support.getDropLocation())
+                                                .getIndex());
+                            }
+                            markdownArea.replaceSelection(insert.toString());
+                            showImagePreview();
+                            return true;
+                        } catch (Exception error) {
+                            setStatus(
+                                    "Could not insert images. Choose readable images under 20 MB"
+                                        + " each.",
+                                    true);
+                            return false;
+                        }
                     }
-                    markdownArea.replaceSelection(insert.toString());
-                    showImagePreview(); return true;
-                } catch (Exception error) { setStatus("Could not insert images. Choose readable images under 20 MB each.", true); return false; }
-            }
-            @Override public void exportToClipboard(JComponent comp, java.awt.datatransfer.Clipboard clipboard, int action) {
-                textHandler.exportToClipboard(comp, clipboard, action);
-            }
-            @Override public int getSourceActions(JComponent component) { return textHandler.getSourceActions(component); }
-        });
+
+                    @Override
+                    public void exportToClipboard(
+                            JComponent comp,
+                            java.awt.datatransfer.Clipboard clipboard,
+                            int action) {
+                        textHandler.exportToClipboard(comp, clipboard, action);
+                    }
+
+                    @Override
+                    public int getSourceActions(JComponent component) {
+                        return textHandler.getSourceActions(component);
+                    }
+                });
     }
 
     private JComponent buildCenter() {
@@ -455,8 +601,12 @@ public final class NotesPanel extends JPanel {
         JPanel emptyText = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 10));
         JLabel emptyTitle = WorkspaceTheme.label("Open a note", 22, WorkspaceTheme.INK);
         emptyTitle.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        JLabel emptyHint = WorkspaceTheme.label("Choose a note or create one in the library.", 13, WorkspaceTheme.MUTED);
-        emptyText.add(emptyTitle); emptyText.add(emptyHint); emptyEditor.add(emptyText);
+        JLabel emptyHint =
+                WorkspaceTheme.label(
+                        "Choose a note or create one in the library.", 13, WorkspaceTheme.MUTED);
+        emptyText.add(emptyTitle);
+        emptyText.add(emptyHint);
+        emptyEditor.add(emptyText);
         editorCards.add(emptyEditor, "empty");
         editorCards.add(editorContent, "note");
         editor.add(editorCards, BorderLayout.CENTER);
@@ -467,14 +617,27 @@ public final class NotesPanel extends JPanel {
         newButton.getAccessibleContext().setAccessibleName("New note in current folder");
         newButton.setToolTipText("Create a note here and start writing");
         WorkspaceTheme.primary(newButton);
-        NoteFolders folders = new NoteFolders(workspace, folder -> {
-            selectedFolder = folder; rebuildList();
-        }, () -> { rebuildList(); setStatus("Item moved.", false); }, this::leaveFolder, noteList, newButton);
+        NoteFolders folders =
+                new NoteFolders(
+                        workspace,
+                        folder -> {
+                            selectedFolder = folder;
+                            rebuildList();
+                        },
+                        () -> {
+                            rebuildList();
+                            setStatus("Item moved.", false);
+                        },
+                        this::leaveFolder,
+                        noteList,
+                        newButton);
         JPanel filters = WorkspaceTheme.transparent(new GridLayout(0, 1, 0, 8));
         searchField.putClientProperty("JTextField.placeholderText", "Search notes…");
         searchField.getAccessibleContext().setAccessibleName("Search notes");
-        tagFilter.getAccessibleContext().setAccessibleName("Filter by tag"); tagFilter.addItem(ALL_TAGS);
-        filters.add(searchField); filters.add(tagFilter);
+        tagFilter.getAccessibleContext().setAccessibleName("Filter by tag");
+        tagFilter.addItem(ALL_TAGS);
+        filters.add(searchField);
+        filters.add(tagFilter);
         sortOrder.getAccessibleContext().setAccessibleName("Note sort order");
         filters.add(sortOrder);
         sortOrder.addActionListener(event -> {
@@ -506,7 +669,8 @@ public final class NotesPanel extends JPanel {
         titleField.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceTheme.LINE),
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)));
-        form.add(titleField, BorderLayout.NORTH); form.add(tagPicker, BorderLayout.SOUTH);
+        form.add(titleField, BorderLayout.NORTH);
+        form.add(tagPicker, BorderLayout.SOUTH);
         return form;
     }
 
@@ -738,14 +902,21 @@ public final class NotesPanel extends JPanel {
     }
 
     private boolean resolveUnsavedChanges() {
-        if (!dirty) return true;
+        if (!dirty) {
+            return true;
+        }
         UnsavedDecision decision = confirmAction.unsavedChanges();
-        if (decision == UnsavedDecision.SAVE) { save(); return !dirty; }
+        if (decision == UnsavedDecision.SAVE) {
+            save();
+            return !dirty;
+        }
         return decision == UnsavedDecision.DISCARD;
     }
 
     private boolean leaveFolder() {
-        if (!resolveUnsavedChanges()) return false;
+        if (!resolveUnsavedChanges()) {
+            return false;
+        }
         clearEditor();
         return true;
     }
@@ -809,7 +980,9 @@ public final class NotesPanel extends JPanel {
     }
 
     private void createNewNote() {
-        if (!resolveUnsavedChanges()) return;
+        if (!resolveUnsavedChanges()) {
+            return;
+        }
         ownSaveInProgress = true;
         creatingNote = true;
         try {
@@ -827,8 +1000,12 @@ public final class NotesPanel extends JPanel {
         ownSaveInProgress = true;
         try {
             if (currentNoteId == null) {
-                String folder = interface_adapter.notes.FolderController.ALL.equals(selectedFolder)
-                        || interface_adapter.notes.FolderController.INBOX.equals(selectedFolder) ? null : selectedFolder;
+                String folder =
+                        interface_adapter.notes.FolderController.ALL.equals(selectedFolder)
+                                        || interface_adapter.notes.FolderController.INBOX.equals(
+                                                selectedFolder)
+                                ? null
+                                : selectedFolder;
                 controller.createNoteInFolder(titleField.getText(), markdownArea.getText(),
                         String.join(", ", tagPicker.getSelectedTags()), folder);
             } else {
@@ -871,7 +1048,8 @@ public final class NotesPanel extends JPanel {
         titleField.setEnabled(enabled);
         tagPicker.setEnabled(enabled);
         if (editorCards != null) {
-            ((java.awt.CardLayout) editorCards.getLayout()).show(editorCards, enabled ? "note" : "empty");
+            ((java.awt.CardLayout) editorCards.getLayout())
+                    .show(editorCards, enabled ? "note" : "empty");
         }
         markdownArea.setEnabled(enabled);
         saveButton.setEnabled(enabled && dirty);
@@ -999,7 +1177,12 @@ public final class NotesPanel extends JPanel {
             });
         }
         updateAgentContext();
-        if (!foldersRefreshed) setStatus("Note saved, but folders could not be refreshed. Reopen the workspace to reload them.", true);
+        if (!foldersRefreshed) {
+            setStatus(
+                    "Note saved, but folders could not be refreshed. Reopen the workspace to reload"
+                        + " them.",
+                    true);
+        }
     }
 
     private void handleNoteDeleted(String noteId) {
@@ -1031,10 +1214,14 @@ public final class NotesPanel extends JPanel {
         suppressSelection = true;
         try {
             listModel.clear();
-            for (Note note : ((interface_adapter.notes.NoteSort) sortOrder.getSelectedItem()).apply(viewModel.getNotes())) {
+            for (Note note :
+                    ((interface_adapter.notes.NoteSort) sortOrder.getSelectedItem())
+                            .apply(viewModel.getNotes())) {
                 String folder = interface_adapter.notes.FolderController.ALL.equals(selectedFolder)
                         ? interface_adapter.notes.FolderController.INBOX : selectedFolder;
-                if (workspace.includes(folder, note.getId())) listModel.addElement(note);
+                if (workspace.includes(folder, note.getId())) {
+                    listModel.addElement(note);
+                }
             }
             if (selectedId != null) {
                 for (int index = 0; index < listModel.size(); index++) {
@@ -1094,7 +1281,9 @@ public final class NotesPanel extends JPanel {
             }
         }
         if (dirty) {
-            setStatus("The selected note is not in the current results; your edits are unsaved.", true);
+            setStatus(
+                    "The selected note is not in the current results; your edits are unsaved.",
+                    true);
             updateAgentContext();
         } else if (currentNoteId != null && currentNoteId.equals(lastSavedId)) {
             setStatus("Note saved.", false);
@@ -1163,11 +1352,17 @@ public final class NotesPanel extends JPanel {
         }
         if (!java.awt.GraphicsEnvironment.isHeadless() && visible) {
             if (assistantDialog == null) {
-                assistantDialog = new javax.swing.JDialog(SwingUtilities.getWindowAncestor(this), "Notes assistant");
+                assistantDialog =
+                        new javax.swing.JDialog(
+                                SwingUtilities.getWindowAncestor(this), "Notes assistant");
                 assistantDialog.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
-                assistantDialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override public void windowClosing(java.awt.event.WindowEvent event) { setAgentPaneVisible(false); }
-                });
+                assistantDialog.addWindowListener(
+                        new java.awt.event.WindowAdapter() {
+                            @Override
+                            public void windowClosing(java.awt.event.WindowEvent event) {
+                                setAgentPaneVisible(false);
+                            }
+                        });
                 assistantDialog.setContentPane(notesAgentPanel);
                 WorkspaceTheme.styleDialog(assistantDialog);
                 ChatWindowSize.apply(assistantDialog, 960, 840);
@@ -1175,7 +1370,9 @@ public final class NotesPanel extends JPanel {
             }
             assistantDialog.setVisible(true);
             assistantDialog.toFront();
-        } else if (!visible && assistantDialog != null) assistantDialog.setVisible(false);
+        } else if (!visible && assistantDialog != null) {
+            assistantDialog.setVisible(false);
+        }
         notesAgentPanel.setVisible(visible);
         agentToggle.setSelected(visible);
         revalidate();
@@ -1249,7 +1446,8 @@ public final class NotesPanel extends JPanel {
                 }
                 setText("<html><b>" + escapeHtml(title) + "</b><br>"
                         + "<font color='#64748b'>" + meta + "</font></html>");
-                setToolTipText(note.getTitle() + (tags.isEmpty() ? "" : "\n" + String.join(", ", tags)));
+                setToolTipText(
+                        note.getTitle() + (tags.isEmpty() ? "" : "\n" + String.join(", ", tags)));
                 setIcon(new WorkspaceIcon("notes", 18, WorkspaceTheme.ACCENT));
                 setIconTextGap(8);
                 setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));

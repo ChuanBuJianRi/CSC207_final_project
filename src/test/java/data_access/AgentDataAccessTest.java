@@ -29,7 +29,9 @@ public class AgentDataAccessTest {
         });
         server.start();
         try {
-            VectorDataAccess dataAccess = new VectorDataAccess("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            VectorDataAccess dataAccess =
+                    new VectorDataAccess(
+                            "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
             dataAccess.save(new Memory("1", "CSC207 exam", "note"));
             assertEquals("/memories", path.get());
             assertTrue(body.get().contains("\"content\":\"CSC207 exam\""));
@@ -42,15 +44,21 @@ public class AgentDataAccessTest {
     @Test
     void findRelevantReturnsMemoriesFromTheVectorDatabase() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/memories/search", exchange -> {
-            byte[] response = "[{\"id\":\"1\",\"content\":\"exam at 9\",\"source\":\"event\"}]".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, response.length);
-            exchange.getResponseBody().write(response);
-            exchange.close();
-        });
+        server.createContext(
+                "/memories/search",
+                exchange -> {
+                    byte[] response =
+                            "[{\"id\":\"1\",\"content\":\"exam at 9\",\"source\":\"event\"}]"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                    exchange.close();
+                });
         server.start();
         try {
-            VectorDataAccess dataAccess = new VectorDataAccess("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            VectorDataAccess dataAccess =
+                    new VectorDataAccess(
+                            "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
             List<Memory> memories = dataAccess.findRelevant("when is the exam");
             assertEquals(1, memories.size());
             assertEquals("exam at 9", memories.get(0).getContent());

@@ -131,8 +131,15 @@ public final class OpenAiProtocol implements ModelProtocol {
     }
 
     private Object userContent(AgentMessage message) {
-        if (message.getImages().isEmpty()) return message.getContent();
-        JSONArray parts = new JSONArray().put(new JSONObject().put("type", "text").put("text", message.getContent()));
+        if (message.getImages().isEmpty()) {
+            return message.getContent();
+        }
+        JSONArray parts =
+                new JSONArray()
+                        .put(
+                                new JSONObject()
+                                        .put("type", "text")
+                                        .put("text", message.getContent()));
         for (use_case.agent.AgentImage image : message.getImages()) {
             parts.put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject()
                     .put("url", "data:" + image.getMediaType() + ";base64," + image.getBase64())));

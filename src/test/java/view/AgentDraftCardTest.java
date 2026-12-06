@@ -1,15 +1,21 @@
 package view;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+
 import use_case.agent.AgentToolCall;
 import use_case.agent.AgentToolResult;
 
-import javax.swing.SwingUtilities;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import javax.swing.SwingUtilities;
 
 class AgentDraftCardTest {
     @Test void taskDateIsSeparateEditableAndValidated() throws Exception {

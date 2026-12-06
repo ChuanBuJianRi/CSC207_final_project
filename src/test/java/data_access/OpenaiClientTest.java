@@ -56,18 +56,28 @@ public class OpenaiClientTest {
         AtomicReference<String> path = new AtomicReference<>();
         AtomicReference<String> body = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v1beta/models", exchange -> {
-            path.set(exchange.getRequestURI().getPath());
-            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] response = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hi there\"}]}}]}".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, response.length);
-            exchange.getResponseBody().write(response);
-            exchange.close();
-        });
+        server.createContext(
+                "/v1beta/models",
+                exchange -> {
+                    path.set(exchange.getRequestURI().getPath());
+                    body.set(
+                            new String(
+                                    exchange.getRequestBody().readAllBytes(),
+                                    StandardCharsets.UTF_8));
+                    byte[] response =
+                            "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hi there\"}]}}]}"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                    exchange.close();
+                });
         server.start();
         try {
-            OpenaiClient client = new OpenaiClient("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
-            OpenAiResponse response = client.complete(new OpenAiRequest("gemini-3.8-flash", "hello", "low"));
+            OpenaiClient client =
+                    new OpenaiClient(
+                            "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            OpenAiResponse response =
+                    client.complete(new OpenAiRequest("gemini-3.8-flash", "hello", "low"));
             assertTrue(response.isSuccess());
             assertEquals("hi there", response.getContent());
             assertEquals("/v1beta/models/gemini-3.8-flash:generateContent", path.get());
@@ -81,17 +91,27 @@ public class OpenaiClientTest {
     void claudeUsesMessagesWithEffort() throws IOException {
         AtomicReference<String> body = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v1/messages", exchange -> {
-            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] response = "{\"content\":[{\"type\":\"text\",\"text\":\"answer\"}]}".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, response.length);
-            exchange.getResponseBody().write(response);
-            exchange.close();
-        });
+        server.createContext(
+                "/v1/messages",
+                exchange -> {
+                    body.set(
+                            new String(
+                                    exchange.getRequestBody().readAllBytes(),
+                                    StandardCharsets.UTF_8));
+                    byte[] response =
+                            "{\"content\":[{\"type\":\"text\",\"text\":\"answer\"}]}"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                    exchange.close();
+                });
         server.start();
         try {
-            OpenaiClient client = new OpenaiClient("http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
-            OpenAiResponse response = client.complete(new OpenAiRequest("claude-opus-5-5", "hello", "high"));
+            OpenaiClient client =
+                    new OpenaiClient(
+                            "http://127.0.0.1:" + server.getAddress().getPort(), "test-key");
+            OpenAiResponse response =
+                    client.complete(new OpenAiRequest("claude-opus-5-5", "hello", "high"));
             assertTrue(response.isSuccess());
             assertEquals("answer", response.getContent());
             assertTrue(body.get().contains("\"effort\":\"high\""));
@@ -266,12 +286,14 @@ public class OpenaiClientTest {
 
     @Test
     void openAiStreamsToolCalls() throws IOException {
-        List<String> lines = List.of(
-                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\","
-                        + "\"function\":{\"name\":\"read_note\",\"arguments\":\"{\\\"id\\\":\"}}]}}]}",
-                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,"
-                        + "\"function\":{\"arguments\":\"\\\"1\\\"}\"}}]}}]}",
-                "data: [DONE]");
+        List<String> lines =
+                List.of(
+                        "data:"
+                            + " {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\","
+                            + "\"function\":{\"name\":\"read_note\",\"arguments\":\"{\\\"id\\\":\"}}]}}]}",
+                        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,"
+                                + "\"function\":{\"arguments\":\"\\\"1\\\"}\"}}]}}]}",
+                        "data: [DONE]");
         HttpServer server = startStreamingServer("/v1/chat/completions", lines, null);
         try {
             OpenaiClient client = new OpenaiClient(

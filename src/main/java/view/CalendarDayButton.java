@@ -44,10 +44,17 @@ final class CalendarDayButton extends JButton {
             canvas.drawString(count, Math.max(30, getWidth() - canvas.getFontMetrics().stringWidth(count) - 8), 18);
             int availableLines = Math.max(0, (getHeight() - 24) / 15);
             int visible = Math.min(items.size(), availableLines);
-            if (visible < items.size() && visible > 1) visible--;
+            if (visible < items.size() && visible > 1) {
+                visible--;
+            }
             for (int index = 0; index < visible; index++) {
                 Event item = items.get(index);
-                canvas.setColor(active ? Color.WHITE : item.isCompleted() ? WorkspaceTheme.MUTED : WorkspaceTheme.ACCENT);
+                canvas.setColor(
+                        active
+                                ? Color.WHITE
+                                : item.isCompleted()
+                                        ? WorkspaceTheme.MUTED
+                                        : WorkspaceTheme.ACCENT);
                 String text = (item.isCompleted() ? "✓ " : "") + item.getTitle();
                 canvas.drawString(fit(text, canvas.getFontMetrics(), getWidth() - 14), 7, 35 + index * 15);
             }
@@ -60,9 +67,13 @@ final class CalendarDayButton extends JButton {
     }
 
     private static String fit(String value, FontMetrics metrics, int width) {
-        if (metrics.stringWidth(value) <= width) return value;
+        if (metrics.stringWidth(value) <= width) {
+            return value;
+        }
         int end = value.length();
-        while (end > 0 && metrics.stringWidth(value.substring(0, end) + "…") > width) end--;
+        while (end > 0 && metrics.stringWidth(value.substring(0, end) + "…") > width) {
+            end--;
+        }
         return value.substring(0, end) + "…";
     }
 

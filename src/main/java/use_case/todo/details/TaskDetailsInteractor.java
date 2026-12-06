@@ -37,10 +37,14 @@ public final class TaskDetailsInteractor implements TaskDetailsInputBoundary {
         }
         try {
             Optional<Task> task = mutation.get();
-            if (task.isPresent()) output.prepareEditedTask(task.get());
-            else output.prepareFailView("Task not found.");
+            if (task.isPresent()) {
+                output.prepareEditedTask(task.get());
+            } else {
+                output.prepareFailView("Task not found.");
+            }
         } catch (IllegalStateException exception) {
-            output.prepareFailView("Could not update the task. Your previous values were kept. Try again.");
+            output.prepareFailView(
+                    "Could not update the task. Your previous values were kept. Try again.");
         }
     }
 }

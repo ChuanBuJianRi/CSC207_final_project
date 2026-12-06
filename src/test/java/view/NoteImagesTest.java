@@ -1,11 +1,16 @@
 package view;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import javax.imageio.ImageIO;
+
 import java.awt.image.BufferedImage;
-import java.nio.file.*;
-import static org.junit.jupiter.api.Assertions.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import javax.imageio.ImageIO;
 
 class NoteImagesTest {
     @TempDir Path directory;
@@ -18,7 +23,9 @@ class NoteImagesTest {
         assertTrue(MarkdownRenderer.toHtml(markdown).contains("<img"));
     }
     @Test void invalidImagesDoNotProduceBrokenImageMarkup() throws Exception {
-        Path file = directory.resolve("not-an-image.png"); Files.writeString(file, "text");
-        assertThrows(IllegalArgumentException.class, () -> NoteImages.markup(file.toFile(), "test"));
+        Path file = directory.resolve("not-an-image.png");
+        Files.writeString(file, "text");
+        assertThrows(
+                IllegalArgumentException.class, () -> NoteImages.markup(file.toFile(), "test"));
     }
 }

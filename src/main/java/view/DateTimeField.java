@@ -53,7 +53,9 @@ public final class DateTimeField extends JButton {
             setText("Choose date…");
             setToolTipText("Choose a date and hour using the scroll wheels");
         } else {
-            String date = value.getDate().format(DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH));
+            String date =
+                    value.getDate()
+                            .format(DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH));
             String time = value.hasTime() ? value.asStart().toLocalTime().toString()
                     : deadline ? "end of day" : "date only";
             setText(date + " · " + time);
@@ -63,20 +65,32 @@ public final class DateTimeField extends JButton {
 
     private void choose() {
         DateTimePicker picker = new DateTimePicker(value, optional);
-        if (deadline) picker.dateOnly.setText("End of day");
+        if (deadline) {
+            picker.dateOnly.setText("End of day");
+        }
         JPanel form = WorkspaceTheme.transparent(new BorderLayout(0, 8));
         form.add(picker, BorderLayout.CENTER);
         JLabel error = new JLabel(" ");
         form.add(error, BorderLayout.SOUTH);
-        String[] options = optional ? new String[] {"Apply", "Clear", "Cancel"} : new String[] {"Apply", "Cancel"};
+        String[] options =
+                optional
+                        ? new String[] {"Apply", "Clear", "Cancel"}
+                        : new String[] {"Apply", "Cancel"};
         while (true) {
             int answer = JOptionPane.showOptionDialog(this, form, label, JOptionPane.DEFAULT_OPTION,
                     JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
-            if (optional && answer == 1) { setValue(null); return; }
-            if (answer != 0) return;
+            if (optional && answer == 1) {
+                setValue(null);
+                return;
+            }
+            if (answer != 0) {
+                return;
+            }
             try {
                 TaskDate selected = picker.value();
-                if (deadline) selected.toDeadline(ZoneId.systemDefault());
+                if (deadline) {
+                    selected.toDeadline(ZoneId.systemDefault());
+                }
                 setValue(selected);
                 return;
             } catch (DateTimeException exception) {

@@ -29,7 +29,9 @@ public class AgentPanel extends JPanel {
     public AgentPanel(AgentController controller, AgentViewModel model, String defaultModel) {
         agentController = controller;
         requests = new AgentRequestRunner(controller, model);
-        if (defaultModel != null && !defaultModel.isBlank()) modelBox.getEditor().setItem(defaultModel);
+        if (defaultModel != null && !defaultModel.isBlank()) {
+            modelBox.getEditor().setItem(defaultModel);
+        }
         setLayout(new BorderLayout(0, 20));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
@@ -49,25 +51,41 @@ public class AgentPanel extends JPanel {
         add(transcript, BorderLayout.CENTER);
         add(composer, BorderLayout.SOUTH);
         composer.onSend(this::send);
-        transcript.setSuggestionHandler(text -> {
-            if (composer.isReady()) { input.setText(text); input.requestFocusInWindow(); }
-        });
-        model.addPropertyChangeListener(event -> {
-            if (AgentViewModel.STREAM_CHUNK.equals(event.getPropertyName())) {
-                String chunk = (String) event.getNewValue();
-                if (SwingUtilities.isEventDispatchThread()) transcript.appendChunk(chunk);
-                else SwingUtilities.invokeLater(() -> transcript.appendChunk(chunk));
-            }
-        });
+        transcript.setSuggestionHandler(
+                text -> {
+                    if (composer.isReady()) {
+                        input.setText(text);
+                        input.requestFocusInWindow();
+                    }
+                });
+        model.addPropertyChangeListener(
+                event -> {
+                    if (AgentViewModel.STREAM_CHUNK.equals(event.getPropertyName())) {
+                        String chunk = (String) event.getNewValue();
+                        if (SwingUtilities.isEventDispatchThread()) {
+                            transcript.appendChunk(chunk);
+                        } else {
+                            SwingUtilities.invokeLater(() -> transcript.appendChunk(chunk));
+                        }
+                    }
+                });
     }
 
     private void send() {
-        if (!composer.isReady()) return;
+        if (!composer.isReady()) {
+            return;
+        }
         String text = input.getText().strip();
         List<AgentImage> images = composer.images();
-        if (text.isEmpty() && images.isEmpty()) { composer.showError("Write a message or add an image."); return; }
+        if (text.isEmpty() && images.isEmpty()) {
+            composer.showError("Write a message or add an image.");
+            return;
+        }
         String model = String.valueOf(modelBox.getEditor().getItem()).trim();
-        if (model.isBlank()) { composer.showError("Choose a model first."); return; }
+        if (model.isBlank()) {
+            composer.showError("Choose a model first.");
+            return;
+        }
         if (!images.isEmpty() && "DeepSeek".equals(ModelPicker.brand(model))) {
             composer.showError("Choose GPT, Gemini or Claude for images.");
             return;
@@ -80,12 +98,19 @@ public class AgentPanel extends JPanel {
         composer.setSending(true);
         clearButton.setEnabled(false);
         modelBox.setEnabled(false);
-        requests.execute(prompt, model, AgentModels.DEFAULT_EFFORT, transcript.newCreationReview(), images,
+        requests.execute(
+                prompt,
+                model,
+                AgentModels.DEFAULT_EFFORT,
+                transcript.newCreationReview(),
+                images,
                 (response, error) -> {
                     transcript.finishAssistantMessage(response, error);
                     composer.setAvailable(true);
                     composer.setSending(false);
-                    if (error != null && !error.isBlank()) composer.restore(text, images);
+                    if (error != null && !error.isBlank()) {
+                        composer.restore(text, images);
+                    }
                     clearButton.setEnabled(true);
                     modelBox.setEnabled(true);
                     input.requestFocusInWindow();

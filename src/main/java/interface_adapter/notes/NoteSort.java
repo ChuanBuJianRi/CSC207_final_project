@@ -12,9 +12,15 @@ public enum NoteSort {
     public List<Note> apply(List<Note> input) {
         Comparator<Note> order;
         switch (this) {
-            case CREATED: order = Comparator.comparing(Note::getCreatedAt).reversed(); break;
-            case TITLE: order = Comparator.comparing(Note::getTitle, String.CASE_INSENSITIVE_ORDER); break;
-            default: order = Comparator.comparing(Note::getUpdatedAt).reversed(); break;
+            case CREATED:
+                order = Comparator.comparing(Note::getCreatedAt).reversed();
+                break;
+            case TITLE:
+                order = Comparator.comparing(Note::getTitle, String.CASE_INSENSITIVE_ORDER);
+                break;
+            default:
+                order = Comparator.comparing(Note::getUpdatedAt).reversed();
+                break;
         }
         List<Note> notes = new ArrayList<>(input);
         notes.sort(order.thenComparing(Note::getId));

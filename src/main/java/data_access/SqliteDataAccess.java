@@ -41,8 +41,9 @@ public class SqliteDataAccess implements AgentDataAccessInterface {
 
     @Override
     public void save(Memory memory) {
-        String sql = "INSERT INTO memory (id, content, source) VALUES (?, ?, ?) "
-                + "ON CONFLICT(id) DO UPDATE SET content = excluded.content, source = excluded.source";
+        String sql =
+                "INSERT INTO memory (id, content, source) VALUES (?, ?, ?) ON CONFLICT(id) DO"
+                    + " UPDATE SET content = excluded.content, source = excluded.source";
         try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, memory.getId());
@@ -56,15 +57,22 @@ public class SqliteDataAccess implements AgentDataAccessInterface {
 
     @Override
     public List<Memory> findRelevant(String query) {
-        String sql = "SELECT id, content, source FROM memory WHERE id = ? OR content LIKE ? ESCAPE '!' ORDER BY id";
+        String sql =
+                "SELECT id, content, source FROM memory WHERE id = ? OR content LIKE ? ESCAPE '!'"
+                    + " ORDER BY id";
         List<Memory> memories = new ArrayList<>();
         try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, query);
-            statement.setString(2, "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+            statement.setString(
+                    2, "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next()) {
-                    memories.add(new Memory(results.getString("id"), results.getString("content"), results.getString("source")));
+                    memories.add(
+                            new Memory(
+                                    results.getString("id"),
+                                    results.getString("content"),
+                                    results.getString("source")));
                 }
             }
             return memories;
@@ -82,7 +90,10 @@ public class SqliteDataAccess implements AgentDataAccessInterface {
                 if (!results.next()) {
                     return null;
                 }
-                return new Memory(results.getString("id"), results.getString("content"), results.getString("source"));
+                return new Memory(
+                        results.getString("id"),
+                        results.getString("content"),
+                        results.getString("source"));
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not read the memory from SQLite.", exception);

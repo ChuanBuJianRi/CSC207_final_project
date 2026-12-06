@@ -134,7 +134,12 @@ public class OpenaiClient implements OpenAiGateway, ModelConfiguration {
                     HttpRequest.Builder retry = HttpRequest.newBuilder(httpRequest.uri())
                             .timeout(Duration.ofSeconds(300))
                             .POST(HttpRequest.BodyPublishers.ofString(fallback));
-                    httpRequest.headers().map().forEach((name, values) -> values.forEach(value -> retry.header(name, value)));
+                    httpRequest
+                            .headers()
+                            .map()
+                            .forEach(
+                                    (name, values) ->
+                                            values.forEach(value -> retry.header(name, value)));
                     httpRequest = retry.build();
                 }
             }

@@ -10,7 +10,12 @@ public final class FolderController {
     public static final String INBOX = FolderSnapshot.INBOX;
     private final FolderInputBoundary folders;
     private FolderSnapshot state;
-    public FolderController(FolderInputBoundary folders) { this.folders = folders; refresh(); }
+
+    public FolderController(FolderInputBoundary folders) {
+        this.folders = folders;
+        refresh();
+    }
+
     public void refresh() { state = folders.load(); }
     public List<String> folders() { return state.folders(); }
     public List<String> children(String id) { return state.children(id); }
@@ -22,10 +27,28 @@ public final class FolderController {
     public void validateMove(String id, String parent) { state.validateMove(id, parent); }
     public String createFolder(String name) { return createFolder(ALL, name); }
     public String createFolder(String parent, String name) {
-        String id = folders.create(parent, name); refresh(); return id;
+        String id = folders.create(parent, name);
+        refresh();
+        return id;
     }
-    public void renameFolder(String id, String name) { folders.rename(id, name); refresh(); }
-    public void deleteFolder(String id) { folders.delete(id); refresh(); }
-    public void moveNote(String noteId, String folder) { folders.moveNote(noteId, folder); refresh(); }
-    public void moveFolder(String id, String parent) { folders.moveFolder(id, parent); refresh(); }
+
+    public void renameFolder(String id, String name) {
+        folders.rename(id, name);
+        refresh();
+    }
+
+    public void deleteFolder(String id) {
+        folders.delete(id);
+        refresh();
+    }
+
+    public void moveNote(String noteId, String folder) {
+        folders.moveNote(noteId, folder);
+        refresh();
+    }
+
+    public void moveFolder(String id, String parent) {
+        folders.moveFolder(id, parent);
+        refresh();
+    }
 }
