@@ -1,6 +1,7 @@
 # Local database and semantic search
 
-The application uses one SQLite file for Todo tasks, notes, calendar events, text memories, and sqlite-vec vectors.
+The application uses one SQLite file for tasks shared by My day and Calendar,
+notes, text memories, and sqlite-vec vectors.
 `AppBuilder` injects `SqliteVectorDataAccess` into `AgentInteractor`; the default
 embedding provider is `LocalE5Embedding`, running multilingual E5 on the CPU.
 See the [shared data-access guide](../docs/data-access.md) for module boundaries,
@@ -52,7 +53,7 @@ the model download. The existing chat-model API still needs its own configuratio
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `SQLITE_DB_PATH` | `NOTES_DB_PATH` or `data/notes.db` | Preferred path for the shared Todo/Notes/memory SQLite file. |
+| `SQLITE_DB_PATH` | `NOTES_DB_PATH` or `data/notes.db` | Preferred path for the shared task, note, and memory database. |
 | `NOTES_DB_PATH` | `data/notes.db` | Backward-compatible fallback when `SQLITE_DB_PATH` is blank. |
 | `LOCAL_SEARCH_DIR` | `database/local-search` | Directory containing the model, tokenizer, and extension. |
 
@@ -78,7 +79,7 @@ files. No database password or embedding API key is required.
 
 `SqliteDatabase` provides the shared path and connection factory. Its base schema
 contains tasks, Notes, tags, and memories; it enables foreign keys, a 5-second busy
-timeout, WAL mode, and records base schema version 5. The semantic adapter adds
+timeout, WAL mode, and records base schema version 6. The semantic adapter adds
 its derived vector/configuration tables lazily. Its own connections also enable
 foreign keys and the same busy timeout.
 
@@ -109,7 +110,7 @@ case-insensitive for uniqueness/filtering. `SqliteNoteDAO` persists domain data
 without requiring model assets. Semantic indexing of note bodies is not automatic:
 Notes tools operate on the authoritative note records, while the memory index
 stores chat memories. Todo uses `SqliteTaskDAO` with the same database. Startup
-adds missing tables and planning columns and sets `user_version=5`. It preserves
+adds missing tables and planning columns and sets `user_version=6`. It preserves
 existing IDs, creation order, deadlines, and actual timestamps. The migration
 copies an earlier planning preview's local deadline into `due_at` only when
 that task has no saved deadline in `due_at`. Unknown task dates remain NULL.
@@ -131,9 +132,19 @@ Profile clearing does not touch notes, tasks, folders or preferences. Tests use
 fresh temporary databases and populated legacy schemas; no test migrates the user's
 real database. Startup performs the migration when the updated application runs.
 
-## Calendar events
+## Calendar and My day
 
-Schema version 5 adds the following table and index without replacing existing data:
+Calendar uses `TaskCalendarDataAccess` to read and write the same `task` table as
+My day. Calendar uses the deadline to place a task on the agenda. When there is
+no deadline, it uses the planned start, then the planned finish. Tasks without
+any of these dates remain visible in **All to dos**.
+
+On upgrade from a version below 6, startup imports each legacy calendar event
+as an incomplete task. It rounds the event time down to the hour and converts
+it from the system time zone to a UTC deadline. A conflicting ID is renamed
+with a `calendar:` prefix as many times as needed to avoid overwriting a task.
+The import and schema version update commit together. The original
+`calendar_event` rows remain as a migration archive:
 
 ```sql
 CREATE TABLE calendar_event (
@@ -144,12 +155,8 @@ CREATE TABLE calendar_event (
 CREATE INDEX idx_calendar_event_time ON calendar_event(local_time, id);
 ```
 
-`SqliteEventDAO` inserts new IDs, lists by `local_time, id`, and deletes by ID.
-`Event` validates dates and normalizes time to `uuuu-MM-dd'T'HH:mm`, with years
-0001–9999. Values are local wall-clock times, not UTC instants; changing the
-computer's time zone does not change the stored event time. Duplicate IDs fail
-rather than overwrite. Same titles and times are allowed for separate IDs.
-Migration from version 4 does not rerun the older task-deadline migration.
+The live Calendar reads tasks, so deleting an imported task removes it from both
+views. The archived row remains and is not imported again on restart.
 
 ## Memory tables
 
@@ -214,8 +221,8 @@ automatically. Rebuild after external text edits as well.
 - Cross-language tests retrieve English exam notes using Chinese questions and
   Chinese dinner/weather notes using English questions. Food-shopping queries can
   rank dinner above groceries, so the test also checks recall within the top 3.
-- Notes, Todo, and Calendar have working SQLite DAOs. Calendar stores local event times without time-zone conversion.
-  Weather uses a live Xweather client without a database cache. Legacy `MySql*DAO` classes are unused placeholders.
+- Notes use `SqliteNoteDAO`. My day and Calendar share `SqliteTaskDAO`.
+  Weather uses a live Xweather client without a database cache.
 
 ## Tests
 

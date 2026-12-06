@@ -304,7 +304,9 @@ After downloading the local search assets, include the real model and native ext
 mvn -Djava.awt.headless=true -DlocalSearchTests=true clean verify
 ```
 
-The recorded **2026-12-03 run with local-search tests enabled** passed **437 tests**, including **8 architecture checks**, with **0 failures, errors, or skipped tests**. It includes the real local-search tests and 22 added regression tests for shared Calendar/My day tasks, migration rollback, whole-hour selection, image attachments, and Fast-mode fallback. Checkstyle reported **0 errors and 708 warnings**. The standard command skips seven optional local-search tests. See the [verification record](docs/quality-evidence/2026-12-03-regression.json) for the tested scope.
+The **2026-12-06 local run** on `main` at [`2ad65f8`](https://github.com/ChuanBuJianRi/CSC207_final_project/commit/2ad65f8219a1a26ca4ed130575d8800b4055a840) used the standard headless command. Of **441 tests**, **434 passed** (including **8 architecture checks**), **7 optional local-search tests were skipped**, and there were **0 failures or errors**. Checkstyle reported **0 errors and 708 warnings**.
+
+The earlier **2026-12-03 working-tree run** enabled local search and passed **437 tests** with no failures, errors, or skips. See the [verification records](docs/quality.md) for the configuration and scope of each run.
 
 ### Data and Configuration
 
@@ -315,7 +317,7 @@ The recorded **2026-12-03 run with local-search tests enabled** passed **437 tes
 | Search assets | `database/local-search`, overridden by `LOCAL_SEARCH_DIR`. |
 | Assistant memory | User messages and final replies are saved as text and vectors. Retrieval returns up to five relevant memories. The displayed chat transcript is not restored from this store. |
 | Note retrieval | Notes remain in their own authoritative tables and are accessed through Notes tools. Saving a note does not automatically put its body into the semantic memory index. |
-| Calendar time | A local date/time value without automatic time-zone conversion. |
+| Calendar time | Shows shared task deadlines in the local time zone. Without a deadline, Calendar uses the planned start, then the planned finish. |
 | Task time | Deadlines and actual timestamps use UTC instants; planned start/finish preserve local calendar values. |
 
 ## Current Limitations

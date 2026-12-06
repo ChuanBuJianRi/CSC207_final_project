@@ -4,7 +4,8 @@
 
 StudyDesk helps students keep study notes, track tasks, and ask questions
 about their work in one desktop workspace. Weather provides supporting information
-for daily planning. Calendar adds a month view and a saved agenda for important events.
+for daily planning. Calendar adds a month view and a dated agenda for tasks
+shared with My day.
 
 This specification describes user-visible outcomes. Implementation choices belong
 in [architecture.md](architecture.md). A feature marked **planned** is not a completed
@@ -63,15 +64,15 @@ The 18 stories below describe implemented user goals, grouped by module and assi
 | US-W2 | As a student, I want to view the available daily forecasts for the coming week with dates, average temperatures, and conditions, so that I can compare days when planning outdoor activities. | UC-W |
 | US-W3 | As a student, I want the weather view to reuse the location saved in my profile after reopening the application, so that I do not have to enter my usual location each time. | UC-W; shared profile integration |
 
-### US-C — Calendar events
+### US-C — Calendar planning
 
 **Lead:** Weichun Zhang (`wzutoro`).
 
 | ID | User story | Related use case |
 | --- | --- | --- |
-| US-C1 | As a student, I want to create an event with a title, date, and time and retrieve it after restarting the application, so that I can keep a lasting record of important appointments. | UC-C |
-| US-C2 | As a student, I want to navigate between months, jump to today, and view either a selected day's events or all events in time order, so that I can inspect my schedule at different levels of detail. | UC-C |
-| US-C3 | As a student, I want to select an event and confirm its deletion, so that I can remove a cancelled appointment without removing other events with the same title. | UC-C |
+| US-C1 | As a student, I want to add a dated task in Calendar and find it again after restarting the application, so that I can plan study work ahead of time. | UC-C |
+| US-C2 | As a student, I want to browse months, jump to today, and view a day's agenda or all to dos, so that I can plan my study time across days and weeks. | UC-C |
+| US-C3 | As a student, I want to complete, reopen, or remove a task from Calendar and see the same change in My day, so that I can keep one consistent study plan. | UC-C |
 
 The Agent stories cover conversation and draft review. Notes and Todo own their
 validation and persistence, including changes requested through assistant tools.
@@ -91,7 +92,7 @@ and provide actual contribution evidence before final submission.
 | Saved task titles/dates, complete/reopen, search, sorting and CRUD | Reminders and notifications |
 | Assistant answers and editable note/task creation drafts | Restored chat transcripts; assistant access to folder/profile metadata |
 | Forecast queries and saved local profile location | Optional forecast cache |
-| Calendar month navigation, event creation/listing/deletion, and durable local times | Event editing, recurrence, all-day events, reminders and time-zone conversion |
+| Calendar month navigation and day agenda, with shared task creation, completion, reopening, and deletion | Recurring tasks and Calendar reminders |
 | Local API settings, local profile, preferences and guest state | User accounts and authenticated sign-in |
 
 ## Use cases
@@ -283,45 +284,38 @@ Alternatives and exceptions:
 
 Acceptance demonstration: request a forecast for a manually entered location and inspect the dated daily results. Save a profile location, restart, and verify that Weather reuses it. Request an invalid/unavailable location and inspect the error. Explain that the header temperature is a daily average, not a live observation.
 
-### UC-C: Maintain calendar events
+### UC-C: Plan tasks in Calendar
 
 - **Lead / story:** Weichun Zhang (`wzutoro`) / US-C1, US-C2, US-C3.
 - **Actor:** Student.
 - **Trigger:** The student opens Calendar in the sidebar.
 - **Preconditions:** The workspace is open and local storage is accessible.
-- **Success guarantee:** Created events can be listed after reopening;
-  deleting a selected event leaves the other events unchanged.
+- **Success guarantee:** Changes appear in both Calendar and My day. Saved tasks
+  can be found after reopening. Deleting a task removes only the selected task.
 - **Minimum guarantee:** Invalid input or failed storage is reported and
   does not silently lose the user's entry.
 
 Main flow:
 
-1. The student opens Calendar and views existing events.
-2. The student enters a title, date (`YYYY-MM-DD`) and 24-hour time (`HH:mm`).
-3. The student saves the event and sees it in the event list.
-4. After reopening the application, the event is still available.
-5. The student selects an event and chooses Delete selected, then confirms removal.
+1. The student opens Calendar, navigates to a month, and selects a day for its agenda.
+2. The student enters a title, selects a date and whole hour, and chooses **Add to do**.
+3. The task appears on that date and in My day.
+4. The student selects the task and chooses **Complete** or **Reopen**. Both views show the updated status.
+5. To remove the task, the student chooses **Delete selected** and confirms removal from both views.
 
 Alternatives and exceptions:
 
-- A blank title, impossible date or invalid time is rejected; the form remains editable.
-- Dates use years 0001–9999. Times remain local wall-clock values, with no automatic
-  time-zone conversion, recurrence, reminder scheduling or all-day semantics.
-- Month arrows and Today select a date; clicking a day filters its agenda and fills
-  the creation date. All events restores the chronological list.
-- Same titles/times are allowed; selection and deletion use unique event IDs.
-- Cancelling deletion keeps the event. A failed delete/load preserves the displayed
-  list and reports the failure. Refresh retries loading from storage.
-- Failed creation keeps the draft. A pending operation prevents duplicate submission
-  and closing. Closing with an unsaved title asks before discarding it.
-- Switching pages keeps an event draft for the current session; drafts do not survive
-  a crash or confirmed application close.
+- The deadline determines the agenda date. Without a deadline, Calendar uses the
+  planned start or finish. **All to dos** includes undated tasks.
+- A blank title or an invalid selection receives validation feedback. If saving fails,
+  the entry remains available to retry.
+- Cancelling deletion keeps the task in both views. Tasks with the same title
+  remain separate. **Refresh** can retry a failed load.
 
-Acceptance demonstration: create two same-named events on different days, select a
-day, use All events, restart and verify both, cancel one deletion, then confirm it
-and verify the other event remains. Try February 30 and show the validation message.
-The assigned owner still needs to review and demonstrate this integration; passing
-tests is not evidence of individual authorship.
+Acceptance demonstration: add a dated task in Calendar and find it in My day.
+Complete it in Calendar, then reopen it in My day and verify the agenda updates.
+Restart the application and find the task in both views. Cancel a deletion and
+verify the task remains, then confirm it and verify the task disappears from both views.
 
 ## Change control
 

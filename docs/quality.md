@@ -20,9 +20,17 @@ For an asset directory outside this checkout, add `-DlocalSearchDir=/absolute/pa
 Tests use temporary databases and synthetic memories; they do not migrate the
 user's actual notes database or validate live model/weather availability.
 
-## Latest regression verification: 2026-12-03
+## Standard verification: 2026-12-06
 
-The current working tree passed `clean verify` with local-search tests enabled:
+The local run on `main` at commit `2ad65f8` used Microsoft OpenJDK 21.0.2 and
+`mvn --batch-mode --no-transfer-progress -Djava.awt.headless=true clean verify`.
+Of **441 tests**, **434 passed**, including **8 architecture checks**. All
+**7 skipped tests** belonged to the optional local-search suite. There were
+**0 failures or errors**. Checkstyle reported **0 errors and 708 warnings**.
+
+## Local-search regression verification: 2026-12-03
+
+The working tree on that date passed `clean verify` with local-search tests enabled:
 **437 tests, 0 failures, 0 errors, 0 skipped**, including **8 architecture rules**.
 Checkstyle reported **0 errors and 708 warnings**. The seven optional tests used
 the installed E5 model and sqlite-vec extension with temporary databases.
