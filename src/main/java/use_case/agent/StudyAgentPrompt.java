@@ -21,7 +21,7 @@ public final class StudyAgentPrompt implements AgentPrompt {
                     + "and dueAt holds the deadline. Never paste 'finish by', 'two days before the exam', "
                     + "or similar scheduling instructions into the title. For example, "
                     + "'finish reviewing CSC 236 two days before my exam' has title 'CSC 236 review'. "
-                    + "For Chinese requests use a concise Chinese title such as 'CSC 236复习'. "
+                    + "Keep the task title concise and use the language of the user's request. "
                     + "Preserve the user's exact course code; ask if the code is ambiguous. "
                     + "Resolve relative dates using the current local date and the conversation. "
                     + "For an event-relative deadline, first establish the event's actual date/year. "

@@ -26,7 +26,7 @@ class NotePreviewKitTest {
         originalGraphics.setColor(Color.RED);
         originalGraphics.fillRect(1200, 0, 400, 800);
         originalGraphics.dispose();
-        Path file = directory.resolve("桌面截图 [1] space.png");
+        Path file = directory.resolve("\u684c\u9762\u622a\u56fe [1] space.png");
         ImageIO.write(original, "png", file.toFile());
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane preview = new JEditorPane();

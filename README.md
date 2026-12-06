@@ -2,7 +2,7 @@
 
 StudyDesk brings study notes, task planning, calendar events, weather forecasts, and an AI assistant into one Java Swing desktop workspace.
 
-[Features](#current-features) · [Using StudyDesk](#using-studydesk) · [How to Run](#how-to-run) · [Architecture](#architecture-overview) · [Documentation](#further-documentation)
+[User Stories](#user-stories-and-mvp) · [Features](#current-features) · [Using StudyDesk](#using-studydesk) · [How to Run](#how-to-run) · [Architecture](#architecture-overview) · [Documentation](#further-documentation)
 
 ## Team Information
 
@@ -29,6 +29,18 @@ StudyDesk brings study notes, task planning, calendar events, weather forecasts,
 StudyDesk helps students keep their study material and daily plans in one desktop workspace. A student can write and organize Markdown notes, maintain a task checklist, view dated to dos on the calendar, and view a location's weather forecast. An assistant can answer questions about study material and propose new notes or tasks. The student can edit and confirm a proposed creation before it is saved.
 
 The main workspace contains **My day**, **Notes**, and **Calendar**. Weather is available from the header and an animated forecast in the lower-left sidebar, and the assistant opens on demand. Notes, tasks, and assistant memories are stored in a shared local SQLite database. Saved records remain available after restarting the application. This is a single local workspace; the profile records a name and location rather than providing account authentication or cloud synchronization.
+
+### User Stories and MVP
+
+| Feature | Lead | User Story | MVP Use Case |
+| --- | --- | --- | --- |
+| AI assistant | Yiyang Gao | As a student, I want to ask questions, summarize or rewrite notes, and review new note or task drafts before creating them, so that I can understand material and control what gets saved. | Discuss study material and review creation drafts |
+| Tasks | Heyuan Liu | As a student, I want to set deadlines and priorities for my study tasks and track their progress, so that I know what to work on next and can pick up where I left off. | Maintain a study checklist |
+| Notes | Brian Zu | As a student, I want to write and preview Markdown and LaTeX notes, organize them with folders and tags, and search my material, so that I can keep course material organized and easy to find. | Save and retrieve a study note |
+| Weather | Kai Zang | As a student, I want to compare up to seven days of forecasts for my chosen or saved location, so that I can plan my commute and outdoor activities. | Check a seven-day forecast |
+| Calendar | Weichun Zhang | As a student, I want to plan tasks by date and view my agenda, with changes shared across My day, so that I can plan my study time across days and weeks. | View and update dated study tasks |
+
+The [product specification](docs/specification.md) describes the full user stories and acceptance scenarios.
 
 ### Current Features
 
@@ -110,7 +122,7 @@ Each module lead covers the feature's use cases, controller/presenter, and view 
 | Todo | Heyuan Liu (`yaakov-lio`) | Task interactors, `TodoController`, `TodoPresenter`, `TodoPanel`, task details, and SQLite task storage |
 | Notes | Brian Zu (`Friedforks`) | Note interactors, `NotesController`, `NotesPresenter`, `NotesPanel`, and SQLite note storage |
 | Weather | Zang Kai (`zangkai233`) | `GetWeatherInteractor`, `WeatherController`, `WeatherPresenter`, `WeatherPanel`, and the Xweather client |
-| Calendar | Weichun Zhang (`wzutoro`) | Event interactors, `CalendarController`, `CalendarPresenter`, `CalendarPanel`, and SQLite event storage |
+| Calendar | Weichun Zhang (`wzutoro`) | Calendar interactors, `CalendarController`, `CalendarPresenter`, `CalendarPanel`, and the shared SQLite task store |
 
 ## Entities
 
@@ -241,11 +253,10 @@ database/               Java asset downloader and database documentation
   local-search/         Downloaded model, tokenizer, extension, and caches (ignored)
 data/                   Runtime SQLite file and model connection settings (ignored)
 docs/                   Detailed specifications, diagrams, and verification records
-TODO.md                 Remaining delivery work, owners, and acceptance checks
 pom.xml                 Maven dependencies and build configuration
 ```
 
-`data/` holds locally created runtime data. `database/` holds setup tooling, documentation, and downloaded search assets. The application uses one shared SQLite database, not one database per folder or module.
+`data/` holds locally created runtime data. `database/` holds setup tooling, documentation, and downloaded search assets. The application uses one shared SQLite database across modules.
 
 ### Requirements
 
@@ -256,34 +267,32 @@ pom.xml                 Maven dependencies and build configuration
 
 Run commands from the repository root.
 
-### 1. Download local search assets
+### 1. Start the application
+
+```sh
+mvn -q compile exec:java
+```
+
+Alternatively, run `app.Main` in an IDE with the repository root as the working directory. The application creates or upgrades `data/notes.db` automatically. You can use Notes, Todo, and Calendar without credentials or local search assets.
+
+### 2. Download local search assets for the assistant
 
 ```sh
 java database/SetupLocalSearch.java
 ```
 
-This downloads approximately 135 MB of model/tokenizer files plus the SQLite extension, with pinned checksums. Assets are stored in `database/local-search/` and excluded from Git. The downloader supports macOS arm64, Windows x64, Linux x64, and Linux arm64; the native stack has been exercised on macOS arm64. See the [database guide](database/README.md) for platform limits and custom paths.
+This downloads approximately 135 MB of model/tokenizer files plus the SQLite extension, with pinned checksums. Assets are stored in `database/local-search/` and excluded from Git. The downloader supports macOS arm64, Windows x64, Linux x64, and Linux arm64. The native stack has been exercised on macOS arm64. See the [database guide](database/README.md) for platform limits and custom paths.
 
-### 2. Configure external services
+### 3. Configure external services locally
 
-After starting the application, open **User settings → AI connection settings** to enter the API key and base URL, then choose a model in the assistant's model selector. Alternatively, configure the connection before startup through environment variables or a root `.env` file:
+| Feature | Local configuration |
+| --- | --- |
+| AI assistant | Open **User settings → AI connection settings**, then enter your provider's API key and base URL. You can also configure `OPENAI_API_KEY` and `OPENAI_BASE_URL` through environment variables or a local `.env` file. `OPENAI_ADAPTER_KEY` is a supported key alias. |
+| Weather | Set your own `XWEATHER_CLIENT_ID` and `XWEATHER_CLIENT_SECRET` as environment variables. A combined credential can also be configured locally with `xweatherapi` in `.env`. |
 
-```dotenv
-OPENAI_API_KEY=your_api_key
-OPENAI_BASE_URL=https://api.openai.com/v1
-```
+Keep credential values in your local settings or environment and out of slides, screenshots, and Git. Nonblank assistant connection settings saved in `data/settings.properties` take precedence at startup. Otherwise, environment variables take precedence over `.env`. See the [user guide](docs/user-guide.md) for setup details.
 
-Nonblank connection settings saved in `data/settings.properties` take precedence at startup; otherwise the environment takes precedence over `.env`. The code also accepts `OPENAI_ADAPTER_KEY` as a key alias.
-
-For Weather, either set both `XWEATHER_CLIENT_ID` and `XWEATHER_CLIENT_SECRET` in the environment, or put the combined credential in the root `.env` file:
-
-```dotenv
-xweatherapi=your_client_id_your_client_secret
-```
-
-Do not commit credentials. Notes, Todo, and Calendar do not require live API access. Detailed configuration and feature controls are in the [user guide](docs/user-guide.md).
-
-### 3. Run checks
+### 4. Run checks
 
 ```sh
 mvn -Djava.awt.headless=true clean verify
@@ -295,21 +304,13 @@ After downloading the local search assets, include the real model and native ext
 mvn -Djava.awt.headless=true -DlocalSearchTests=true clean verify
 ```
 
-The latest full run on 2026-12-03 passed **437 tests**, including **8 architecture checks**, with **0 failures, errors, or skipped tests**. This includes the real local-search tests and 22 added regression tests for shared Calendar/My day tasks, migration rollback, whole-hour selection, image attachments, and Fast-mode fallback. Checkstyle reported **0 errors and 708 warnings**. The standard command skips seven optional local-search tests. See [latest quality evidence](docs/quality-evidence/2026-12-03-regression.json) for the tested scope and limits.
-
-### 4. Start the application
-
-```sh
-mvn -q compile exec:java
-```
-
-Alternatively, run `app.Main` in an IDE with the repository root as the working directory. The application creates or upgrades `data/notes.db` automatically. `SQLITE_DB_PATH` overrides that location; `NOTES_DB_PATH` remains a fallback. `LOCAL_SEARCH_DIR` overrides the asset directory. Existing data should be backed up before manual database maintenance.
+The recorded **2026-12-03 run with local-search tests enabled** passed **437 tests**, including **8 architecture checks**, with **0 failures, errors, or skipped tests**. It includes the real local-search tests and 22 added regression tests for shared Calendar/My day tasks, migration rollback, whole-hour selection, image attachments, and Fast-mode fallback. Checkstyle reported **0 errors and 708 warnings**. The standard command skips seven optional local-search tests. See the [verification record](docs/quality-evidence/2026-12-03-regression.json) for the tested scope.
 
 ### Data and Configuration
 
 | Item | Current location or behavior |
 | --- | --- |
-| Shared database | `data/notes.db`, overridden by `SQLITE_DB_PATH`, then `NOTES_DB_PATH`. Schema version 5 includes notes, tags, tasks, calendar events, memories, folders, profile, and preferences. |
+| Shared database | `data/notes.db`, overridden by `SQLITE_DB_PATH`, then `NOTES_DB_PATH`. Schema version 6 stores notes, tags, tasks, memories, folders, profile, and preferences. Calendar uses the shared task table. The old event table is retained as an archive. |
 | Model connection settings | `data/settings.properties`; contains the API key and base URL saved through the GUI. |
 | Search assets | `database/local-search`, overridden by `LOCAL_SEARCH_DIR`. |
 | Assistant memory | User messages and final replies are saved as text and vectors. Retrieval returns up to five relevant memories. The displayed chat transcript is not restored from this store. |
@@ -319,10 +320,10 @@ Alternatively, run `app.Main` in an IDE with the repository root as the working 
 
 ## Current Limitations
 
-- Saved notes, tasks, calendar events, profile data, and preferences are local. The profile is not an authenticated account.
+- Saved notes, tasks, profile data, and preferences are local. The profile is not an authenticated account.
 - Images in notes refer to their original files. Moving an image can break its link.
 - Unsaved drafts and visible chat transcripts are not recovered after a restart.
-- Calendar event times remain local wall-clock values. Task deadlines use UTC instants internally.
+- Calendar displays task times in local time. Task deadlines are stored as UTC instants.
 - Live model/weather availability depends on the configured provider. Fixture tests do not prove live service availability.
 - The latest verification covers automated behavior and offscreen Calendar rendering. Native desktop demonstration and live API verification are tracked separately in the [quality report](docs/quality.md).
 - Reminders, recurring or all-day events, calendar event editing, authenticated accounts, and cloud synchronization are not implemented.
@@ -337,4 +338,3 @@ Alternatively, run `app.Main` in an IDE with the repository root as the working 
 - [Database setup, schema, and backups](database/README.md)
 - [Agent tools and module interfaces](docs/agent-tools.md)
 - [Quality results and review process](docs/quality.md)
-- [Final delivery checklist](TODO.md)

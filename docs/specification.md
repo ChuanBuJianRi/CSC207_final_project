@@ -331,4 +331,4 @@ related PR, test results, and demo steps in the pull request. Reconfirm the team
 if a planned story is removed or reassigned; do not silently count it as delivered.
 
 Technical traceability and test locations are in [architecture.md](architecture.md)
-and [quality.md](quality.md). Remaining owner work is in [the final delivery checklist](../TODO.md).
+and [quality.md](quality.md).

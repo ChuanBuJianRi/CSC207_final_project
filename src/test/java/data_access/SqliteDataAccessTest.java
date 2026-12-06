@@ -20,11 +20,11 @@ class SqliteDataAccessTest {
         SqliteDataAccess first = new SqliteDataAccess(database);
         assertTrue(Files.isRegularFile(database));
         assertTrue(first.findRelevant("exam").isEmpty());
-        first.save(new Memory("one", "明天考试 'CSC207'\n9 AM", "user"));
+        first.save(new Memory("one", "\u660e\u5929\u8003\u8bd5 'CSC207'\n9 AM", "user"));
 
         Memory loaded = new SqliteDataAccess(database).findById("one");
         assertNotNull(loaded);
-        assertEquals("明天考试 'CSC207'\n9 AM", loaded.getContent());
+        assertEquals("\u660e\u5929\u8003\u8bd5 'CSC207'\n9 AM", loaded.getContent());
         assertEquals("user", loaded.getSource());
         assertNull(first.findById("missing"));
     }

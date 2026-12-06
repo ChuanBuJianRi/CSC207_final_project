@@ -60,13 +60,13 @@ class AgentDraftCardTest {
                     "{\"title\":\"Original\",\"markdown\":\"AI body\",\"tags\":[\"Old\"]}"));
             assertFalse(card.decision.isDone());
             card.titleField.setText("My title");
-            card.bodyField.setText("# My edited body\n中英 notes");
+            card.bodyField.setText("# My edited body\n\u4e2d\u82f1 notes");
             card.tagsField.setText("Study, Class, Study");
             card.confirm.doClick(0);
             AgentToolCall approved = card.decision.join();
             JSONObject fields = new JSONObject(approved.getArgumentsJson());
             assertEquals("My title", fields.getString("title"));
-            assertEquals("# My edited body\n中英 notes", fields.getString("markdown"));
+            assertEquals("# My edited body\n\u4e2d\u82f1 notes", fields.getString("markdown"));
             assertEquals(2, fields.getJSONArray("tags").length());
             assertEquals("c1", approved.getId());
             assertFalse(card.confirm.isEnabled());
