@@ -15,7 +15,7 @@ soonest ordering within each group. Completing or reopening a task reorders it i
 edited, newest created, and title A–Z. Unknown legacy task dates remain unavailable.
 Images are Markdown links to their original local files; chat history and unsaved
 drafts are not restored after restart. Calendar reminders, recurring events and
-cloud sync remain outside this iteration. See [final delivery checklist](../TODO.md).
+cloud sync remain outside this iteration.
 
 Current modules:
 

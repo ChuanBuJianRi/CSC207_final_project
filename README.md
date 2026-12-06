@@ -253,7 +253,6 @@ database/               Java asset downloader and database documentation
   local-search/         Downloaded model, tokenizer, extension, and caches (ignored)
 data/                   Runtime SQLite file and model connection settings (ignored)
 docs/                   Detailed specifications, diagrams, and verification records
-TODO.md                 Remaining delivery work, owners, and acceptance checks
 pom.xml                 Maven dependencies and build configuration
 ```
 
@@ -339,4 +338,3 @@ The recorded **2026-12-03 run with local-search tests enabled** passed **437 tes
 - [Database setup, schema, and backups](database/README.md)
 - [Agent tools and module interfaces](docs/agent-tools.md)
 - [Quality results and review process](docs/quality.md)
-- [Final delivery checklist](TODO.md)

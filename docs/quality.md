@@ -54,7 +54,7 @@ The cleaned source snapshot, prepared on remote main `6d7035f`, passed full
 and Checkstyle 0 errors / 586 warnings**. It used the installed local-search
 assets without copying credentials or user data into the checkout.
 [Delivery evidence](quality-evidence/2026-12-01-delivery.json) records this run.
-Native desktop and live API checks remain separate tasks in TODO.md.
+This run did not include a native desktop demo or live API checks.
 
 ## Recorded baseline: 2026-12-01 Calendar integration
 
@@ -131,5 +131,3 @@ contribution. Each member should retain their own actual implementation/review e
 | SOLID/design patterns | Concrete principles, tool dispatch, provider strategies and extension examples | Check against starter/lecture content and rehearse the explanation |
 | Quality | Automated tests, Checkstyle, CI configuration and dated results | Inspect hosted checks and retain a real teammate review/fix cycle |
 | User experience | Headless interaction checks and offscreen rendering | Complete a native desktop demo and live API checks |
-
-See [TODO.md](../TODO.md) for owners, priorities, course evidence, and presentation tasks.
