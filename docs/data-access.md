@@ -56,7 +56,7 @@ all operations for every module.
 | --- | --- | --- | --- |
 | Notes | `use_case.notes.NoteDataAccessInterface` | Create/update/delete/read/search notes and list tags | Implemented by `SqliteNoteDAO`, including transactional tag persistence. |
 | To-do | `use_case.todo.TaskDataAccessInterface` | Add/list/edit/delete tasks and mark tasks complete | Implemented by `SqliteTaskDAO`; tasks and completion state persist across restarts. |
-| Calendar | `use_case.calendar.EventDataAccessInterface` | Save/list/delete events | `TaskCalendarDataAccess` projects the shared task store; `SqliteEventDAO` remains for legacy archive compatibility. |
+| Calendar | `use_case.calendar.EventDataAccessInterface` | Save, list, and delete calendar items backed by shared tasks | `TaskCalendarDataAccess` projects the shared task store. The legacy event table is archived. |
 | Agent memory | `use_case.agent.AgentDataAccessInterface` | Save memory text and retrieve relevant memories | Implemented; currently wired to `SqliteVectorDataAccess`. |
 | Semantic indexing/retrieval | Proposed shared search boundary | Index selected domain text; retrieve references to relevant records | Current implementation operates on `Memory` only. A domain-neutral boundary and synchronization are pending. |
 | Weather | `use_case.weather.WeatherDataAccessInterface` | Retrieve daily forecasts | Implemented by `XweatherWeatherClient` and wired to the Weather panel; no SQLite cache. |
@@ -79,7 +79,7 @@ a mutable global JDBC connection.
 | Shared connection factory | Centralize connection settings as additional adapters are added. | `SqliteDatabase` provides the shared path, base schema, and connection factory. A cross-DAO transaction manager is not implemented. |
 | SQL values | Bind user/entity values through prepared statements. | Implemented in the existing adapters. |
 | Foreign keys | Enable and test enforcement on every connection when relational schemas introduce foreign keys. | `SqliteDatabase` and vector connections enable foreign keys. Notes tags cascade on deletion; memory/vector association remains application-managed. |
-| Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Tasks, Notes, note tags, calendar events, memory, and derived memory-vector/configuration tables exist today. |
+| Schema ownership | Coordinate table names, keys, indexes, and upgrades before adding another module's schema. | Calendar and My day share tasks. The legacy calendar event table is retained as a migration archive. |
 | Migrations | Preserve existing data and use ordered, versioned changes when schemas evolve. | Schema upgrades through version 5 add tables and columns transactionally, preserve existing rows, and refuse newer unknown schemas. |
 | Concurrency | Keep writes short; do model inference and HTTP requests outside write transactions. | Current vector save computes its embedding before its write transaction. |
 | Busy handling | Use consistent timeouts and report lock failures; do not retry arbitrary writes indefinitely. | The shared database factory and vector adapter both set a 5-second busy timeout. |
@@ -470,7 +470,8 @@ operations merely because the application uses a shared database.
 `SqliteNoteDAO`, and one shared `SqliteVectorDataAccess` for both Agent panels.
 It injects `SqliteTaskDAO(database)` into the To-do use cases and registers one shutdown
 hook for the shared embedding store. Weather uses `XweatherWeatherClient`;
-Calendar uses `SqliteEventDAO(database)` through create/list/delete use cases.
+Calendar uses `TaskCalendarDataAccess` over the same task DAO for its
+create, list, and delete use cases.
 
 For semantic-search assets, run once from the repository root:
 
