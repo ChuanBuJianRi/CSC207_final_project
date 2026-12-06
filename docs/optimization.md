@@ -1,22 +1,19 @@
 # Desktop workspace behavior and remaining work
 
-This document describes the durable workspace iteration on main `67de8af`.
-It supersedes the earlier session-only folder, task-date and profile prototypes.
-The project owner authorized changes across modules for this integration. Existing
-story ownership remains in [specification.md](specification.md); implementation
-changes do not reassign a teammate's contribution. Todo planning builds on this
-workspace and keeps the same task IDs, deadlines and completion rules.
+This document summarizes saved workspace behavior and remaining work.
+See [the specification](specification.md) for user stories and acceptance flows.
 
 ## User workflows and saved state
 
 | Area | Workflow | Persistence |
 | --- | --- | --- |
 | Local profile | First launch → enter a display name and optional Country → Region → City. User menu → Edit profile & location or Clear saved profile. Continue as guest defers setup without prompting on each restart. | SQLite restores name/location. Clear removes only the profile; notes, tasks and folders stay. This is a local workspace, not account authentication. |
-| Navigation | My day or Notes. | The last page is restored. |
+| Navigation | My day, Notes, or Calendar. | The last page is restored. |
 | Task creation | Type a name, optionally choose Set due date, then Add. | Creation time and deadline save with the task in one insert. Failed saves retain the entered title and pending deadline. |
 | Task editing | Edit the title, set or clear the deadline in Details, or use Complete or Reopen. Checkbox/Space applies to the selected task. Delete asks for confirmation. | Dates and completion state persist. Repeated completion preserves the completion instant; reopening clears it. Editing does not change creation time/order. |
 | Task search/order | Search title or filter by tag. Filter by status or choose Today, Upcoming, Overdue, or Completed. Sort by Newest, Oldest, Title A–Z, Due soonest, or Priority. | Status filter and sort restore. Search text, tag, and date views last for the current session. Unknown dates sort after known dates. Ties retain creation order appropriate to the selected sort. |
 | Task planning | Select a task and open Details to edit planned start and finish, estimate, deadline, priority, tags, or notes. Choose Start to record when work begins. | The plan saves with the existing Todo deadline. Actual start and completion survive restart. The list shows a countdown to the deadline or planned finish. |
+| Calendar | Browse months and day agendas. Add, complete, reopen, or delete a to do. | Calendar and My day share the same saved task records. Undated tasks appear in All to dos. |
 | Notes | Left library shows folders and notes in one scroll area. New note → edit title/Markdown/tags → Save. Search and tag filters combine with the selected folder. Sort by Recently edited, Newest created, or Title A–Z. | Content/tags and sort restore. Sorting preserves selection by note ID. |
 | Folders | Click or Enter to open; Back returns one level. Only direct children appear, including at the root. Right-click a folder to rename it, or drag it onto another folder. Right-click a note to rename it or Move up one level; More → Move to folder also remains available. | Hierarchy and membership persist. Moving a folder preserves its subtree and notes. Same-name destination conflicts and cycles are rejected. Deleting a subtree moves its notes to the root. |
 | New note in folder | Enter a folder and choose New note in the left library. An empty Untitled note is saved and opened immediately; active search/tag filters clear. | Content, tags and membership commit together; an invalid/missing destination rolls back the new note. Subsequent edits need Save. |
@@ -65,9 +62,9 @@ notification is scheduled.
 - Profile/controller state changes only after save succeeds. Folder moves publish
   after the repository commits. A failed destination assignment preserves existing
   membership; a failed new-note assignment rolls back content and tags too.
-- Database schema 4 adds task planning columns to the existing workspace schema.
-  Migrations preserve saved tasks and notes, can run repeatedly, and refuse
-  newer unknown schemas.
+- Database schema 6 includes task planning columns and imports legacy calendar
+  events into the shared task table once. Existing tasks and notes are preserved,
+  and the old calendar table remains as an archive.
 
 Small local database calls still run synchronously. A lock can pause the Swing
 thread until the configured timeout. Moving these calls to serialized workers with
@@ -85,8 +82,7 @@ rather than a frontend-only callback. See [quality.md](quality.md) for recorded 
 
 ## Remaining product work
 
-- Calendar has use cases but still needs a concrete store, shell navigation and
-  full UI integration. It is not presented as a finished module.
+- Calendar recurrence and reminders remain outside the current scope.
 - Image attachments refer to original files. Managed copies need import/cleanup
   transactions and a migration policy before claiming movable attachments.
 - Unsaved drafts and visible chat transcripts do not survive a crash/restart.
@@ -95,7 +91,7 @@ rather than a frontend-only callback. See [quality.md](quality.md) for recorded 
   the confirmed local-profile scope.
 - Model and weather availability depend on configured external providers. Local
   fixtures verify adapters but do not guarantee a live provider response.
-- Existing large UI/client classes and style warnings remain documented debt.
+- Several large UI and client classes remain candidates for smaller components.
 
 Keep these limitations visible during review. A passing test suite is evidence for
 covered behavior, not a claim that the application is flawless.

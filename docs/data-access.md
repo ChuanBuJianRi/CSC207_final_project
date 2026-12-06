@@ -28,7 +28,7 @@ Views -> Controllers -> Use cases -> Use-case-owned data-access interfaces
                   |                      |                     |
              Domain storage        Semantic retrieval     External services
              Notes / Tasks /       Searchable text /      Weather / Chat
-             Events / Memories     embeddings
+             Memories              embeddings
                   |                      |                     |
              SQLite tables          sqlite-vec            HTTP clients
                   +----------+-----------+
@@ -61,10 +61,6 @@ all operations for every module.
 | Semantic indexing/retrieval | Proposed shared search boundary | Index selected domain text; retrieve references to relevant records | Current implementation operates on `Memory` only. A domain-neutral boundary and synchronization are pending. |
 | Weather | `use_case.weather.WeatherDataAccessInterface` | Retrieve daily forecasts | Implemented by `XweatherWeatherClient` and wired to the Weather panel; no SQLite cache. |
 | Chat model | `use_case.agent.OpenAiGateway` | Send a model request and receive a response | Implemented by `OpenaiClient`; separate from persistence and embedding. |
-
-The `MySql*DAO` names are historical placeholders. New implementations should
-use SQLite naming and behavior when those modules are implemented. Those classes
-do not provide a working MySQL connection.
 
 ## 3. Shared storage and connection conventions
 
@@ -402,7 +398,7 @@ It can initialize/read text storage without the embedding assets.
 `SqliteDatabase(Path)` exposes `getPath()`, `connect()`, `initializeSchema()`,
 and `fromEnvironment()`. It creates the base task/note/tag/memory schema, enables
 foreign keys and a 5-second busy timeout on its connections, and initializes
-WAL mode. Todo, Notes, and both Agent panels are composed against this same file.
+WAL mode. My day, Calendar, Notes, and both Agent panels use this same file.
 
 `SqliteMemoryDAO(SqliteDatabase)` is the existing text-only memory adapter. Its
 `save` upserts a memory. `findRelevant` performs literal case-insensitive substring
@@ -424,9 +420,12 @@ or part of the active local-search configuration.
 
 | Implemented table | Purpose |
 | --- | --- |
-| `task` | Creation order, stable id, title, and completion state. |
+| `task` | Tasks shared by My day and Calendar, with timestamps, completion state, and planning details. |
 | `note` | Note id, title, Markdown body, creation/update timestamps. |
 | `note_tag` | Case-insensitive note tags with cascading foreign key to `note`. |
+| `note_folder`, `note_folder_member` | Note folder hierarchy and membership. |
+| `user_profile`, `workspace_preference` | Local profile and workspace settings. |
+| `calendar_event` | Archive of legacy events imported into `task` by schema version 6. |
 | `memory` | Original memory text: `id`, `content`, `source`. |
 | `memory_vectors` | sqlite-vec virtual table with `memory_id` and a 384-dimensional cosine vector. |
 | `memory_embedding_config` | Model/preprocessing identity and dimensions used to create the index. |
@@ -435,11 +434,8 @@ sqlite-vec also manages internal shadow tables. Do not write those directly.
 There is no declared foreign key between the current memory text/vector tables;
 the adapter maintains consistency through its transaction.
 
-Events and weather have no implemented database schemas yet. Their
-owners should agree on required queries and any new entity fields before defining tables.
-Keep domain fields in domain tables rather than encoding all business data in
-`memory.content`. Coordinate any schema change with other users of the shared
-file; changing a table must not silently break another module.
+Weather forecasts are fetched on demand. Keep domain fields in domain tables.
+Coordinate schema changes with the modules that use the shared file.
 
 See [database setup and maintenance](../database/README.md) for the current SQL,
 asset versions, and manual vector rebuild procedure. Dropping/rebuilding derived
@@ -479,8 +475,8 @@ For semantic-search assets, run once from the repository root:
 java database/SetupLocalSearch.java
 ```
 
-The model and tokenizer download is about 135 MB; the native extension and Maven
-runtime dependencies are additional. Python is needed only for setup. See
+The model and tokenizer download is about 135 MB, plus the native extension and
+Maven runtime dependencies. The setup command uses Java 11 or later. See
 [platform requirements](../database/README.md#setup) before using the native stack
 on a different machine. No database login or embedding API key is required.
 The chat and weather gateways have separate network/configuration needs.

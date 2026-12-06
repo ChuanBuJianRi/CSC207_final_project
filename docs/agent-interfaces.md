@@ -252,10 +252,10 @@ See [shared data access](data-access.md) and [database setup](../database/README
 
 ## Models and effort
 
-`AgentPanel` offers `gpt-6.1-sol`, `gemini-3.8-flash`, `claude-opus-5-5` and
-`deepseek-chat`; the combo is editable, so gateway-specific model ids can be
-typed. The effort slider offers Low, Medium, High (default Medium).
-`OpenaiClient` picks the protocol from the model id:
+Both assistant panels offer `gpt-6.1-sol`, `gemini-3.8-flash`, `claude-opus-5-5`
+and `deepseek-chat`. The editable model picker accepts gateway-specific IDs.
+Both panels supply the fixed `medium` effort to the use case.
+`OpenaiClient` resolves the protocol from the model ID:
 
 | Model | Endpoint | Effort field |
 | --- | --- | --- |
@@ -265,6 +265,12 @@ typed. The effort slider offers Low, Medium, High (default Medium).
 | `claude-opus-5-5` | `{root}/v1/messages` | `output_config.effort`, adaptive thinking, `max_tokens` 16000 |
 
 Every request sends `Authorization: Bearer <key>`. Timeout is 300 seconds.
+
+Supported GPT-5 and GPT-6 models request the priority service tier. Supported
+Claude models request Fast mode. An explicit rejection of the speed setting
+before streaming output triggers one retry at standard speed. See the
+[assistant guide](user-guide.md#assistant-images-and-defaults) for the eligible
+models and fallback conditions.
 
 `OpenaiClient.fromEnvironment()` reads system environment variables first,
 then `.env`:
