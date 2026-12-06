@@ -304,7 +304,7 @@ After downloading the local search assets, include the real model and native ext
 mvn -Djava.awt.headless=true -DlocalSearchTests=true clean verify
 ```
 
-The **2026-12-06 local run** on `main` at [`2ad65f8`](https://github.com/ChuanBuJianRi/CSC207_final_project/commit/2ad65f8219a1a26ca4ed130575d8800b4055a840) used the standard headless command. Of **441 tests**, **434 passed** (including **8 architecture checks**), **7 optional local-search tests were skipped**, and there were **0 failures or errors**. Checkstyle reported **0 errors and 708 warnings**.
+The **2026-12-06 local run** on `main` at [`26bd053`](https://github.com/ChuanBuJianRi/CSC207_final_project/commit/26bd053dabdc54accfe8a1126878b1d79757243b) used the standard headless command after the Checkstyle cleanup was merged. Of **441 tests**, **434 passed** (including **8 architecture checks**), **7 optional local-search tests were skipped**, and there were **0 failures or errors**. Checkstyle reported **0 errors and 0 warnings**.
 
 The earlier **2026-12-03 working-tree run** enabled local search and passed **437 tests** with no failures, errors, or skips. See the [verification records](docs/quality.md) for the configuration and scope of each run.
 

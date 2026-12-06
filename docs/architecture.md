@@ -300,12 +300,12 @@ without any existing-code change.
 
 | Area | Current limitation | Next step / owner |
 | --- | --- | --- |
-| Folder hierarchy | Durable hierarchy and membership now use domain rules, an input boundary and a SQLite adapter. | Future reparenting needs cycle validation and atomic updates; no reparent UI is provided. |
+| Folder hierarchy | Drag-and-drop reparenting and Move up one level use the folder boundary to enforce cycle and destination-name rules before saving. | Verify nested moves and destination conflicts through the folder use case. |
 | Task timing | UTC instants persist; `Task` classifies completion timing. | Reminder scheduling and cross-time-zone profile support remain future work. |
 | Profile | Local profile and preference lifecycle persists; authenticated accounts do not exist. | Keep the local workspace distinction clear; multi-user isolation would be a separate feature. |
 | Calendar | Calendar and My day share `SqliteTaskDAO` through `TaskCalendarDataAccess`; both use the workspace zone. | wzutoro: review and demonstrate the integration; editing, recurrence and reminders remain future scope. |
 | Threading | Calendar, Agent and Weather calls use workers; several local note/task/settings operations remain synchronous. | Respective owners: introduce consistent background execution and EDT publication if I/O latency grows. |
-| Provider protocols | `OpenaiClient` handles several protocols in one large class. | ChuanBuJianRi: consider separate protocol strategies when adding another provider; retain shared error/streaming contracts. |
+| Provider protocols | `OpenaiClient` delegates provider-specific request and response formats to protocol strategies while owning shared transport and streaming. | New strategies should preserve the shared error and streaming contracts. |
 | Tool contracts | Some Agent boundaries carry JSON strings, and creation policy names particular tools. | ChuanBuJianRi: consider typed tool arguments/capabilities if tool diversity grows; avoid claiming provider-neutral domain semantics are complete. |
 
 These are openly recorded tradeoffs. Passing dependency tests does not erase them.

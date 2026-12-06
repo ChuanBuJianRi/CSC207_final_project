@@ -22,11 +22,16 @@ user's actual notes database or validate live model/weather availability.
 
 ## Standard verification: 2026-12-06
 
-The local run on `main` at commit `2ad65f8` used Microsoft OpenJDK 21.0.2 and
-`mvn --batch-mode --no-transfer-progress -Djava.awt.headless=true clean verify`.
+The local run on `main` at commit `26bd053` used Temurin Java 11 and
+`mvn -o --batch-mode --no-transfer-progress -Djava.awt.headless=true clean verify`.
 Of **441 tests**, **434 passed**, including **8 architecture checks**. All
 **7 skipped tests** belonged to the optional local-search suite. There were
-**0 failures or errors**. Checkstyle reported **0 errors and 708 warnings**.
+**0 failures or errors**. Checkstyle checked **308 Java files** with **0 errors
+and 0 warnings**.
+
+Earlier the same day, the standard run at `2ad65f8` had the same test totals
+and reported 708 Checkstyle warnings. [PR #41](https://github.com/ChuanBuJianRi/CSC207_final_project/pull/41)
+resolved those warnings before the run at `26bd053`.
 
 ## Local-search regression verification: 2026-12-03
 
