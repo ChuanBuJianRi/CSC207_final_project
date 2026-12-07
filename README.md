@@ -4,6 +4,8 @@ StudyDesk brings study notes, task planning, calendar events, weather forecasts,
 
 [User Stories](#user-stories-and-mvp) · [Features](#current-features) · [Using StudyDesk](#using-studydesk) · [How to Run](#how-to-run) · [Architecture](#architecture-overview) · [Documentation](#further-documentation)
 
+Link to our presentation: https://docs.google.com/presentation/d/1qbwGuZ6zAH6uWh0wYm6jwdFHJf-L9Dh_/edit?usp=sharing&ouid=106624203111872427136&rtpof=true&sd=true
+
 ## Team Information
 
 - **Course:** CSC207H1F 20269 — Software Design
